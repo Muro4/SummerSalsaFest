@@ -33,7 +33,11 @@ const getPassStyle = (type) => `${getPassBgColor(type)} ${getPassTextColor(type)
 const newRow = () => ({ id: crypto.randomUUID(), name: "", email: "", type: "Full Pass", accommodation: "None", roomId: null });
 const validName = name => typeof name === "string" && name.trim().length >= 2 && name.length <= 150 && /^[\p{L}\s\-']+$/u.test(name);
 const price = type => type === "Free Full Pass" ? 0 : getPriceAtDate(type);
-const commissionFor = type => type === "Full Pass" ? 10 : 0;
+const commissionFor = (type) => {
+  if (type === "Full Pass") return 10;
+  if (type === "Performers Pass") return 5;
+  return 0;
+};
 
 export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, submitting = false }) {
   const t = useTranslations("DraftTab");

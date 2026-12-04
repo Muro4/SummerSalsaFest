@@ -406,7 +406,13 @@
   "performersPass": "Performers Full Pass",
   "transferFree": "Until 07.07, the pass owner can be changed free of charge.",
   "transferFee": "From July 7th to July 26th, changes can be made for a fee of 25 €.",
-  "transferClosed": "After July 27th, no changes will be allowed."
+  "transferClosed": "After July 27th, no changes will be allowed.",
+  "pricingSubtitle": "Current Pass Prices",
+    "commissionsTitle": "Commissions",
+    "commissionsSubtitle": "Earned per pass",
+    "passFull": "Full Pass",
+    "passPerformers": "Performers Pass",
+    "passFree": "Free Pass"
   },
   
   "Auth": {

@@ -7,7 +7,7 @@ import Navbar from "@/components/Navbar";
 import { usePopup } from "@/components/PopupProvider";
 import TicketModal from "@/components/TicketModal";
 import TabNavigation from "@/components/TabNavigation";
-import { Loader2, Info, UserPlus, History, CalendarClock } from "lucide-react";
+import { Loader2, Info, UserPlus, History, CalendarClock, CircleDollarSign } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import DraftTab from "@/components/ambassador/DraftTab";
 import HistoryTab from "@/components/ambassador/HistoryTab";
@@ -104,13 +104,13 @@ export default function AmbassadorDashboard() {
          const res = await fetch('/api/tickets/create', {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
+               'Content-Type': 'application/json',
+               'Authorization': `Bearer ${token}`
             },
             body: JSON.stringify({
-              isGuest: false,
-              isAmbassadorRegistration: true, 
-              tickets: ticketsPayload
+               isGuest: false,
+               isAmbassadorRegistration: true, 
+               tickets: ticketsPayload
             })
          });
 
@@ -184,51 +184,102 @@ export default function AmbassadorDashboard() {
                </div>
             </div>
 
-            {/* --- PRICING & POLICIES WIDGET --- */}
-            <div className="w-full max-w-2xl mx-auto mb-12 relative z-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
-               <h3 className="font-bebas text-2xl text-slate-400 mb-4 uppercase tracking-widest text-center">{t('pricingTitle')}</h3>
-               <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm mb-6">
-                  <div className="overflow-x-auto">
-                     <table className="w-full text-center text-sm min-w-[500px]">
-                        <thead className="bg-slate-50 text-slate-500 font-black uppercase tracking-widest text-[10px] sm:text-xs">
-                           <tr>
-                              <th className="py-4 px-2 border-b border-gray-200">Until 31.03</th>
-                              <th className="py-4 px-2 border-b border-gray-200 border-l">Until 31.05</th>
-                              <th className="py-4 px-2 border-b border-gray-200 border-l">Until 29.07</th>
-                              <th className="py-4 px-2 border-b border-gray-200 border-l">On spot</th>
-                              <th className="py-4 px-2 border-b border-gray-200 border-l">Performers Pass</th>
-                           </tr>
-                        </thead>
-                        <tbody className="text-slate-900 font-bold text-lg sm:text-xl">
-                           <tr>
-                              <td className="py-5 px-2 border-r border-gray-100">{pricingTable['Full Pass'][0] + 5} €</td>
-                              <td className="py-5 px-2 border-r border-gray-100">{pricingTable['Full Pass'][1] + 5} €</td>
-                              <td className="py-5 px-2 border-r border-gray-100">{pricingTable['Full Pass'][2] + 5} €</td>
-                              <td className="py-5 px-2 border-r border-gray-100">150 €</td>
-                              <td className="py-5 px-2 border-r border-gray-100">90 €</td>
-                           </tr>
-                        </tbody>
-                     </table>
-                  </div>
-               </div>
+            {/* --- INFO CARDS GRID (Pricing, Policies, Commissions) --- */}
+            <div className="w-full mb-12 relative z-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
+               <div className="flex flex-col gap-6">
 
-               {/* Policies Box */}
-               <div className="bg-white rounded-2xl border border-gray-100 p-6 md:p-8 shadow-sm flex flex-col justify-center">
-                  <h3 className="font-bebas tracking-wide text-2xl text-slate-900 uppercase leading-none mb-6">{t('policyTitle')}</h3>
-                  <ul className="space-y-3 text-sm font-medium text-slate-500">
-                     <li className="flex items-start gap-3">
-                        <CalendarClock size={18} className="text-emerald-500 shrink-0" />
-                        <span className="leading-snug">{t('transferFree')}</span>
-                     </li>
-                     <li className="flex items-start gap-3">
-                        <CalendarClock size={18} className="text-amber-500 shrink-0" />
-                        <span className="leading-snug">{t('transferFee')}</span>
-                     </li>
-                     <li className="flex items-start gap-3">
-                        <CalendarClock size={18} className="text-red-500 shrink-0" />
-                        <span className="leading-snug">{t('transferClosed')}</span>
-                     </li>
-                  </ul>
+                  {/* --- INFO CARDS GRID (Pricing, Policies, Commissions) --- */}
+            <div className="w-full mb-12 relative z-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
+               <div className="flex flex-col gap-6">
+                  
+                  {/* TOP ROW: Pricing & Policies */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                     
+                     {/* PRICING TABLE CARD (Spans 2 columns) */}
+                     <div className="lg:col-span-2 bg-white rounded-[2rem] border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                        <div className="p-6 md:p-8 bg-slate-50/50 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                           <div>
+                              <h3 className="font-bebas tracking-wide text-3xl md:text-4xl text-slate-900 uppercase leading-none">{t('pricingTitle')}</h3>
+                              <p className="text-xs text-slate-500 font-bold mt-1 uppercase tracking-widest">{t('pricingSubtitle') || 'Current Pass Prices'}</p>
+                           </div>
+                        </div>
+                        <div className="p-6 md:p-8 overflow-x-auto flex-grow flex items-center">
+                           <table className="w-full text-center text-sm min-w-[500px]">
+                              <thead className="text-slate-400 font-black uppercase tracking-widest text-[10px] sm:text-[11px]">
+                                 <tr>
+                                    <th className="pb-4 px-2 border-b border-gray-100">Until 31.03</th>
+                                    <th className="pb-4 px-2 border-b border-gray-100">Until 31.05</th>
+                                    <th className="pb-4 px-2 border-b border-gray-100">Until 29.07</th>
+                                    <th className="pb-4 px-2 border-b border-gray-100">On spot</th>
+                                    <th className="pb-4 px-2 border-b border-gray-100 text-salsa-pink">Performers Pass</th>
+                                 </tr>
+                              </thead>
+                              <tbody className="text-slate-900 font-bebas tracking-wide text-3xl sm:text-4xl">
+                                 <tr>
+                                    <td className="pt-6 px-2">{pricingTable['Full Pass'][0] + 5} €</td>
+                                    <td className="pt-6 px-2">{pricingTable['Full Pass'][1] + 5} €</td>
+                                    <td className="pt-6 px-2">{pricingTable['Full Pass'][2] + 5} €</td>
+                                    <td className="pt-6 px-2">150 €</td>
+                                    <td className="pt-6 px-2 text-salsa-pink">90 €</td>
+                                 </tr>
+                              </tbody>
+                           </table>
+                        </div>
+                     </div>
+
+                     {/* POLICIES CARD (Transfer Ownership) */}
+                     <div className="lg:col-span-1 bg-white rounded-[2rem] border border-gray-100 p-6 md:p-8 shadow-sm flex flex-col justify-center">
+                        <h3 className="font-bebas tracking-wide text-3xl text-slate-900 uppercase leading-none mb-6">{t('policyTitle')}</h3>
+                        <ul className="space-y-4 text-xs font-medium text-slate-500">
+                           <li className="flex items-start gap-3">
+                              <CalendarClock size={16} className="text-emerald-500 shrink-0 mt-0.5" />
+                              <span className="leading-snug">{t('transferFree')}</span>
+                           </li>
+                           <li className="flex items-start gap-3">
+                              <CalendarClock size={16} className="text-amber-500 shrink-0 mt-0.5" />
+                              <span className="leading-snug">{t('transferFee')}</span>
+                           </li>
+                           <li className="flex items-start gap-3">
+                              <CalendarClock size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                              <span className="leading-snug">{t('transferClosed')}</span>
+                           </li>
+                        </ul>
+                     </div>
+
+                  </div>
+
+                  {/* BOTTOM ROW: COMMISSIONS CARD (Horizontal) */}
+                  <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+                     <div className="flex items-center gap-4 shrink-0">
+                        <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center shrink-0">
+                           <CircleDollarSign size={24} />
+                        </div>
+                        <div>
+                           <h3 className="font-bebas tracking-wide text-3xl text-slate-900 uppercase leading-none mt-1">{t('commissionsTitle') || 'Commissions'}</h3>
+                        </div>
+                     </div>
+                     
+                     <div className="flex flex-wrap items-center justify-center md:justify-end gap-6 md:gap-12 w-full">
+                        <div className="flex flex-col items-center md:items-end">
+                           <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-1">Full Pass</span>
+                           <span className="font-bebas text-4xl text-emerald-500 leading-none">10 €</span>
+                        </div>
+                        <div className="hidden md:block w-px h-10 bg-gray-100"></div>
+                        <div className="flex flex-col items-center md:items-end">
+                           <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-1">Performers Pass</span>
+                           <span className="font-bebas text-4xl text-emerald-500 leading-none">5 €</span>
+                        </div>
+                        <div className="hidden md:block w-px h-10 bg-gray-100"></div>
+                        <div className="flex flex-col items-center md:items-end">
+                           <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Free Pass</span>
+                           <span className="font-bebas text-4xl text-slate-300 leading-none">0 €</span>
+                        </div>
+                     </div>
+                  </div>
+
+               </div>
+            </div>
+
                </div>
             </div>
 
