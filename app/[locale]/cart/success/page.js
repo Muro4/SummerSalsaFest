@@ -5,18 +5,20 @@ import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { useSearchParams } from "next/navigation"; 
 import { useRouter } from "@/routing";
 import Navbar from "@/components/Navbar";
-import Button from "@/components/Button";
 import Footer from "@/components/Footer";
-import { CheckCircle, Loader2, Download } from "lucide-react";
+import { usePopup } from "@/components/PopupProvider";
+import { Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
-import { getPassStyle, passLabel, ticketDate, ticketNameSize } from "@/lib/passes";
+import { getPassStyle, passLabel, ticketDate } from "@/lib/passes";
+import SuccessView from "./SuccessView";
 
 function SuccessContent() {
   const t = useTranslations('Success');
   const searchParams = useSearchParams();
   const router = useRouter();
-  
+  const { showPopup } = usePopup();
+
   // Look specifically for the Firebase checkout ID we just set in the route
   const checkoutId = searchParams.get("checkout");
   
@@ -108,8 +110,8 @@ function SuccessContent() {
       const pdf = new jsPDF({ orientation: "p", unit: "px", format: [pdfW, pdfH] });
       pdf.addImage(dataUrl, "PNG", 0, 0, pdfW, pdfH);
       pdf.save(`SalsaFest_Pass_${ticket.userName.replace(/\s+/g, '_')}.pdf`);
-    } catch (err) {
-      alert(t('errDownload'));
+    } catch {
+      showPopup({ type: "error", title: t('errDownloadTitle'), message: t('errDownload') });
     } finally {
       setDownloadingId(null);
     }
@@ -160,112 +162,12 @@ function SuccessContent() {
         ))}
       </div>
 
-      <div className="flex flex-col items-center justify-center min-h-[80vh] px-6 py-20">
-        <div className="w-full max-w-4xl animate-in zoom-in duration-500 flex flex-col items-center">
-            
-            {loading || !tickets.length ? (
-               <div className="w-full flex flex-col items-center animate-in fade-in duration-500 bg-white p-16 rounded-[4rem] shadow-2xl border border-gray-100">
-                  <CheckCircle className="text-slate-300 mb-6" size={80} />
-                  <h1 className="font-bebas tracking-wide text-5xl text-gray-900 uppercase text-center mb-4">
-                    {t('pendingTitle')}
-                  </h1>
-                  <p className="font-medium text-slate-500 text-sm text-center mb-8 max-w-md">
-                    {t('pendingDesc')}
-                  </p>
-                  <Button href="/account" variant="primary" className="shadow-salsa-pink/20 !px-10 !py-4">
-                    {t('btnAccount')}
-                  </Button>
-               </div>
-            ) : (
-               <div className="w-full flex flex-col items-center animate-in fade-in duration-500">
-                  <CheckCircle className="text-emerald-500 mb-6" size={80} />
-                  <h1 className="font-bebas tracking-wide text-6xl md:text-7xl text-gray-900 mb-4 uppercase leading-none text-center">
-                    {t('successTitle')}
-                  </h1>
-                  
-                  <p className="font-bold text-slate-500 text-sm text-center mb-12">
-                    {t('savedMsg')}
-                  </p>
-
-                  <div className="grid grid-cols-1 gap-8 w-full mb-16">
-                    {tickets.map(ticket => (
-                      <div key={ticket.id} className="flex flex-col items-center w-full">
-                        
-                        {/* VISIBLE UI */}
-                        <div className="w-full max-w-[340px] md:max-w-none md:w-[850px] mx-auto bg-white rounded-[2rem] md:rounded-[2.5rem] flex flex-col md:flex-row shadow-2xl relative overflow-hidden shrink-0 h-[520px] md:h-[400px]" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
-                          
-                          <div className="p-4 md:p-12 flex items-center justify-center bg-salsa-mint/5 border-b-2 md:border-b-0 md:border-r-2 border-dashed border-gray-200 relative shrink-0 min-h-[210px] md:h-full w-full md:w-auto">
-                            <div className="w-[170px] h-[170px] md:w-60 md:h-60 bg-white p-3 md:p-4 rounded-[1.5rem] shadow-sm border border-gray-100 flex items-center justify-center">
-                              <QRCodeSVG value={ticket.ticketID} size={256} style={{ width: "100%", height: "100%" }} level="H" />
-                            </div>
-                          </div>
-                          
-                          <div className="px-6 py-5 md:p-10 flex flex-col justify-start md:justify-center flex-1 relative bg-white w-full overflow-hidden">
-                            <div className="mb-2 relative z-10 shrink-0">
-                              <span className={`inline-flex items-center justify-center px-6 py-2 rounded-full text-xs md:text-[11px] font-black uppercase tracking-widest shadow-sm ${getPassStyle(ticket.passType)}`}>
-                                {passLabel(ticket.passType, t)}
-                              </span>
-                            </div>
-                            
-                            <h2 
-                              className={`${ticketNameSize(ticket.userName)} font-black text-slate-900 uppercase leading-tight mb-1 pr-10 relative z-10 w-full transition-all duration-300 shrink-0`}
-                              style={{ wordBreak: 'normal', overflowWrap: 'break-word', hyphens: 'none' }}
-                            >
-                              {ticket.userName}
-                            </h2>
-                            <p className="font-mono text-gray-500 text-sm font-bold tracking-widest uppercase mb-3 md:mb-8 relative z-10 shrink-0">{t('lblId')} {ticket.ticketID}</p>
-                            
-                            <div className="grid grid-cols-2 gap-2 md:gap-3 mt-auto relative z-10 shrink-0">
-                              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblEvent')}</span>
-                                <span className="block text-xs md:text-sm font-black text-slate-900 uppercase truncate">
-                                  <span className="md:hidden">SSF</span>
-                                  <span className="hidden md:inline">Salsa Fest</span> {ticket.festivalYear}
-                                </span>
-                              </div>
-                              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblPrice')}</span>
-                                <span className="block text-xs md:text-sm font-black text-slate-900 uppercase">€{ticket.price}</span>
-                              </div>
-                              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 col-span-2 flex justify-between items-center">
-                                <div>
-                                  <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblDate')}</span>
-                                  <span className="block text-xs md:text-sm font-bold text-slate-900">{ticketDate(ticket.purchaseDate).date}</span>
-                                </div>
-                                <div className="text-right">
-                                  <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblTime')}</span>
-                                  <span className="block text-xs md:text-sm font-bold text-slate-900">{ticketDate(ticket.purchaseDate).time}</span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <button 
-                          onClick={() => handleDownloadPDF(ticket)}
-                          disabled={downloadingId === ticket.id || ticket.status !== 'active'}
-                          className="mt-6 bg-slate-900 text-white font-black px-8 py-4 rounded-2xl shadow-lg hover:bg-salsa-pink hover:-translate-y-1 transition-all uppercase tracking-widest text-[11px] flex items-center gap-3 disabled:opacity-50 cursor-pointer"
-                        >
-                          {downloadingId === ticket.id ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
-                          {t('btnDownload')}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-4 mb-8">
-                    <Button href="/account" variant="primary" className="shadow-salsa-pink/20 !px-10 !py-4">
-                      {t('btnAccount')}
-                    </Button>
-                    <Button href="/" variant="outline" className="!px-10 !py-4 border-gray-200 bg-white">
-                      {t('btnHome')}
-                    </Button>
-                  </div>
-
-               </div>
-            )}
-        </div>
-      </div>
+      <SuccessView
+        loading={loading}
+        tickets={tickets}
+        downloadingId={downloadingId}
+        onDownload={handleDownloadPDF}
+      />
     </>
   );
 }

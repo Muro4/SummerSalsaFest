@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { adminDb } from "@/lib/firebase-admin";
 import { pageMetadata } from "@/lib/metadata";
 import ArtistsView from "./ArtistsView";
+import { getActiveFestivalYear } from "@/lib/utils";
 
 export const generateMetadata = pageMetadata("artists");
 
@@ -22,5 +23,5 @@ export default async function ArtistsPage() {
   } catch (error) {
     console.error("Artists failed to load:", error);
   }
-  return <ArtistsView artists={artists} />;
+  return <ArtistsView artists={artists} festivalYear={getActiveFestivalYear()} />;
 }

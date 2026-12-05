@@ -3,6 +3,9 @@
 @theme {
   /* Brand Colors */
   --color-salsa-pink: #e84b8a;
+  /* Deeper pink for filled buttons: white text on it passes WCAG AA (4.6:1). */
+  --color-salsa-pink-deep: #d03a78;
+  --color-salsa-pink-deeper: #b52d64;
   --color-salsa-mint: #7dd3c0;
   --color-salsa-white: #f0ffff;
   
@@ -13,6 +16,15 @@
   --font-modak: var(--font-modak);
   --font-bebas: var(--font-bebas);
   --font-montserrat: var(--font-montserrat);
+
+  /* Shape & motion */
+  --radius-media: 1.5rem;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::selection {
+  background-color: rgb(232 75 138 / 0.22);
+  color: inherit;
 }
 
 /* Bulgarian has no Modak glyphs: fall back to Cyrillic Bebas. */
@@ -64,6 +76,82 @@
   opacity: 0; /* Keeps it invisible until animation starts */
 }
 
+/* Bottom padding that clears the iPhone home indicator. */
+@utility pb-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* Scrolls, but shows no scrollbar: tab rows, swipe carousels. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Thin, quiet scrollbar for scrolling panels inside dialogs. */
+@utility custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+/* Entrance animations: animate-in plus fade-in / zoom-in-95 / slide-in-from-bottom-4 ...
+   Duration and easing come from Tailwind's duration-* and ease-* classes. */
+@utility animate-in {
+  animation: enter var(--tw-duration, 200ms) var(--tw-ease, var(--ease-out-soft)) both;
+}
+@utility fade-in {
+  --tw-enter-opacity: 0;
+}
+@utility zoom-in {
+  --tw-enter-scale: 0;
+}
+@utility zoom-in-* {
+  --tw-enter-scale: calc(--value(integer) * 1%);
+}
+@utility slide-in-from-bottom-* {
+  --tw-enter-translate-y: calc(--value(integer) * var(--spacing));
+}
+@utility slide-in-from-top-* {
+  --tw-enter-translate-y: calc(--value(integer) * var(--spacing) * -1);
+}
+@utility slide-in-from-left-* {
+  --tw-enter-translate-x: calc(--value(integer) * var(--spacing) * -1);
+}
+@utility slide-in-from-right-* {
+  --tw-enter-translate-x: calc(--value(integer) * var(--spacing));
+}
+@utility slide-in-from-right {
+  --tw-enter-translate-x: 100%;
+}
+
+@keyframes enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale(var(--tw-enter-scale, 1));
+  }
+}
+
+/* Ticket with two round notches punched out at the tear line.
+   Each use places the notch centres with --n1x/--n1y and --n2x/--n2y
+   (e.g. [--n1x:calc(100%-25rem)]); the defaults put them off the card. */
+.ticket-notched {
+  -webkit-mask:
+    radial-gradient(circle var(--notch, 14px) at var(--n1x, -100px) var(--n1y, -100px), #0000 98%, #000 100%),
+    radial-gradient(circle var(--notch, 14px) at var(--n2x, -100px) var(--n2y, -100px), #0000 98%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(circle var(--notch, 14px) at var(--n1x, -100px) var(--n1y, -100px), #0000 98%, #000 100%),
+    radial-gradient(circle var(--notch, 14px) at var(--n2x, -100px) var(--n2y, -100px), #0000 98%, #000 100%);
+  mask-composite: intersect;
+}
+
+/* Receipt: a torn zig-zag bottom edge. Teeth are half of --tooth tall; leave that much bottom padding. */
+.receipt-edge {
+  --tooth: 18px;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+}
+
 /* =========================================
    3. KEYFRAMES & ANIMATIONS
 ========================================= */
@@ -106,6 +194,23 @@
 .wave-2 { animation-delay: 0.8s; }
 .wave-3 { animation-delay: 1.6s; }
 
+/* Scroll reveal (components/ui/Reveal.js) */
+.reveal {
+  transition: opacity 0.9s var(--ease-out-soft), transform 0.9s var(--ease-out-soft);
+}
+.reveal[data-visible="false"] {
+  opacity: 0;
+  transform: translateY(28px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-wave-word { animation: none; }
+  .animate-fade-in { animation: none; opacity: 1; }
+  .reveal, .reveal[data-visible="false"] { transition: none; opacity: 1; transform: none; }
+  .motion-zoom { transition: none !important; transform: none !important; }
+  .animate-in { animation: none; }
+}
+
 /* =========================================
    4. CUSTOM SCROLLBAR
 ========================================= */
@@ -122,7 +227,7 @@
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #d03a78; /* Slightly darker pink on hover */
+  background: var(--color-salsa-pink-deep);
 }
 img.inline-emoji {
   height: 1.2em;

@@ -2,8 +2,8 @@
   "Index": {
     "hero": {
       "title": "SUMMER SALSA FEST",
-      "edition": "{ordinal} Edition",
-      "date": "30 JUL - 2 AUG",
+      "edition": "{ordinal, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} Edition",
+      "date": "30 JUL – 2 AUG",
       "location": "Varna",
       "venue": "Varna Free University",
       "buyBtn": "BUY PASS",
@@ -19,6 +19,10 @@
       "communityTitle": "Inclusive Community",
       "communityDesc": "Whether you are a pro or a beginner, our community welcomes everyone with open arms."
     },
+    "gallery": {
+      "title": "Moments from last summer",
+      "viewAll": "View full gallery"
+    },
     "cta": {
       "title": "DON'T MISS OUT!",
       "desc": "Join thousands of dancers from around the world in Varna. Secure your pass today!",
@@ -28,7 +32,6 @@
   "Common": {
     "scroll": "Scroll"
   },
-  
   "Tickets": {
     "step1": "Choose Pass",
     "step2": "Attendee Info",
@@ -59,6 +62,7 @@
     "colUntil": "Until {date}",
     "colOnSpot": "On spot",
     "colPromoter": "From your promoter",
+    "nowLabel": "Now",
     "errTitle": "Something went wrong",
     "errGeneric": "We couldn't add your pass. Please try again.",
     "closeBtn": "Close",
@@ -147,25 +151,23 @@
   "s5Text": "If you have any questions regarding our use of cookies, please contact us at:"
 },
   "Info": {
-  
     "workingTime": "Working Time",
     "mainInfodeskTitle": "Main Infodesk",
-    "mainInfodeskLocation": "@ VFU - The Venue",
+    "mainInfodeskLocation": "VFU – the festival venue",
     "friday": "Friday",
     "saturday": "Saturday",
     "sunday": "Sunday",
-    "mainInfodeskFridayTime": "14:00 - 03:00",
-    "mainInfodeskSatSunTime": "09:30 - 02:00",
-    "mainInfodeskBreaks": "* Breaks on Saturday and Sunday: 14:00 - 17:00",
+    "mainInfodeskFridayTime": "14:00 – 03:00",
+    "mainInfodeskSatSunTime": "09:30 – 02:00",
+    "mainInfodeskBreaks": "Breaks on Saturday and Sunday: 14:00 – 17:00",
     "beachInfodeskTitle": "Beach Fiesta Infodesk",
-    "beachInfodeskLocation": "@ Ash Beach Bar",
-    "beachInfodeskTime": "14:00 - 18:00",
-
+    "beachInfodeskLocation": "Ash Beach Bar",
+    "beachInfodeskTime": "14:00 – 18:00",
     "heroPre": "Everything You Need To Know",
     "heroTitle1": "Festival",
     "heroTitle2": "Info",
     "schedulePre": "Schedule Preview",
-    "scheduleTitle": "The Daily Schedule",
+    "scheduleTitle": "Daily Schedule",
     "sch1Time": "11:00 AM - Workshops",
     "sch1Desc": "Masterclasses with over 50 international champions across 4 massive dance halls.",
     "sch2Time": "5:00 PM - Beach Socials",
@@ -174,12 +176,12 @@
     "sch3Desc": "Spectacular shows, live bands, and social dancing across multiple rooms until sunrise.",
     "venue1Pre": "The Venue",
     "venue1Title": "Varna Free University",
-    "venue1Addr": "Чайка, ChaykaPrimorski, ул. „Янко Славчев“ 84",
+    "venue1Addr": "84 Yanko Slavchev St, Chayka, Varna",
     "venue2Pre": "Beach Fiesta",
     "venue2Title": "Ash Beach Bar",
     "venue2Addr": "Varna beach",
     "faqPre": "Got Questions?",
-    "faqTitle": "Frequently Asked",
+    "faqTitle": "Frequently Asked Questions",
     "faq1q": "Do I need a partner to attend?",
     "faq1a": "Not at all! Summer Salsa Fest is incredibly social. During workshops, we constantly rotate partners, and during the parties, everyone dances with everyone.",
     "faq2q": "How do I get to Varna Free University?",
@@ -190,19 +192,171 @@
     "faq4a": "Dance shoes (of course), swimwear for the beach socials, comfortable daytime clothes for workshops, and your best outfits for the evening gala parties!",
     "noticeBadge": "Important Notice",
 "noticeTitle": "Accommodation",
-"noticeDesc": "Please note that the organizers of Summer Salsa Fest do not hold responsibility for your personal accommodation arrangements during the event. The festival takes place during a high-demand holiday season, and local capacity fills up rapidly. We strongly advise booking your lodging as early as possible to secure your stay."
+    "noticeDesc": "Please note that the organizers of Summer Salsa Fest are not responsible for your accommodation during the event. The festival takes place during peak season, when demand is high and available lodging in the area fills up quickly. We strongly recommend booking your accommodation as early as possible—for a minimum of 3 nights (or 5 nights if you plan to attend the Pre-Party on Thursday, the Charity Beach Fiesta on Monday, and the Goodbye Party on Monday)—to ensure you have a place to stay.",
+    "infodesksTitle": "Info Desks",
+    "venuesTitle": "Venues",
+    "notIncluded": "Not included in the Full Pass",
+    "openMaps": "Open in Google Maps",
+    "scheduleDays": "Festival days",
+    "schedule": {
+      "days": [
+        {
+          "key": "thursday",
+          "label": "Thursday",
+          "tagline": "The kick-off",
+          "items": [
+            {
+              "time": "Evening",
+              "title": "Pre-Party",
+              "location": "Varna Free University",
+              "notIncluded": true
+            }
+          ]
   },
-
+        {
+          "key": "friday",
+          "label": "Friday",
+          "tagline": "Opening day & competitions",
+          "items": [
+            {
+              "time": "14:00 – 03:00",
+              "title": "Registration, all day",
+              "location": "Info desk at Varna Free University",
+              "description": "Pass collection, wristband check-in and attendee support."
+            },
+            {
+              "time": "14:00 – 18:00",
+              "title": "Beach Fiesta",
+              "location": "Ash Beach Bar",
+              "description": "For your convenience, there is an info desk at the Beach Fiesta."
+            },
+            {
+              "time": "21:30",
+              "title": "Jack & Jill qualifications",
+              "location": "Varna Free University",
+              "description": "The qualifying rounds of the Jack & Jill competition."
+            },
+            {
+              "time": "23:00 – 05:00",
+              "title": "Welcome Party",
+              "location": "4 outdoor halls at Varna Free University"
+            },
+            {
+              "time": "01:00",
+              "title": "Jack & Jill finals",
+              "location": "Varna Free University",
+              "description": "The championship finals of the Jack & Jill competition."
+            }
+          ]
+        },
+        {
+          "key": "saturday",
+          "label": "Saturday",
+          "tagline": "Workshops, beach & shows",
+          "items": [
+            {
+              "time": "10:00 – 14:00",
+              "title": "Workshops",
+              "location": "3 halls at Varna Free University"
+            },
+            {
+              "time": "14:00 – 18:00",
+              "title": "Beach Fiesta",
+              "location": "Ash Beach Bar",
+              "description": "For your convenience, there is an info desk at the Beach Fiesta."
+            },
+            {
+              "time": "18:00 – 20:00",
+              "title": "Workshops",
+              "location": "3 halls at Varna Free University"
+            },
+            {
+              "time": "22:00",
+              "title": "Show",
+              "location": "Varna Free University",
+              "description": "Stage performances by international guest artists and world stars."
+            },
+            {
+              "time": "23:00 – 05:00",
+              "title": "Party",
+              "location": "4 outdoor halls at Varna Free University",
+              "description": "If it rains, the party moves to 3 indoor halls."
+            }
+          ]
+        },
+        {
+          "key": "sunday",
+          "label": "Sunday",
+          "tagline": "Workshops, beach & shows",
+          "items": [
+            {
+              "time": "10:00 – 14:00",
+              "title": "Workshops",
+              "location": "3 halls at Varna Free University"
+            },
+            {
+              "time": "14:00 – 18:00",
+              "title": "Beach Fiesta",
+              "location": "Ash Beach Bar",
+              "description": "For your convenience, there is an info desk at the Beach Fiesta."
+            },
+            {
+              "time": "18:00 – 20:00",
+              "title": "Workshops",
+              "location": "3 halls at Varna Free University"
+            },
+            {
+              "time": "22:00",
+              "title": "Show",
+              "location": "Varna Free University",
+              "description": "Evening performances with guest couples and teams."
+            },
+            {
+              "time": "23:00 – 05:00",
+              "title": "Party",
+              "location": "4 outdoor halls at Varna Free University",
+              "description": "If it rains, the party moves to 3 indoor halls."
+            },
+            {
+              "time": "05:00 – 06:00",
+              "title": "Mixed After Party",
+              "location": "Hall 1 at Varna Free University",
+              "description": "Welcoming the sunrise."
+            }
+          ]
+        },
+        {
+          "key": "monday",
+          "label": "Monday",
+          "tagline": "The finale",
+          "items": [
+            {
+              "time": "14:00 – 18:00",
+              "title": "Charity Beach Fiesta",
+              "location": "Ash Beach Bar"
+            },
+            {
+              "time": "21:00",
+              "title": "Goodbye Party",
+              "notIncluded": true
+            }
+          ]
+        }
+      ]
+    }
+  },
   "Gallery": {
   "heroTitle1": "The Gallery",
   "fbTitle": "View all our photos",
   "fbAlbum": "Go to Facebook",
   "photoAlt": "Summer Salsa Fest photo {number}",
-  "swipe": "Swipe"
+  "swipe": "Swipe",
+    "close": "Close",
+    "prev": "Previous photo",
+    "next": "Next photo",
+    "open": "Open photo {number}",
+    "viewer": "Photo viewer"
 },
-
-  
-  
   "Contact": {
     "pageTitle": "Contact Us",
     "pageDesc": "Any questions? We would be happy to help you! Reach out directly or check out our festival schedule below.",
@@ -237,7 +391,6 @@
     "errCaptcha": "Incorrect math answer. Please try again.",
     "errFail": "Failed to send message. Please try again later."
   },
-
   "Cart": {
     "popupClearTitle": "Clear Selection?",
     "popupClearMsg": "Are you sure you want to remove all items from your cart?",
@@ -247,6 +400,7 @@
     "popupRemoveMsg": "Remove the ticket for {name}?",
     "popupRemoveBtn": "Yes, Remove",
     "popupKeepBtn": "Keep It",
+    "removeBtn": "Remove",
     "popupCloseBtn": "Close",
     "popupChkErrTitle": "Checkout Error",
     "errCheckout": "We couldn't start the payment. Please try again.",
@@ -279,6 +433,7 @@
     "sentEmail": "Email receipt dispatched!",
     "errSync": "Database sync failed. Please contact support.",
     "errDownload": "Failed to download ticket. Please try again.",
+    "errDownloadTitle": "Download failed",
     "pendingTitle": "Payment Received",
     "pendingDesc": "Your payment was successful. We're still preparing your passes; they will appear in your account shortly.",
     "lblId": "ID",
@@ -411,7 +566,6 @@
     "nameFeeWhen": "07.07 – 26.07",
     "nameClosedWhen": "from 27.07"
   },
-  
   "Auth": {
     "reqLength": "8+ Characters",
     "reqLower": "Lowercase Letter",
@@ -690,7 +844,8 @@
   "createAccount": "Create an Account",
   "createAccountDesc": "Register a new profile to purchase and manage your festival passes.",
   "loginTitle": "Log In",
-  "loginDesc": "Already have a profile? Sign in to your account here."
+    "loginDesc": "Already have a profile? Sign in to your account here.",
+    "close": "Close"
 },
   "CookieBanner": {
     "title": "We Use Cookies",
@@ -762,7 +917,7 @@
   "Artists": {
     "heroPre": "The Lineup",
     "heroTitle1": "Artists",
-    "heroDesc": "Get ready to learn and dance with the world's finest. Our 2026 lineup features international champions and the hottest rising stars.",
+    "heroDesc": "Get ready to learn and dance with the world's finest. Our {year} lineup features international champions and the hottest rising stars.",
     "catStars": "Stars",
    "catArtists": "Artists",
    "catDjs": "DJs",
@@ -817,7 +972,6 @@
     "missingInfo": "Missing information",
     "changeImage": "Change image"
   },
-
   "DraftTab": {
     "accNone": "None",
     "errAmountTitle": "Invalid Amount",
@@ -1191,6 +1345,8 @@
   "login": "Login",
   "signOut": "Sign Out",
   "menu": "Menu",
+    "closeMenu": "Close menu",
+    "cart": "Cart",
   "appApprovedTitle": "Application Approved!",
   "appApprovedMsg": "Congratulations! You have been approved as a Guest Dancer. You can now open your Guest Dancer dashboard.",
   "appApprovedBtn": "Go to Dashboard",
@@ -1214,18 +1370,66 @@
   "andManyOthers": "And many others.",
   "viewCampaign": "View Campaign",
   "causes": [
-    { "name": "Kolina Klimentinova Valkova", "details": "Revolut: @kolinakfyb", "link": "" },
-    { "name": "Andrei Bogdan Enache", "details": "Revolut: RO60REVO0000198944410034 / RO56INGB0000999912118986", "link": "" },
-    { "name": "Nataliya Antonova /Vangel's wife/", "details": "BG86STSA93000027897294", "link": "" },
-    { "name": "Philip - Albertina Santiago Rivero – mother", "details": "Revolut: @albertzf2u", "link": "" },
-    { "name": "Baby Kristin", "details": "", "link": "https://pavelandreev.org/bg/campaign/jivot-za-bebe-kristin" },
-    { "name": "Stoyanka Varbanova", "details": "", "link": "https://pavelandreev.org/bg/campaign/da-pomognem-na-tanya-da-prebori-raka" },
-    { "name": "Zlatina Nikolova", "details": "", "link": "https://www.haskovo.net/news/572810/uspeshna-transplantatsiia-za-15-godishnata-zlatina" },
-    { "name": "Martin Mihailov Hristov", "details": "", "link": "https://btvnovinite.bg/bulgaria/zov-za-pomosht-17-godishno-momche-se-bori-s-rjadak-vid-tumor-na-grabnachnija-stalb.html" },
-    { "name": "Baby Yoana", "details": "", "link": "https://btvnovinite.bg/bulgaria/shans-za-joana-dete-s-tezhka-forma-na-epilepsija-se-nuzhdae-ot-sredstva-za-da-zhivee.html" },
-    { "name": "I Believe and Help (Az vyarvam i pomagam)", "details": "", "link": "" },
-    { "name": "Kaloyan Iliev Dimitrov", "details": "BG36STSA93000031216952", "link": "" },
-    { "name": "Yoana Georgieva Zafirova", "details": "BG49STSA93000031171225 | BIC STSABGSF", "link": "" }
+      {
+        "name": "Kolina Klimentinova Valkova",
+        "details": "Revolut: @kolinakfyb",
+        "link": ""
+      },
+      {
+        "name": "Andrei Bogdan Enache",
+        "details": "Revolut: RO60REVO0000198944410034 / RO56INGB0000999912118986",
+        "link": ""
+      },
+      {
+        "name": "Nataliya Antonova /Vangel's wife/",
+        "details": "BG86STSA93000027897294",
+        "link": ""
+      },
+      {
+        "name": "Philip - Albertina Santiago Rivero – mother",
+        "details": "Revolut: @albertzf2u",
+        "link": ""
+      },
+      {
+        "name": "Baby Kristin",
+        "details": "",
+        "link": "https://pavelandreev.org/bg/campaign/jivot-za-bebe-kristin"
+      },
+      {
+        "name": "Stoyanka Varbanova",
+        "details": "",
+        "link": "https://pavelandreev.org/bg/campaign/da-pomognem-na-tanya-da-prebori-raka"
+      },
+      {
+        "name": "Zlatina Nikolova",
+        "details": "",
+        "link": "https://www.haskovo.net/news/572810/uspeshna-transplantatsiia-za-15-godishnata-zlatina"
+      },
+      {
+        "name": "Martin Mihailov Hristov",
+        "details": "",
+        "link": "https://btvnovinite.bg/bulgaria/zov-za-pomosht-17-godishno-momche-se-bori-s-rjadak-vid-tumor-na-grabnachnija-stalb.html"
+      },
+      {
+        "name": "Baby Yoana",
+        "details": "",
+        "link": "https://btvnovinite.bg/bulgaria/shans-za-joana-dete-s-tezhka-forma-na-epilepsija-se-nuzhdae-ot-sredstva-za-da-zhivee.html"
+      },
+      {
+        "name": "I Believe and Help (Az vyarvam i pomagam)",
+        "details": "",
+        "link": ""
+      },
+      {
+        "name": "Kaloyan Iliev Dimitrov",
+        "details": "BG36STSA93000031216952",
+        "link": ""
+      },
+      {
+        "name": "Yoana Georgieva Zafirova",
+        "details": "BG49STSA93000031171225 | BIC STSABGSF",
+        "link": ""
+      }
   ]
 },
 "JackJill": {

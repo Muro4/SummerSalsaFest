@@ -1,18 +1,18 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Cookie, X } from "lucide-react";
-import { Link } from "@/routing"; // THE FIX: Custom routing
+import { X } from "lucide-react";
+import { Link } from "@/routing";
 import { useTranslations } from 'next-intl';
+
+const choiceBtn = "flex-1 min-h-11 px-3 py-2 rounded-xl text-xs leading-tight font-black uppercase tracking-[0.06em] transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900";
 
 export default function CookieBanner() {
   const t = useTranslations('CookieBanner');
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    // Check if the user has already made a choice when the component loads
-    const consent = localStorage.getItem("ssf_cookie_consent");
-    if (!consent) {
-      // Add a slight delay so it doesn't aggressively pop up the millisecond the page loads
+    // Ask only once; wait a moment so it doesn't pop up the instant the page loads.
+    if (!localStorage.getItem("ssf_cookie_consent")) {
       const timer = setTimeout(() => setIsVisible(true), 1500);
       return () => clearTimeout(timer);
     }
@@ -20,69 +20,49 @@ export default function CookieBanner() {
 
   const handleAcceptAll = () => {
     localStorage.setItem("ssf_cookie_consent", "all");
-    
-    // Dispatch a custom event to wake up the Analytics component
+    // Wakes up the Analytics component.
     window.dispatchEvent(new Event("cookieConsentChanged"));
-    
     setIsVisible(false);
   };
 
   const handleAcceptEssential = () => {
+    // Only what the site needs to work (like login sessions).
     localStorage.setItem("ssf_cookie_consent", "essential");
-    // Here you strictly ONLY load things required for the site to function (like login sessions)
     setIsVisible(false);
   };
 
   if (!isVisible) return null;
 
   return (
-    <div className="fixed left-4 right-4 md:left-8 md:right-auto md:bottom-8 bottom-[calc(1rem+env(safe-area-inset-bottom))] md:max-w-[420px] z-[999] animate-in slide-in-from-bottom-8 fade-in duration-700 font-montserrat select-none">
-      <div className="bg-slate-900 p-6 sm:p-8 rounded-[2.5rem] shadow-2xl border border-slate-800 relative overflow-hidden group">
-        
-        {/* Decorative background glow */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-salsa-pink/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none group-hover:bg-salsa-pink/20 transition-colors duration-500"></div>
-
-        <div className="relative z-10">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 bg-salsa-pink/10 rounded-2xl flex items-center justify-center text-salsa-pink shrink-0">
-              <Cookie size={24} />
-            </div>
-            <div>
-              <h3 className="font-bebas tracking-wide text-3xl uppercase text-white leading-none">{t('title')}</h3>
-            </div>
-          </div>
-          
-          <p className="text-[11px] font-medium text-slate-400 leading-relaxed mb-6">
-            {t('desc1')}
-            <Link href="/privacy" className="text-salsa-pink hover:underline font-bold">{t('privacyLink')}</Link>
-            {t('desc2')}
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            <button 
-              onClick={handleAcceptAll}
-              className="flex-1 bg-salsa-pink text-white px-5 py-3.5 rounded-xl text-[10px] sm:text-[11px] font-black uppercase tracking-widest hover:bg-pink-500 hover:shadow-lg hover:shadow-salsa-pink/20 transition-all duration-300 cursor-pointer"
-            >
-              {t('btnAcceptAll')}
-            </button>
-            <button 
-              onClick={handleAcceptEssential}
-              className="flex-1 bg-white/5 text-slate-300 px-5 py-3.5 rounded-xl text-[10px] sm:text-[11px] font-black uppercase tracking-widest hover:bg-white/10 hover:text-white transition-all duration-300 cursor-pointer"
-            >
-              {t('btnEssential')}
-            </button>
-          </div>
-        </div>
-
-        {/* Close Icon (Acts as "Essential Only") */}
-        <button 
-          onClick={handleAcceptEssential} 
-          className="absolute top-5 right-5 text-slate-500 hover:text-white transition-colors cursor-pointer p-1"
+    <section
+      aria-label={t('title')}
+      className="fixed z-[999] inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:left-6 sm:bottom-6 sm:w-[400px] font-montserrat animate-in fade-in slide-in-from-bottom-4 duration-500"
+    >
+      <div className="relative rounded-2xl bg-slate-900 p-5 sm:p-6 ring-1 ring-white/10 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.6)]">
+        <button
+          onClick={handleAcceptEssential}
           aria-label={t('ariaClose')}
+          className="absolute top-3 right-3 w-9 h-9 flex items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink"
         >
           <X size={18} />
         </button>
+
+        <h2 className="pr-10 font-bebas text-2xl leading-none tracking-wide text-white">{t('title')}</h2>
+        <p className="mt-2.5 text-[13px] leading-relaxed text-slate-300">
+          {t('desc1')}
+          <Link href="/privacy" className="font-semibold text-salsa-pink underline-offset-2 hover:underline">{t('privacyLink')}</Link>
+          {t('desc2')}
+        </p>
+
+        <div className="mt-4 flex gap-2.5">
+          <button onClick={handleAcceptEssential} className={`${choiceBtn} bg-white/10 text-white hover:bg-white/15`}>
+            {t('btnEssential')}
+          </button>
+          <button onClick={handleAcceptAll} className={`${choiceBtn} bg-salsa-pink-deep text-white hover:bg-salsa-pink-deeper`}>
+            {t('btnAcceptAll')}
+          </button>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

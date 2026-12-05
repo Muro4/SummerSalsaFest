@@ -1,119 +1,113 @@
 import { pageMetadata } from "@/lib/metadata";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import Button from "@/components/Button";
+import PageHeader from "@/components/ui/PageHeader";
 import { useTranslations } from 'next-intl';
-import { Heart, ExternalLink, CreditCard, Info, PartyPopper } from "lucide-react";
+import { Heart, ArrowUpRight, Landmark, Info } from "lucide-react";
 
 export const generateMetadata = pageMetadata("charity");
 
+const FIESTA_EVENT = "https://fb.me/e/a1P1mLeae";
+const CARD = "rounded-3xl bg-white ring-1 ring-slate-900/5 shadow-[0_12px_32px_-20px_rgba(15,23,42,0.3)]";
+
 export default function CharityPage() {
   const t = useTranslations('Charity');
-  const causes = t.raw('causes'); // Safely maps over the array from the JSON
+  const causes = t.raw('causes');
+
+  const fiestaButton = (
+    <Button
+      href={FIESTA_EVENT}
+      target="_blank"
+      rel="noopener noreferrer"
+      variant="primary"
+      size="lg"
+      icon={ArrowUpRight}
+      iconPosition="right"
+      className="!whitespace-normal text-center max-w-full"
+    >
+      {t('beachFiestaBanner')}
+    </Button>
+  );
 
   return (
     <main className="min-h-screen flex flex-col bg-salsa-white font-montserrat">
       <Navbar />
 
-      <div className="flex-grow max-w-7xl mx-auto px-4 md:px-6 w-full pt-32 md:pt-40 pb-24">
+      <PageHeader display title={t('title')} lede={t('p1')}>
+        {fiestaButton}
+      </PageHeader>
 
-        {/* Featured Event Banner */}
-        {/* Featured Event Banner */}
-<div className="flex justify-center mb-16 animate-in zoom-in duration-700">
-  <a
-    href="https://fb.me/e/a1P1mLeae"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="group relative overflow-hidden flex items-center gap-3 bg-slate-900 text-white px-8 py-4 md:px-10 md:py-5 rounded-full shadow-[0_10px_40px_rgba(0,0,0,0.15)] hover:shadow-[0_0_40px_rgba(244,114,182,0.4)] hover:-translate-y-1 transition-all duration-300 border-2 border-transparent hover:border-salsa-pink/50"
-  >
-    <div className="absolute inset-0 bg-gradient-to-r from-salsa-pink via-violet-500 to-salsa-pink opacity-20 group-hover:opacity-100 transition-opacity duration-500 blur-xl"></div>
+      <div className="flex-grow w-full max-w-6xl mx-auto px-4 md:px-6 pb-20 md:pb-28 flex flex-col gap-16 md:gap-24">
 
-    <div className="relative z-10 flex items-center gap-3">
-      <PartyPopper size={24} className="text-salsa-pink group-hover:animate-bounce" />
-      <span className="font-bebas text-xl md:text-2xl tracking-widest uppercase mt-1">
-        {t('beachFiestaBanner')}
-      </span>
-      <ExternalLink size={18} className="text-slate-400 group-hover:text-white transition-colors" />
-    </div>
-  </a>
-</div>
-
-        {/* Header Area */}
-        <div className="flex flex-col items-center text-center mb-16 animate-in fade-in slide-in-from-bottom-8 duration-700">
-          <div className="bg-salsa-pink/10 p-4 rounded-full mb-6 text-salsa-pink">
-            <Heart size={48} fill="currentColor" className="animate-pulse" />
-          </div>
-          <h1 className="font-bebas tracking-wide text-5xl md:text-7xl text-slate-900 uppercase mb-4 leading-none">
-            {t('title')}
-          </h1>
-          <p className="text-salsa-pink text-sm md:text-base font-black uppercase tracking-[0.2em] mb-8">
+        {/* THE STORY */}
+        <section aria-labelledby="story-title" className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-6 lg:gap-16 items-start">
+          <h2 id="story-title" className="flex items-start gap-3 font-bebas text-4xl md:text-5xl leading-none tracking-wide uppercase text-slate-900 text-balance">
+            <Heart size={30} aria-hidden="true" fill="currentColor" className="mt-1 shrink-0 text-salsa-pink-deep" />
             {t('subtitle')}
-          </p>
-
-          <div className="max-w-3xl space-y-6 text-slate-600 font-medium text-sm md:text-base leading-relaxed">
-            <p className="text-lg md:text-xl font-bold text-slate-900">{t('p1')}</p>
+          </h2>
+          <div className="space-y-5 text-base md:text-lg leading-relaxed text-slate-600 text-pretty">
             <p>{t('p2')}</p>
             <p>{t('p3')}</p>
-            <p>{t('p4')}</p>
           </div>
-        </div>
+        </section>
 
-        {/* Causes Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12 animate-in fade-in duration-1000 delay-150">
-          {causes.map((cause, idx) => (
-            <div key={idx} className="bg-white p-6 md:p-8 rounded-[2rem] border border-gray-100 shadow-[0_10px_30px_rgba(0,0,0,0.03)] hover:shadow-lg transition-all duration-300 flex flex-col h-full">
-              <h3 className="font-bebas text-2xl md:text-3xl tracking-wide text-slate-900 uppercase mb-4 line-clamp-2">
-                {cause.name}
-              </h3>
+        {/* PEOPLE WE HAVE SUPPORTED */}
+        <section aria-labelledby="causes-intro">
+          <div className="max-w-3xl">
+            <p id="causes-intro" className="text-base md:text-lg leading-relaxed text-slate-700 text-pretty">{t('p4')}</p>
+            <p className="mt-4 flex items-start gap-2.5 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200/70">
+              <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-600" />
+              {t('ps')}
+            </p>
+          </div>
 
-              <div className="flex-grow">
+          <ul className="mt-8 grid gap-4 md:gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {causes.map((cause, idx) => (
+              <li key={idx} className={`${CARD} flex flex-col p-6`}>
+                <h3 className="font-bebas text-2xl md:text-[1.75rem] leading-tight tracking-wide uppercase text-slate-900 text-balance">
+                  {cause.name}
+                </h3>
+
                 {cause.details && (
-                  <div className="flex items-start gap-3 mt-2 text-slate-600 bg-gray-50 p-4 rounded-xl text-xs md:text-sm font-semibold break-all">
-                    <CreditCard size={18} className="shrink-0 text-slate-400 mt-0.5" />
-                    <span>{cause.details}</span>
-                  </div>
+                  <p className="mt-4 flex items-start gap-2.5 rounded-xl bg-slate-50 px-3.5 py-3 font-mono text-[13px] leading-relaxed text-slate-700 break-all select-all">
+                    <Landmark size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-400" />
+                    {cause.details}
+                  </p>
                 )}
-              </div>
 
-              {cause.link && (
-                <a
-                  href={cause.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-6 flex items-center justify-center gap-2 w-full py-3.5 bg-slate-900 text-white font-black text-[10px] md:text-[11px] uppercase tracking-widest rounded-xl hover:bg-salsa-pink transition-colors"
-                >
-                  {t('viewCampaign')} <ExternalLink size={14} />
-                </a>
-              )}
-            </div>
-          ))}
+                {cause.link && (
+                  <a
+                    href={cause.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-auto pt-5 self-start inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 underline decoration-salsa-pink decoration-2 underline-offset-4 hover:text-salsa-pink-deep rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2"
+                  >
+                    {t('viewCampaign')} <ArrowUpRight size={16} aria-hidden="true" />
+                    <span className="sr-only">: {cause.name}</span>
+                  </a>
+                )}
+              </li>
+            ))}
 
-          {/* And Many Others Placeholder Card */}
-          <div className="bg-salsa-mint/5 p-6 md:p-8 rounded-[2rem] border-2 border-dashed border-salsa-mint/30 flex flex-col items-center justify-center text-center h-full min-h-[220px]">
-             <Heart size={32} className="text-salsa-mint mb-4 opacity-50" />
-             <h3 className="font-bebas text-2xl tracking-wide text-slate-400 uppercase">
-               {t('andManyOthers')}
-             </h3>
+            <li className="flex min-h-36 items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-salsa-mint px-6 py-8 text-center">
+              <Heart size={22} aria-hidden="true" className="text-teal-600" />
+              <span className="font-bebas text-2xl md:text-[1.75rem] leading-none tracking-wide uppercase text-slate-500">{t('andManyOthers')}</span>
+            </li>
+          </ul>
+        </section>
+
+        {/* CLOSING */}
+        <section className="relative overflow-hidden rounded-[2rem] bg-salsa-mint px-6 py-12 md:px-14 md:py-16 text-center">
+          <Heart aria-hidden="true" fill="currentColor" className="pointer-events-none absolute -right-10 -bottom-12 w-56 h-56 md:w-72 md:h-72 text-white/30 rotate-12" />
+          <div className="relative mx-auto max-w-2xl">
+            <p className="font-bebas text-4xl md:text-6xl leading-[0.95] tracking-wide uppercase text-slate-900 text-balance">{t('p5')}</p>
+            <p className="mt-4 text-base md:text-lg font-semibold text-slate-800 text-pretty">{t('p6')}</p>
+            <div className="mt-8">{fiestaButton}</div>
           </div>
-        </div>
-
-        {/* Footer Note */}
-        <div className="max-w-2xl mx-auto text-center mt-16 p-8 bg-white border border-gray-100 rounded-[2rem] shadow-sm relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-salsa-pink via-salsa-mint to-violet-500"></div>
-          <div className="flex justify-center mb-4 text-amber-500">
-             <Info size={24} />
-          </div>
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6">
-            {t('ps')}
-          </p>
-          <p className="text-slate-900 font-black text-lg md:text-xl mb-2">
-            {t('p5')}
-          </p>
-          <p className="text-salsa-pink font-bold">
-            {t('p6')} <Heart size={16} className="inline-block ml-1 animate-pulse" fill="currentColor" />
-          </p>
-        </div>
-
+        </section>
       </div>
+
       <Footer />
     </main>
   );

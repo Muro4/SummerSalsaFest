@@ -2,8 +2,8 @@
   "Index": {
     "hero": {
       "title": "SUMMER SALSA FEST",
-      "edition": "{ordinal} издание",
-      "date": "30.07 - 2.08",
+      "edition": "{ordinal}-о издание",
+      "date": "30.07 – 2.08",
       "location": "Варна",
       "venue": "Варненски свободен университет",
       "buyBtn": "КУПИ ПАС",
@@ -19,6 +19,10 @@
       "communityTitle": "Приобщаваща общност",
       "communityDesc": "Независимо дали сте професионалист или начинаещ, нашата общност приветства всички с отворени обятия."
     },
+    "gallery": {
+      "title": "Моменти от миналото лято",
+      "viewAll": "Виж цялата галерия"
+    },
     "cta": {
       "title": "НЕ ПРОПУСКАЙТЕ!",
       "desc": "Присъединете се към хиляди танцьори от целия свят във Варна. Осигурете си паса днес!",
@@ -28,7 +32,6 @@
   "Common": {
     "scroll": "Скрол"
   },
-  
   "Tickets": {
     "salesClosedMsg": "Продажбите започват през ноември",
 "salesPausedMsg": "Продажбите са временно спрени",
@@ -50,15 +53,16 @@
     "addBtn": "Добави в количката",
     "limitTitle": "Достигнат лимит",
     "limitMsgUser": "Стандартните потребители могат да закупят до 5 паса годишно. За по-големи групи, моля кандидатствайте за Guest Dancer.",
-    "limitMsgGuest": "Гостите могат да закупят до 5 паса. За да aкупите повече, създайте профил и кандидатствайте за Guest Dancer.",
+    "limitMsgGuest": "Гостите могат да закупят до 5 паса. За да закупите повече, създайте профил и кандидатствайте за Guest Dancer.",
     "applyBtn": "Кандидатствай",
     "createAccountBtn": "Създай профил",
     "cancelBtn": "Отказ",
-    "buyPassTitle": "Вземи Своя Пас",
-    "pricingScheduleHeading": "ценоразпис за Фул Пас",
+    "buyPassTitle": "Вземи своя пас",
+    "pricingScheduleHeading": "Ценоразпис за Фул Пас",
     "colUntil": "До {date}",
     "colOnSpot": "На място",
     "colPromoter": "От вашия промоутър",
+    "nowLabel": "Сега",
     "errTitle": "Нещо се обърка",
     "errGeneric": "Не успяхме да добавим паса. Моля, опитайте отново.",
     "closeBtn": "Затвори",
@@ -66,7 +70,6 @@
       "fullName": "Фул Пас",
       "fullDesc": "Включва: всички уроци в 3 зали, 3 Beach fiest-и, 3 вечерни партита в 4 зали на открито, J&J състезание и шоу програми."
     }
-    
   },
   "Privacy": {
   "heroTitle1": "ПОЛИТИКА ЗА",
@@ -150,21 +153,21 @@
   "Info": {
     "workingTime": "Работно Време",
     "mainInfodeskTitle": "Главен Инфодеск",
-    "mainInfodeskLocation": "@ ВСУ - мястото на събитието",
+    "mainInfodeskLocation": "ВСУ – мястото на фестивала",
     "friday": "Петък",
     "saturday": "Събота",
     "sunday": "Неделя",
-    "mainInfodeskFridayTime": "14:00 - 03:00",
-    "mainInfodeskSatSunTime": "09:30 - 02:00",
-    "mainInfodeskBreaks": "* Почивка в събота и неделя от 14:00 - 17:00",
+    "mainInfodeskFridayTime": "14:00 – 03:00",
+    "mainInfodeskSatSunTime": "09:30 – 02:00",
+    "mainInfodeskBreaks": "Почивка в събота и неделя: 14:00 – 17:00",
     "beachInfodeskTitle": "Инфодеск Beach Fiesta",
-    "beachInfodeskLocation": "@ Ash Beach Bar",
-    "beachInfodeskTime": "14:00 - 18:00",
+    "beachInfodeskLocation": "Ash Beach Bar",
+    "beachInfodeskTime": "14:00 – 18:00",
     "heroPre": "Всичко, което трябва да знаете",
     "heroTitle1": "Информация за",
     "heroTitle2": "Фестивала",
     "schedulePre": "Преглед на програмата",
-    "scheduleTitle": "Дневна програма",
+    "scheduleTitle": "Програма по дни",
     "sch1Time": "11:00 Ч - Уроци",
     "sch1Desc": "Майсторски класове с над 50 международни шампиони в 4 огромни танцови зали.",
     "sch2Time": "17:00 Ч - Плажни партита",
@@ -178,27 +181,182 @@
     "venue2Title": "Ash beach bar",
     "venue2Addr": "Плаж Варна",
     "faqPre": "Имате въпроси?",
-    "faqTitle": "Често задавани",
+    "faqTitle": "Често задавани въпроси",
     "faq1q": "Трябва ли ми партньор, за да присъствам?",
     "faq1a": "Изобщо не! Summer Salsa Fest е невероятно социално събитие. По време на уроците постоянно сменяме партньорите, а на партитата всички танцуват с всички.",
     "faq2q": "Как да стигна до Варненския свободен университет?",
     "faq2a": "Университетът се намира между Варна и Златни пясъци. Препоръчваме автобусни линии 409 или 9, които спират точно до кампуса. Такситата също са опция!",
-    "faq3q": "Oт къде, кога и как да си взема паса?",
+    "faq3q": "Откъде, кога и как да си взема паса?",
     "faq3a": "От инфодеска във ВСУ (в работното време на инфодеска - Петък: 14:00 - 03:00, Събота: 09:30 - 03:00, Неделя: 09:30 - 01:00.) или от Beach Fiesta (от 14:00-18:00 - петък, събота и неделя). Моля, носете валиден документ за самоличност и дигиталния QR код на билета си.",
-    "faq4q": "Настаняване",
-    "faq4a": "Моля, имайте предвид, че организаторите на Summer Salsa Fest не носят отговорност за Вашето настаняване по време на събитието. Фестивалът се провежда в ТОП сезона, когато търсенето е голямо, а свободните места в района се запълват бързо. Горещо препоръчваме да резервирате мястото си за престой възможно най-рано за минимум 3 нощувки (или 5, ако искате да посетите Pre Party - Четвъртък, Благотворителна плажна фиеста - Понеделник, Goodbye Party понеделник), за да си гарантирате настаняване.",
+    "faq4q": "Какво да си взема?",
+    "faq4a": "Танцови обувки (разбира се), бански за плажните партита, удобни дрехи за уроците през деня и най-хубавите си тоалети за вечерните партита!",
     "noticeBadge": "Важно съобщение",
     "noticeTitle": "Настаняване",
-"noticeDesc": "Please note that the organizers of Summer Salsa Fest are not responsible for your accommodation during the event. The festival takes place during peak season, when demand is high and available lodging in the area fills up quickly. We strongly recommend booking your accommodation as early as possible—for a minimum of 3 nights (or 5 nights if you plan to attend the Pre-Party on Thursday, the Charity Beach Fiesta on Monday, and the Goodbye Party on Monday)—to ensure you have a place to stay."  },
+    "noticeDesc": "Моля, имайте предвид, че организаторите на Summer Salsa Fest не носят отговорност за Вашето настаняване по време на събитието. Фестивалът се провежда в ТОП сезона, когато търсенето е голямо, а свободните места в района се запълват бързо. Горещо препоръчваме да резервирате мястото си за престой възможно най-рано за минимум 3 нощувки (или 5, ако искате да посетите Pre Party - Четвъртък, Благотворителна плажна фиеста - Понеделник, Goodbye Party понеделник), за да си гарантирате настаняване.",
+    "infodesksTitle": "Инфодескове",
+    "venuesTitle": "Локации",
+    "notIncluded": "Не е включено във Фул Паса",
+    "openMaps": "Отвори в Google Maps",
+    "scheduleDays": "Дни на фестивала",
+    "schedule": {
+      "days": [
+        {
+          "key": "thursday",
+          "label": "Четвъртък",
+          "tagline": "Загрявката",
+          "items": [
+            {
+              "time": "Вечерта",
+              "title": "Pre-Party",
+              "location": "Варненски свободен университет",
+              "notIncluded": true
+            }
+          ]
+        },
+        {
+          "key": "friday",
+          "label": "Петък",
+          "tagline": "Откриване и състезания",
+          "items": [
+            {
+              "time": "14:00 – 03:00",
+              "title": "Регистрация през целия ден",
+              "location": "Инфодеск във ВСУ",
+              "description": "Получаване на пасове, гривни и помощ за участниците."
+            },
+            {
+              "time": "14:00 – 18:00",
+              "title": "Beach Fiesta",
+              "location": "Ash Beach Bar",
+              "description": "За ваше удобство на Beach Fiesta има инфодеск."
+            },
+            {
+              "time": "21:30",
+              "title": "Квалификации Jack & Jill",
+              "location": "ВСУ",
+              "description": "Квалификационните кръгове на състезанието Jack & Jill."
+            },
+            {
+              "time": "23:00 – 05:00",
+              "title": "Welcome Party",
+              "location": "4 открити зали във ВСУ"
+            },
+            {
+              "time": "01:00",
+              "title": "Финали Jack & Jill",
+              "location": "ВСУ",
+              "description": "Финалите на състезанието Jack & Jill."
+            }
+          ]
+        },
+        {
+          "key": "saturday",
+          "label": "Събота",
+          "tagline": "Уроци, плаж и шоу",
+          "items": [
+            {
+              "time": "10:00 – 14:00",
+              "title": "Уроци",
+              "location": "3 зали във ВСУ"
+            },
+            {
+              "time": "14:00 – 18:00",
+              "title": "Beach Fiesta",
+              "location": "Ash Beach Bar",
+              "description": "За ваше удобство на Beach Fiesta има инфодеск."
+            },
+            {
+              "time": "18:00 – 20:00",
+              "title": "Уроци",
+              "location": "3 зали във ВСУ"
+            },
+            {
+              "time": "22:00",
+              "title": "Шоу",
+              "location": "ВСУ",
+              "description": "Сценични изпълнения на международни гост-артисти и световни звезди."
+            },
+            {
+              "time": "23:00 – 05:00",
+              "title": "Парти",
+              "location": "4 открити зали във ВСУ",
+              "description": "При дъжд партито се мести в 3 закрити зали."
+            }
+          ]
+        },
+        {
+          "key": "sunday",
+          "label": "Неделя",
+          "tagline": "Уроци, плаж и шоу",
+          "items": [
+            {
+              "time": "10:00 – 14:00",
+              "title": "Уроци",
+              "location": "3 зали във ВСУ"
+            },
+            {
+              "time": "14:00 – 18:00",
+              "title": "Beach Fiesta",
+              "location": "Ash Beach Bar",
+              "description": "За ваше удобство на Beach Fiesta има инфодеск."
+            },
+            {
+              "time": "18:00 – 20:00",
+              "title": "Уроци",
+              "location": "3 зали във ВСУ"
+            },
+            {
+              "time": "22:00",
+              "title": "Шоу",
+              "location": "ВСУ",
+              "description": "Вечерна шоу програма с гостуващи двойки и формации."
+            },
+            {
+              "time": "23:00 – 05:00",
+              "title": "Парти",
+              "location": "4 открити зали във ВСУ",
+              "description": "При дъжд партито се мести в 3 закрити зали."
+            },
+            {
+              "time": "05:00 – 06:00",
+              "title": "Mixed After Party",
+              "location": "Зала 1 във ВСУ",
+              "description": "Посрещаме изгрева."
+            }
+          ]
+        },
+        {
+          "key": "monday",
+          "label": "Понеделник",
+          "tagline": "Финалът",
+          "items": [
+            {
+              "time": "14:00 – 18:00",
+              "title": "Благотворителна Beach Fiesta",
+              "location": "Ash Beach Bar"
+            },
+            {
+              "time": "21:00",
+              "title": "Goodbye Party",
+              "notIncluded": true
+            }
+          ]
+        }
+      ]
+    }
+  },
   "Gallery": {
   "heroTitle1": "Галерия",
   "fbTitle": "Разгледайте всички наши снимки",
   "fbAlbum": "Към Facebook",
   "photoAlt": "Снимка от Summer Salsa Fest {number}",
-  "swipe": "Плъзнете"
+  "swipe": "Плъзнете",
+    "close": "Затвори",
+    "prev": "Предишна снимка",
+    "next": "Следваща снимка",
+    "open": "Отвори снимка {number}",
+    "viewer": "Преглед на снимки"
 },
-  
-  
   "Contact": {
     "pageTitle": "Контакти",
     "pageDesc": "Имате ли въпроси? С удоволствие ще ви помогнем! Свържете се с нас директно чрез формуляра или ни пишете по имейл.",
@@ -233,7 +391,6 @@
     "errCaptcha": "Грешен математически отговор. Моля, опитайте отново.",
     "errFail": "Неуспешно изпращане на съобщението. Моля, опитайте по-късно."
   },
-
   "Cart": {
     "popupClearTitle": "Изчистване на количката?",
     "popupClearMsg": "Сигурни ли сте, че искате да премахнете всички пасове от количката си?",
@@ -243,6 +400,7 @@
     "popupRemoveMsg": "Да премахнем ли билета за {name}?",
     "popupRemoveBtn": "Да, премахни",
     "popupKeepBtn": "Запази го",
+    "removeBtn": "Премахни",
     "popupCloseBtn": "Затвори",
     "popupChkErrTitle": "Грешка при плащане",
     "errCheckout": "Не успяхме да стартираме плащането. Моля, опитайте отново.",
@@ -275,6 +433,7 @@
     "sentEmail": "Имейл разписката е изпратена!",
     "errSync": "Грешка при синхронизация. Моля, свържете се с поддръжката.",
     "errDownload": "Неуспешно изтегляне на билета. Моля, опитайте отново.",
+    "errDownloadTitle": "Неуспешно изтегляне",
     "pendingTitle": "Плащането е получено",
     "pendingDesc": "Плащането е успешно. Все още подготвяме вашите пасове – скоро ще се появят във вашия профил.",
     "lblId": "ID",
@@ -434,9 +593,7 @@
     "nameFreeWhen": "до 06.07",
     "nameFeeWhen": "07.07 – 26.07",
     "nameClosedWhen": "от 27.07"
-
   },
-  
   "Auth": {
     "reqLength": "8+ Символа",
     "reqLower": "Малка буква",
@@ -715,7 +872,8 @@
   "createAccount": "Създай профил",
   "createAccountDesc": "Регистрирайте нов профил, за да закупите и управлявате вашите пасове.",
   "loginTitle": "Вход в профила",
-  "loginDesc": "Вече имате профил? Влезте в акаунта си оттук."
+    "loginDesc": "Вече имате профил? Влезте в акаунта си оттук.",
+    "close": "Затвори"
 },
   "CookieBanner": {
     "title": "Използваме Бисквитки",
@@ -787,7 +945,7 @@
   "Artists": {
     "heroPre": "Програмата",
     "heroTitle1": "Артисти",
-    "heroDesc": "Пригответе се да учите и танцувате с най-добрите в света. Нашата програма за 2026 включва международни шампиони и най-горещите изгряващи звезди.",
+    "heroDesc": "Пригответе се да учите и танцувате с най-добрите в света. Нашата програма за {year} включва международни шампиони и най-горещите изгряващи звезди.",
     "catStars": "Звезди",
   "catArtists": "Артисти",
   "catDjs": "Диджеи",
@@ -1205,7 +1363,7 @@
   "info": "Информация",
   "artists": "Артисти",
   "gallery": "Галерия",
-  "charity": "Благотворителност", 
+    "charity": "Кауза",
   "about": "За нас",
   "contact": "Контакти",
   "myAccount": "Моят профил",
@@ -1216,6 +1374,8 @@
   "login": "Вход",
   "signOut": "Изход",
   "menu": "Меню",
+    "closeMenu": "Затвори менюто",
+    "cart": "Количка",
   "appApprovedTitle": "Кандидатурата е одобрена!",
   "appApprovedMsg": "Поздравления! Одобрени сте като Guest Dancer. Вече можете да отворите своето Guest Dancer табло.",
   "appApprovedBtn": "Към таблото",
@@ -1239,18 +1399,66 @@
   "andManyOthers": "И много други.",
   "viewCampaign": "Виж Кампанията",
   "causes": [
-    { "name": "Колина Климентинова Вълкова", "details": "Revolut: @kolinakfyb", "link": "" },
-    { "name": "Andrei Bogdan Enache", "details": "Revolut: RO60REVO0000198944410034 / RO56INGB0000999912118986", "link": "" },
-    { "name": "Наталия Антонова /съпругата на Вангел/", "details": "BG86STSA93000027897294", "link": "" },
-    { "name": "Филип - Албертина Сантиаго Риверо – майка", "details": "Revolut: @albertzf2u", "link": "" },
-    { "name": "Бебе Кристин", "details": "", "link": "https://pavelandreev.org/bg/campaign/jivot-za-bebe-kristin" },
-    { "name": "Стоянка Върбанова", "details": "", "link": "https://pavelandreev.org/bg/campaign/da-pomognem-na-tanya-da-prebori-raka" },
-    { "name": "Златина Николова", "details": "", "link": "https://www.haskovo.net/news/572810/uspeshna-transplantatsiia-za-15-godishnata-zlatina" },
-    { "name": "Мартин Михаилов Христов", "details": "", "link": "https://btvnovinite.bg/bulgaria/zov-za-pomosht-17-godishno-momche-se-bori-s-rjadak-vid-tumor-na-grabnachnija-stalb.html" },
-    { "name": "Бебе Йоана", "details": "", "link": "https://btvnovinite.bg/bulgaria/shans-za-joana-dete-s-tezhka-forma-na-epilepsija-se-nuzhdae-ot-sredstva-za-da-zhivee.html" },
-    { "name": "Аз вярвам и помагам", "details": "", "link": "" },
-    { "name": "Калоян Илиев Димитров", "details": "BG36STSA93000031216952", "link": "" },
-    { "name": "Йоана Георгиева Зафирова", "details": "BG49STSA93000031171225 | BIC STSABGSF", "link": "" }
+      {
+        "name": "Колина Климентинова Вълкова",
+        "details": "Revolut: @kolinakfyb",
+        "link": ""
+      },
+      {
+        "name": "Andrei Bogdan Enache",
+        "details": "Revolut: RO60REVO0000198944410034 / RO56INGB0000999912118986",
+        "link": ""
+      },
+      {
+        "name": "Наталия Антонова /съпругата на Вангел/",
+        "details": "BG86STSA93000027897294",
+        "link": ""
+      },
+      {
+        "name": "Филип - Албертина Сантиаго Риверо – майка",
+        "details": "Revolut: @albertzf2u",
+        "link": ""
+      },
+      {
+        "name": "Бебе Кристин",
+        "details": "",
+        "link": "https://pavelandreev.org/bg/campaign/jivot-za-bebe-kristin"
+      },
+      {
+        "name": "Стоянка Върбанова",
+        "details": "",
+        "link": "https://pavelandreev.org/bg/campaign/da-pomognem-na-tanya-da-prebori-raka"
+      },
+      {
+        "name": "Златина Николова",
+        "details": "",
+        "link": "https://www.haskovo.net/news/572810/uspeshna-transplantatsiia-za-15-godishnata-zlatina"
+      },
+      {
+        "name": "Мартин Михаилов Христов",
+        "details": "",
+        "link": "https://btvnovinite.bg/bulgaria/zov-za-pomosht-17-godishno-momche-se-bori-s-rjadak-vid-tumor-na-grabnachnija-stalb.html"
+      },
+      {
+        "name": "Бебе Йоана",
+        "details": "",
+        "link": "https://btvnovinite.bg/bulgaria/shans-za-joana-dete-s-tezhka-forma-na-epilepsija-se-nuzhdae-ot-sredstva-za-da-zhivee.html"
+      },
+      {
+        "name": "Аз вярвам и помагам",
+        "details": "",
+        "link": ""
+      },
+      {
+        "name": "Калоян Илиев Димитров",
+        "details": "BG36STSA93000031216952",
+        "link": ""
+      },
+      {
+        "name": "Йоана Георгиева Зафирова",
+        "details": "BG49STSA93000031171225 | BIC STSABGSF",
+        "link": ""
+      }
   ]
 },
 "JackJill": {

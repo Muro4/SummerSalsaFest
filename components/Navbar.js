@@ -8,12 +8,8 @@ import { usePopup } from "@/components/PopupProvider";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { Link, usePathname, useRouter } from "@/routing";
 import { getActiveFestivalYear } from "@/lib/utils";
+import { NAV_LINKS } from "@/lib/nav";
 import logoImg from "../assets/logo.png";
-
-const NAV_LINKS = [
-  ["/", "home"], ["/tickets", "prices"], ["/info", "info"], ["/artists", "artists"],
-  ["/gallery", "gallery"], ["/charity", "charity"], ["/jack-and-jill", "navJackJill"], ["/contact", "contact"],
-];
 
 // roles: who sees the link; null means every signed-in user.
 const ACCOUNT_LINKS = [
@@ -24,14 +20,38 @@ const ACCOUNT_LINKS = [
   { href: "/admin", label: "adminPanel", icon: ShieldAlert, roles: ["superadmin"] },
 ];
 
+// Below this width the page links move into the slide-in drawer.
+const DESKTOP_QUERY = "(min-width: 1280px)";
+
 // Firebase is loaded after the page appears, so pages that don't use it themselves stay light.
 const loadFirebase = () => import("@/lib/navbar-firebase");
 
-function Avatar({ user, size, ring = "w-10 h-10", inner = "bg-white text-slate-400" }) {
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2";
+
+function Avatar({ user, size, ring = "w-10 h-10", inner = "bg-white text-slate-500" }) {
   return (
-    <div className={`${ring} rounded-full p-0.5 bg-gradient-to-tr from-salsa-pink via-violet-500 to-salsa-pink shrink-0`}>
+    <div className={`${ring} rounded-full p-0.5 bg-salsa-pink shrink-0`}>
       <div className={`w-full h-full rounded-full overflow-hidden flex items-center justify-center transition-colors duration-300 ${inner}`}>
         {user.photoURL ? <img src={user.photoURL} alt="" className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" /> : <UserIcon size={size} />}
+      </div>
+    </div>
+  );
+}
+
+// Right-hand slide-in panel used for the page menu and the account menu on smaller screens.
+function Drawer({ onClose, closeLabel, header, footer, children }) {
+  return (
+    <div className="xl:hidden fixed inset-0 z-[100] flex justify-end font-montserrat" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="relative z-10 flex h-[100dvh] w-[min(22rem,85vw)] flex-col bg-white shadow-[-24px_0_60px_-20px_rgba(15,23,42,0.4)]">
+        <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 shrink-0">
+          <div className="min-w-0 flex-1">{header}</div>
+          <button onClick={onClose} aria-label={closeLabel} className={`-mr-2 p-2 rounded-full text-slate-500 hover:text-salsa-pink hover:bg-slate-50 transition-colors ${focusRing}`}>
+            <X size={22} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6">{children}</div>
+        {footer && <div className="shrink-0 border-t border-slate-100 px-6 py-5 pb-safe">{footer}</div>}
       </div>
     </div>
   );
@@ -57,7 +77,8 @@ export default function Navbar() {
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -107,8 +128,13 @@ export default function Navbar() {
     const handleClickOutside = event => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) setDropdownOpen(false);
     };
+    const handleKey = event => { if (event.key === "Escape") closeMenus(); };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, []);
 
   useEffect(() => {
@@ -117,7 +143,7 @@ export default function Navbar() {
   }, [mobileMenuOpen, mobileAccountOpen]);
 
   const toggleAccountMenu = () => {
-    if (window.innerWidth >= 768) {
+    if (window.matchMedia(DESKTOP_QUERY).matches) {
       setDropdownOpen(!dropdownOpen);
     } else {
       setMobileAccountOpen(true);
@@ -137,145 +163,163 @@ export default function Navbar() {
   };
 
   const visibleAccountLinks = ACCOUNT_LINKS.filter(link => !link.roles || link.roles.includes(userData?.role));
+  const displayName = userData?.displayName || "Dancer";
 
   const navBackgroundClass = isHome
-    ? (scrolled ? "bg-white/95 backdrop-blur-md shadow-sm py-3 md:py-4" : "bg-transparent py-4 md:py-6")
-    : "bg-white shadow-sm py-3 md:py-4 border-b border-gray-200";
+    ? (scrolled ? "bg-white shadow-[0_1px_0_rgba(15,23,42,0.08)] py-3" : "bg-transparent py-4 md:py-6")
+    : "bg-white border-b border-slate-200/80 py-3";
   const textColorClass = isTransparent ? "text-white" : "text-slate-800";
   const isActive = path => pathname === path;
 
   const desktopLinkClass = path =>
-    `relative py-1 transition-all duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:bg-salsa-pink after:transition-all after:duration-300 ease-in-out ${
-      isActive(path) ? "after:w-full" : "after:w-0 hover:after:w-full"
-    }`;
-  const mobileWrapperClass = path =>
-    `px-4 py-5 border-b border-gray-50 flex items-center justify-center transition-colors w-full ${isActive(path) ? "bg-salsa-pink/10" : "active:bg-slate-50"}`;
-  const mobileTextClass = path =>
-    `font-black text-sm uppercase tracking-widest text-center transition-colors ${isActive(path) ? "text-salsa-pink" : "text-slate-800"}`;
-  const accountLinkClass = (path, isMobile = false) =>
-    `w-full justify-start ${isActive(path) ? "!text-salsa-pink !bg-salsa-pink/10" : isMobile ? "text-slate-800" : "text-slate-600"}`;
+    `relative py-1.5 rounded-sm transition-colors duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:rounded-full after:bg-salsa-pink after:transition-all after:duration-300 ${focusRing} ${
+      isTransparent ? "focus-visible:ring-offset-transparent" : ""
+    } ${isActive(path) ? "after:w-full" : "after:w-0 hover:after:w-full"}`;
+  const accountLinkClass = path =>
+    `w-full justify-start normal-case tracking-normal text-sm font-semibold ${isActive(path) ? "!text-salsa-pink !bg-salsa-pink/10" : "text-slate-700 hover:!bg-slate-50"}`;
 
   return (
     <>
       <nav className={`fixed top-0 left-0 w-full z-40 transition-all duration-300 font-montserrat ${navBackgroundClass}`}>
-        <div className="max-w-7xl mx-auto px-4 md:px-6 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 flex items-center justify-between gap-3 sm:gap-6">
 
           <div className="flex-1 flex justify-start items-center">
-            <Link href="/" className="hover:opacity-80 transition-opacity" onClick={closeMenus}>
-              <div className={`relative h-11 w-32 transition-all duration-300 ${isTransparent ? "brightness-0 invert" : "brightness-0 opacity-85"}`}>
-                <Image src={logoImg} alt="Salsa Fest Logo" fill className="object-contain object-left" priority />
+            <Link href="/" className={`rounded-lg transition-opacity hover:opacity-80 ${focusRing}`} onClick={closeMenus}>
+              <div className={`relative h-11 w-32 transition-[filter] duration-300 ${isTransparent ? "brightness-0 invert" : ""}`}>
+                <Image src={logoImg} alt="Summer Salsa Fest" fill sizes="128px" className="object-contain object-left" priority />
               </div>
             </Link>
           </div>
 
-          <div className={`hidden md:flex justify-center items-center gap-8 text-[11px] font-black uppercase tracking-widest ${textColorClass}`}>
+          <div className={`hidden xl:flex justify-center items-center gap-6 2xl:gap-8 text-xs font-bold uppercase tracking-[0.1em] whitespace-nowrap ${textColorClass}`}>
             {NAV_LINKS.map(([href, label]) => (
-              <Link key={href} href={href} className={desktopLinkClass(href)}>{t(label)}</Link>
+              <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined} className={desktopLinkClass(href)}>{t(label)}</Link>
             ))}
           </div>
 
-          <div className="flex-1 flex justify-end items-center gap-3 md:gap-4">
+          <div className="flex-1 flex justify-end items-center gap-2 md:gap-3">
             <LanguageSwitcher isTransparent={isTransparent} />
 
-            <div className="relative flex items-center justify-center">
-              <Link href="/cart" onClick={closeMenus} className={`relative w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full transition-all duration-300 border border-transparent ${isTransparent ? "hover:bg-white/20" : "hover:bg-slate-100 hover:text-salsa-pink"} ${textColorClass}`}>
-                <ShoppingCart size={20} className="md:w-[22px] md:h-[22px]" />
-                {ticketCount > 0 && (
-                  <span className={`absolute -top-1 -right-1 md:-top-0.5 md:-right-0.5 w-4 h-4 md:w-5 md:h-5 flex items-center justify-center rounded-full text-[9px] md:text-[11px] font-black text-white bg-salsa-pink border-2 shadow-sm ${isTransparent ? "border-transparent" : "border-white"}`}>
-                    {ticketCount}
-                  </span>
-                )}
-              </Link>
-            </div>
+            <Link
+              href="/cart"
+              onClick={closeMenus}
+              aria-label={ticketCount > 0 ? `${t("cart")} (${ticketCount})` : t("cart")}
+              className={`relative w-11 h-11 flex items-center justify-center rounded-full transition-colors duration-300 ${focusRing} ${isTransparent ? "hover:bg-white/15" : "hover:bg-slate-100 hover:text-salsa-pink"} ${textColorClass}`}
+            >
+              <ShoppingCart size={21} />
+              {ticketCount > 0 && (
+                <span className={`absolute top-0.5 right-0.5 min-w-5 h-5 px-1 flex items-center justify-center rounded-full text-[11px] font-black text-white bg-salsa-pink border-2 ${isTransparent ? "border-transparent" : "border-white"}`}>
+                  {ticketCount}
+                </span>
+              )}
+            </Link>
 
             {user ? (
               <div className="relative" ref={dropdownRef}>
-                <button onClick={toggleAccountMenu} className="rounded-full shadow-md hover:shadow-lg hover:scale-105 transition-all duration-300 cursor-pointer">
+                <button
+                  onClick={toggleAccountMenu}
+                  aria-label={t("myAccount")}
+                  aria-expanded={dropdownOpen || mobileAccountOpen}
+                  className={`rounded-full transition-transform duration-300 hover:scale-105 ${focusRing}`}
+                >
                   <Avatar user={user} size={18} inner={isTransparent ? "bg-slate-900/80 text-white" : "bg-white text-slate-800"} />
                 </button>
 
                 {dropdownOpen && (
-                  <div className="hidden md:flex absolute right-0 mt-4 w-64 bg-white rounded-3xl shadow-2xl p-3 border border-gray-100 flex-col animate-in fade-in slide-in-from-top-2 duration-200 z-50">
-                    <div className="px-4 py-3 border-b border-gray-50 mb-3 flex items-center gap-3">
+                  <div className="hidden xl:flex absolute right-0 mt-3 w-64 flex-col rounded-2xl bg-white p-2 ring-1 ring-slate-900/5 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.3)] z-50">
+                    <div className="px-3 py-3 mb-1 flex items-center gap-3 border-b border-slate-100">
                       <Avatar user={user} size={16} ring="w-9 h-9" />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-black text-slate-900 truncate">{userData?.displayName || "Dancer"}</p>
-                        <p className="text-[11px] font-bold text-slate-500 truncate lowercase tracking-wide mt-0.5">{user.email}</p>
+                        <p className="text-sm font-bold text-slate-900 truncate">{displayName}</p>
+                        <p className="text-xs text-slate-500 truncate mt-0.5">{user.email}</p>
                       </div>
                     </div>
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-0.5 pt-1">
                       {visibleAccountLinks.map(({ href, label, icon }) => (
                         <Button key={href} href={href} onClick={() => setDropdownOpen(false)} variant="ghost" size="md" icon={icon} className={accountLinkClass(href)}>{t(label)}</Button>
                       ))}
-                      <div className="h-px bg-gray-100 w-full my-2" />
-                      <Button onClick={handleSignOut} variant="danger" size="md" icon={LogOut} className="w-full justify-start">{t("signOut")}</Button>
+                      <div className="h-px bg-slate-100 w-full my-1" />
+                      <Button onClick={handleSignOut} variant="danger" size="md" icon={LogOut} className="w-full justify-start normal-case tracking-normal text-sm font-semibold">{t("signOut")}</Button>
                     </div>
                   </div>
                 )}
               </div>
             ) : (
-              <Button href="/login" variant={isTransparent ? "ghost" : "secondary"} size="sm" className={`hidden md:flex px-8 transition-all duration-300 shadow-md ${isTransparent ? "!bg-white !text-slate-900 hover:!bg-gray-100" : "hover:!bg-salsa-pink"}`}>
-                {t("login")}
-              </Button>
+              <div className="hidden xl:block">
+                <Button
+                  href="/login"
+                  variant={isTransparent ? "ghost" : "secondary"}
+                  size="sm"
+                  className={`px-6 ${isTransparent ? "!bg-white !text-slate-900 hover:!bg-slate-100" : "hover:!bg-salsa-pink"}`}
+                >
+                  {t("login")}
+                </Button>
+              </div>
             )}
 
-            <div className="md:hidden relative">
-              <button onClick={() => { setMobileMenuOpen(true); setMobileAccountOpen(false); }} aria-label={t("menu")} className={`p-2 transition-colors duration-300 ${textColorClass} cursor-pointer`}>
-                <Menu size={28} />
-              </button>
-            </div>
+            <button
+              onClick={() => { setMobileMenuOpen(true); setMobileAccountOpen(false); }}
+              aria-label={t("menu")}
+              aria-expanded={mobileMenuOpen}
+              className={`xl:hidden -mr-1 w-11 h-11 flex items-center justify-center rounded-full transition-colors duration-300 ${focusRing} ${isTransparent ? "hover:bg-white/15" : "hover:bg-slate-100"} ${textColorClass}`}
+            >
+              <Menu size={26} />
+            </button>
           </div>
         </div>
       </nav>
 
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-[100] flex justify-end font-montserrat">
-          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-300" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative w-[70%] bg-white h-[100dvh] shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 z-10">
-            <div className="flex items-center justify-between p-4 border-b border-gray-100 shrink-0">
-              <span className="font-black text-slate-900 uppercase tracking-widest text-xs truncate">{t("menu")}</span>
-              <button onClick={() => setMobileMenuOpen(false)} className="p-2 -mr-2 text-slate-400 hover:text-salsa-pink transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto flex flex-col">
-              {NAV_LINKS.map(([href, label]) => (
-                <Link key={href} href={href} onClick={() => setMobileMenuOpen(false)} className={mobileWrapperClass(href)}><span className={mobileTextClass(href)}>{t(label)}</span></Link>
-              ))}
-            </div>
-            {!user && (
-              <div className="p-4 border-t border-gray-100 shrink-0 pb-safe">
-                <Button href="/login" onClick={() => setMobileMenuOpen(false)} variant="primary" size="md" className="w-full justify-center text-xs">{t("login")}</Button>
-              </div>
-            )}
-          </div>
-        </div>
+        <Drawer
+          onClose={() => setMobileMenuOpen(false)}
+          closeLabel={t("closeMenu")}
+          header={<span className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{t("menu")}</span>}
+          footer={!user && (
+            <Button href="/login" onClick={() => setMobileMenuOpen(false)} variant="primary" size="md" className="w-full">{t("login")}</Button>
+          )}
+        >
+          <nav className="flex flex-col pb-6">
+            {NAV_LINKS.map(([href, label]) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-current={isActive(href) ? "page" : undefined}
+                className={`group flex items-center justify-between py-3 border-b border-slate-100 font-bebas text-[2rem] leading-none tracking-wide transition-colors rounded-sm ${focusRing} ${
+                  isActive(href) ? "text-salsa-pink" : "text-slate-900 hover:text-salsa-pink"
+                }`}
+              >
+                {t(label)}
+                {isActive(href) && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-salsa-pink" />}
+              </Link>
+            ))}
+          </nav>
+        </Drawer>
       )}
 
       {mobileAccountOpen && user && (
-        <div className="md:hidden fixed inset-0 z-[100] flex justify-end font-montserrat">
-          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-300" onClick={() => setMobileAccountOpen(false)} />
-          <div className="relative w-[70%] bg-white h-[100dvh] shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 z-10">
-            <div className="p-4 bg-slate-50 border-b border-gray-100 flex flex-col items-center justify-center shrink-0 relative">
-              <button onClick={() => setMobileAccountOpen(false)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-salsa-pink transition-colors"><X size={20} /></button>
-              <div className="mb-2"><Avatar user={user} size={20} ring="w-12 h-12" /></div>
-              <div className="w-full text-center min-w-0">
-                <p className="text-sm font-black text-slate-900 truncate tracking-tight leading-tight">{userData?.displayName || "Dancer"}</p>
-                <p className="text-[10px] font-bold text-slate-500 truncate tracking-widest mt-0.5">{user.email}</p>
+        <Drawer
+          onClose={() => setMobileAccountOpen(false)}
+          closeLabel={t("closeMenu")}
+          header={
+            <div className="flex items-center gap-3 min-w-0">
+              <Avatar user={user} size={18} ring="w-11 h-11" />
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 truncate">{displayName}</p>
+                <p className="text-xs text-slate-500 truncate mt-0.5">{user.email}</p>
               </div>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-2">
-              {visibleAccountLinks.map(({ href, label, icon }) => (
-                <Button key={href} href={href} onClick={() => setMobileAccountOpen(false)} variant="ghost" size="lg" icon={icon} className={accountLinkClass(href, true)}>{t(label)}</Button>
-              ))}
-            </div>
-
-            <div className="p-4 border-t border-gray-100 shrink-0 pb-safe">
-              <Button onClick={handleSignOut} variant="danger" size="md" className="w-full justify-center text-xs shadow-sm">{t("signOut")}</Button>
-            </div>
+          }
+          footer={
+            <Button onClick={handleSignOut} variant="danger" size="md" icon={LogOut} className="w-full">{t("signOut")}</Button>
+          }
+        >
+          <div className="flex flex-col gap-1 py-2">
+            {visibleAccountLinks.map(({ href, label, icon }) => (
+              <Button key={href} href={href} onClick={() => setMobileAccountOpen(false)} variant="ghost" size="lg" icon={icon} className={accountLinkClass(href)}>{t(label)}</Button>
+            ))}
           </div>
-        </div>
+        </Drawer>
       )}
     </>
   );

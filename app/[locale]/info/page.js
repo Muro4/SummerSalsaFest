@@ -1,435 +1,249 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { MapPin, Map, ChevronDown } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import Tabs from "@/components/ui/Tabs";
+import { MapPin, Plus, BedDouble, ArrowUpRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+
+const CARD = "rounded-3xl bg-white ring-1 ring-slate-900/5 shadow-[0_12px_32px_-20px_rgba(15,23,42,0.3)]";
+
+const VENUES = [
+  {
+    key: "venue1",
+    map: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3455.4723564554483!2d28.024766005037964!3d43.25782794375787!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x40a4f925ce066ce1%3A0x2656e289c2bed1b9!2z0JLQsNGA0L3QtdC90YHQutC4INGB0LLQvtCx0L7QtNC10L0g0YPQvdC40LLQtdGA0YHQuNGC0LXRgiAi0KfQtdGA0L3QvtGA0LjQt9C10YYg0KXRgNCw0LHRitGAIg!5e0!3m2!1sen!2sbg!4v1773153290390!5m2!1sen!2sbg",
+    link: "https://www.google.com/maps/search/?api=1&query=Varna+Free+University+Chernorizets+Hrabar",
+  },
+  {
+    key: "venue2",
+    map: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2906.066094722916!2d28.026275676782408!3d43.25003657112416!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x40a457000712be27%3A0xaacbf088342cb7f5!2sAsh%20beach%20bar!5e0!3m2!1sen!2sbg!4v1793466966579!5m2!1sen!2sbg",
+    link: "https://www.google.com/maps/search/?api=1&query=Ash+Beach+Bar+Varna",
+  },
+];
+
+// Section title shared by every block on the page.
+function SectionTitle({ id, children, className = "" }) {
+  return (
+    <h2 id={id} className={`font-bebas text-4xl md:text-5xl leading-none tracking-wide uppercase text-slate-900 ${className}`}>
+      {children}
+    </h2>
+  );
+}
+
+// One info desk: where it is and its opening hours.
+function Infodesk({ title, location, hours, note }) {
+  return (
+    <div className={`${CARD} p-6 sm:p-8`}>
+      <h3 className="font-bebas text-3xl leading-none tracking-wide uppercase text-slate-900">{title}</h3>
+      <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500">
+        <MapPin size={15} aria-hidden="true" className="shrink-0 text-salsa-pink-deep" /> {location}
+      </p>
+      <dl className="mt-5 divide-y divide-slate-100 border-y border-slate-100">
+        {hours.map(([day, time]) => (
+          <div key={day} className="flex items-center justify-between gap-4 py-3 text-sm sm:text-base">
+            <dt className="font-semibold text-slate-700">{day}</dt>
+            <dd className="font-bold tabular-nums text-slate-900">{time}</dd>
+          </div>
+        ))}
+      </dl>
+      {note && <p className="mt-4 text-sm text-slate-500">{note}</p>}
+    </div>
+  );
+}
 
 export default function InfoPage() {
   const t = useTranslations("Info");
+  const days = t.raw("schedule.days");
+  const [selectedDay, setSelectedDay] = useState("friday");
   const [openFaq, setOpenFaq] = useState(null);
   const [activeMap, setActiveMap] = useState(null);
-  const [selectedDay, setSelectedDay] = useState("friday");
+  const uid = useId();
+  const panelId = `schedule-panel${uid}`;
 
-  const faqs = [
-    { q: t("faq1q"), a: t("faq1a") },
-    { q: t("faq2q"), a: t("faq2a") },
-    { q: t("faq3q"), a: t("faq3a") },
-    { q: t("faq4q"), a: t("faq4a") },
-  ];
-
-  const daysSchedule = {
-    thursday: {
-      label: "Thursday",
-      tagline: "The Kick-Off",
-      items: [
-        {
-          time: "Evening",
-          title: "Pre-Party ",
-          location: "Varna Free university",
-          description: "Not included in full pass"
-        }
-      ]
-    },
-    friday: {
-      label: "Friday",
-      tagline: "Opening Day & Competitions",
-      items: [
-        {
-          time: "14:00 – 03:00",
-          title: "All-Day Registration",
-          location: "Info Desk at Varna Free university",
-          description: "Pass collection, wristband check-in, and attendee support."
-        },
-        {
-          time: "14:00 – 18:00",
-          title: "Beach Fiesta",
-          location: "Ash Beach Bar",
-          description: "For you convinience there will be a info desk at the beach fiesta"
-        },
-        {
-          time: "21:30",
-          title: "J&J Competition Qualifications",
-          location: "Varna Free University",
-          description: "Jack & Jill competition qualifying rounds."
-        },
-        {
-          time: "23:00 - 05:00",
-          title: "Welcome Party",
-          location: "4 Outdoor Halls at Varna Free University",
-          
-        },
-        {
-          time: "01:00",
-          title: "J&J Finals",
-          location: "Varna Free University",
-          description: "The championship finals of the Jack & Jill competition."
-        }
-      ]
-    },
-    saturday: {
-      label: "Saturday",
-      tagline: "Workshops, Beach & Shows",
-      items: [
-        {
-          time: "10:00 – 14:00",
-          title: "Workshops",
-          location: "3 Halls at Varna Free University",
-          
-        },
-        {
-          time: "14:00 – 18:00",
-          title: "Beach Fiesta",
-          location: "Ash Beach Bar ",
-          description: "For you convinience there will be a info desk at the beach fiesta"
-          
-        },
-        {
-          time: "18:00 – 20:00",
-          title: "Workshops",
-          location: "3 Halls at Varna Free University",
-        },
-        {
-          time: "22:00",
-          title: "Show",
-          location: "Varna Free University",
-          description: "Spectacular stage performances by international guest artists & world stars."
-        },
-        {
-          time: "23:00 – 05:00",
-          title: "Party",
-          location: "4 Outdoor Halls at Varna Free University",
-          description: "In case of rain there will be 3 indoor party halls"
-        }
-      ]
-    },
-    sunday: {
-      label: "Sunday",
-      tagline: "Workshops, Beach & Shows",
-      items: [
-        {
-          time: "10:00 – 14:00",
-          title: "Workshops",
-          location: "3 Halls at Varna Free University",
-        },
-        {
-          time: "14:00 – 18:00",
-          title: "Beach Fiesta",
-          location: "Ash Beach Bar",
-          description: "For you convinience there will be a info desk at the beach fiesta"
-        },
-        {
-          time: "18:00 – 20:00",
-          title: "Workshops",
-          location: "3 Halls at Varna Free University",
-        },
-        {
-          time: "22:00",
-          title: "Show",
-          location: "Varna Free University",
-          description: "Evening performance lineup with guest couples and teams."
-        },
-        {
-          time: "23:00 – 05:00",
-          title: "Party",
-          location: "4 Outdoor Halls at Varna Free University",
-          description: "In case of rain there will be 3 indoor party halls"
-        },
-        {
-          time: "05:00 – 06:00",
-          title: "Mixed After Party",
-          location: "Hall 1 at Varna Free University",
-          description: "Welcoming the sunrise"
-        }
-      ]
-    },
-    monday: {
-      label: "Monday",
-      tagline: "The Finale",
-      items: [
-        {
-          time: "14:00 – 18:00",
-          title: "Charity Beach Fiesta",
-          location: "Ash Beach Bar"
-        },
-        {
-          time: "21:00",
-          title: "Goodbye Party",
-          description: "Not included in the full pass"
-        }
-      ]
-    }
-  };
-
-  const activeDayData = daysSchedule[selectedDay];
+  const day = days.find(d => d.key === selectedDay) ?? days[0];
+  const faqs = [1, 2, 3, 4].map(n => ({ q: t(`faq${n}q`), a: t(`faq${n}a`) }));
 
   return (
-    <main className="min-h-screen bg-salsa-white font-montserrat selection:bg-slate-900 selection:text-white">
+    <main className="min-h-screen flex flex-col bg-salsa-white font-montserrat">
       <Navbar />
 
-      <div className="pt-32 pb-16 px-4 sm:px-6 max-w-5xl mx-auto">
-        
-        {/* ACCOMMODATION NOTICE */}
-        <section className="mb-8">
-          <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-sm text-center max-w-3xl mx-auto">
-            <span className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400 block mb-2">
-              {t('noticeBadge')}
-            </span>
-            <h2 className="font-bebas text-4xl sm:text-5xl tracking-wide uppercase text-slate-900 leading-none">
-              {t('noticeTitle')}
-            </h2>
-            <p className="text-slate-600 text-sm sm:text-base leading-relaxed mt-4 max-w-2xl mx-auto font-medium">
-              {t('noticeDesc')}
-            </p>
+      <PageHeader display title={`${t("heroTitle1")} ${t("heroTitle2")}`} lede={t("heroPre")} />
+
+      <div className="w-full max-w-5xl mx-auto px-4 md:px-6 pb-16 md:pb-24 flex flex-col gap-16 md:gap-24">
+
+        {/* ACCOMMODATION: worth reading before anything else */}
+        <aside aria-labelledby="notice-title" className="flex flex-col sm:flex-row gap-4 sm:gap-6 rounded-3xl bg-white/70 p-6 sm:p-8 ring-1 ring-salsa-pink/20">
+          <span className="flex w-11 h-11 sm:w-12 sm:h-12 shrink-0 items-center justify-center rounded-full bg-salsa-pink/10 text-salsa-pink-deep">
+            <BedDouble size={22} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="notice-title" className="font-bebas text-3xl leading-none tracking-wide uppercase text-slate-900">{t("noticeTitle")}</h2>
+            <p className="mt-3 max-w-3xl text-[15px] sm:text-base leading-relaxed text-slate-600 text-pretty">{t("noticeDesc")}</p>
+          </div>
+        </aside>
+
+        {/* DAILY SCHEDULE */}
+        <section aria-labelledby="schedule-title">
+          <SectionTitle id="schedule-title" className="mb-6">{t("scheduleTitle")}</SectionTitle>
+          <Tabs items={days} selected={day.key} onSelect={setSelectedDay} label={t("scheduleDays")} panelId={panelId} />
+
+          <div
+            id={panelId}
+            role="tabpanel"
+            aria-labelledby={`${panelId}-tab-${day.key}`}
+            className={`${CARD} mt-5 overflow-hidden`}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-6 sm:px-8 pt-6 sm:pt-7 pb-4">
+              <h3 className="font-bebas text-3xl sm:text-4xl leading-none tracking-wide uppercase text-slate-900">{day.label}</h3>
+              <p className="text-sm font-semibold text-salsa-pink-deep">{day.tagline}</p>
+            </div>
+
+            <ol key={day.key} className="divide-y divide-slate-100 border-t border-slate-100 animate-in fade-in duration-300">
+              {day.items.map((item, i) => (
+                <li key={i} className="grid sm:grid-cols-[10rem_minmax(0,1fr)] gap-x-6 gap-y-1.5 px-6 sm:px-8 py-5 sm:py-6">
+                  <p className="font-bebas text-2xl sm:text-[1.75rem] leading-none tracking-wide tabular-nums text-slate-900 sm:pt-0.5">{item.time}</p>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <h4 className="text-base sm:text-lg font-extrabold leading-snug text-slate-900">{item.title}</h4>
+                      {item.notIncluded && (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">{t("notIncluded")}</span>
+                      )}
+                    </div>
+                    {item.location && (
+                      <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
+                        <MapPin size={14} aria-hidden="true" className="shrink-0 text-slate-400" /> {item.location}
+                      </p>
+                    )}
+                    {item.description && <p className="mt-2 max-w-xl text-sm sm:text-[15px] leading-relaxed text-slate-600">{item.description}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        {/* INFODESKS SCHEDULE */}
-        <section className="mb-14">
-          <div className="bg-white rounded-3xl p-8 sm:p-10 border border-slate-200/80 shadow-sm flex flex-col md:flex-row gap-8 max-w-5xl mx-auto">
-            
-            {/* Left Column: VFU Infodesk Schedule */}
-            <div className="flex-1">
-              <span className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400 block mb-1">
-                {t('workingTime')}
-              </span>
-              <h2 className="font-bebas text-4xl sm:text-5xl tracking-wide uppercase text-slate-900 leading-none mb-2">
-                {t('mainInfodeskTitle')}
-              </h2>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold mb-6">
-                <MapPin size={14} className="shrink-0 text-slate-400" />
-                <span>{t('mainInfodeskLocation')}</span>
-              </div>
-              
-              <ul className="space-y-4">
-                <li className="flex justify-between items-center border-b border-slate-100 pb-3">
-                  <span className="font-bold text-slate-800 text-sm sm:text-base">{t('friday')}</span>
-                  <span className="text-slate-600 font-medium text-sm sm:text-base">{t('mainInfodeskFridayTime')}</span>
-                </li>
-                <li className="flex justify-between items-center border-b border-slate-100 pb-3">
-                  <span className="font-bold text-slate-800 text-sm sm:text-base">{t('saturday')}</span>
-                  <span className="text-slate-600 font-medium text-sm sm:text-base">{t('mainInfodeskSatSunTime')}</span>
-                </li>
-                <li className="flex justify-between items-center border-b border-slate-100 pb-3">
-                  <span className="font-bold text-slate-800 text-sm sm:text-base">{t('sunday')}</span>
-                  <span className="text-slate-600 font-medium text-sm sm:text-base">{t('mainInfodeskSatSunTime')}</span>
-                </li>
-              </ul>
-              <p className="text-xs text-slate-500 mt-4 font-medium italic">
-                {t('mainInfodeskBreaks')}
-              </p>
-            </div>
-
-            {/* Right Column: Beach Fiesta Infodesk */}
-            <div className="flex-1 bg-slate-50 rounded-2xl p-6 sm:p-8 border border-slate-100 flex flex-col justify-center">
-              <span className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400 block mb-1">
-                {t('workingTime')}
-              </span>
-              <h2 className="font-bebas text-3xl sm:text-4xl tracking-wide uppercase text-slate-900 leading-none mb-2">
-                {t('beachInfodeskTitle')}
-              </h2>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold mb-6">
-                <MapPin size={14} className="shrink-0 text-slate-400" />
-                <span>{t('beachInfodeskLocation')}</span>
-              </div>
-              
-              <ul className="space-y-4 w-full">
-                <li className="flex justify-between items-center border-b border-slate-200/75 pb-3">
-                  <span className="font-bold text-slate-800 text-sm sm:text-base">{t('friday')}</span>
-                  <span className="text-slate-600 font-medium text-sm sm:text-base">{t('beachInfodeskTime')}</span>
-                </li>
-                <li className="flex justify-between items-center border-b border-slate-200/75 pb-3">
-                  <span className="font-bold text-slate-800 text-sm sm:text-base">{t('saturday')}</span>
-                  <span className="text-slate-600 font-medium text-sm sm:text-base">{t('beachInfodeskTime')}</span>
-                </li>
-                <li className="flex justify-between items-center border-b border-slate-200/75 pb-3">
-                  <span className="font-bold text-slate-800 text-sm sm:text-base">{t('sunday')}</span>
-                  <span className="text-slate-600 font-medium text-sm sm:text-base">{t('beachInfodeskTime')}</span>
-                </li>
-              </ul>
-            </div>
-            
+        {/* INFO DESKS */}
+        <section aria-labelledby="infodesks-title">
+          <SectionTitle id="infodesks-title" className="mb-6">{t("infodesksTitle")}</SectionTitle>
+          <div className="grid md:grid-cols-2 gap-5 md:gap-6">
+            <Infodesk
+              title={t("mainInfodeskTitle")}
+              location={t("mainInfodeskLocation")}
+              hours={[
+                [t("friday"), t("mainInfodeskFridayTime")],
+                [t("saturday"), t("mainInfodeskSatSunTime")],
+                [t("sunday"), t("mainInfodeskSatSunTime")],
+              ]}
+              note={t("mainInfodeskBreaks")}
+            />
+            <Infodesk
+              title={t("beachInfodeskTitle")}
+              location={t("beachInfodeskLocation")}
+              hours={[
+                [t("friday"), t("beachInfodeskTime")],
+                [t("saturday"), t("beachInfodeskTime")],
+                [t("sunday"), t("beachInfodeskTime")],
+              ]}
+            />
           </div>
         </section>
+      </div>
 
-        {/* FESTIVAL SCHEDULE */}
-        <section className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-sm">
-          <div className="text-center max-w-xl mx-auto mb-8">
-            <span className="text-slate-400 font-black text-[11px] uppercase tracking-[0.25em]">Festival Program</span>
-            <h2 className="font-bebas tracking-wide text-5xl sm:text-6xl text-slate-900 mt-1">Daily Schedule</h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-2 font-medium">Select a day below to view the daily timetable.</p>
-          </div>
+      {/* VENUES: full-width panels. Hover (or tap on phones) opens one up and brings its map to colour. */}
+      <section aria-labelledby="venues-title">
+        <div className="max-w-5xl mx-auto px-4 md:px-6 text-center">
+  <SectionTitle id="venues-title" className="mb-6">
+    {t("venuesTitle")}
+  </SectionTitle>
+</div>
+        <div className="flex flex-col md:flex-row h-[34rem] md:h-[32rem] bg-slate-900 overflow-hidden">
+          {VENUES.map(({ key, map, link }, i) => {
+            const isActive = activeMap === i;
+            return (
+              <article
+                key={key}
+                className={`group relative min-h-0 transition-[flex-grow] duration-700 ease-out-soft md:hover:grow-[1.5] md:focus-within:grow-[1.5] ${isActive ? "grow-[2] md:grow" : "grow"} basis-0 ${i === 0 ? "border-b md:border-b-0 md:border-r border-white/15" : ""}`}
+              >
+                <div className="absolute inset-0 bg-slate-800 md:grayscale md:group-hover:grayscale-0 md:group-focus-within:grayscale-0 transition-[filter] duration-700">
+                  <iframe
+                    src={map}
+                    title={t(`${key}Title`)}
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  />
+                  {/* darkens the map so the text reads; fades out on hover, or when the panel is open on phones */}
+                  <div aria-hidden="true" className={`absolute inset-0 pointer-events-none bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-slate-950/10 transition-opacity duration-700 md:group-hover:opacity-60 md:group-focus-within:opacity-60 ${isActive ? "opacity-60" : "opacity-100"}`} />
+                </div>
 
-          {/* DAY TABS */}
-          <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-3 mb-8 scrollbar-none border-b border-slate-100">
-            {Object.entries(daysSchedule).map(([key, day]) => {
-              const isSelected = selectedDay === key;
+                {/* on phones the first tap opens the panel, so the map can then be used */}
+                {!isActive && (
+                  <button type="button" onClick={() => setActiveMap(i)} aria-label={t(`${key}Title`)} className="absolute inset-0 z-20 md:hidden cursor-pointer" />
+                )}
+
+                <div className="relative z-10 h-full pointer-events-none flex flex-col justify-end items-start gap-3 p-6 sm:p-8 md:p-10">
+                  <span className="rounded-full bg-white/15 backdrop-blur px-3 py-1 text-xs font-bold text-white">{t(`${key}Pre`)}</span>
+                  <h3 className="font-bebas text-4xl md:text-5xl leading-none tracking-wide uppercase text-white">{t(`${key}Title`)}</h3>
+                  <p className="flex items-start gap-2 text-sm md:text-base text-white/90">
+                    <MapPin size={17} aria-hidden="true" className="mt-0.5 shrink-0" /> {t(`${key}Addr`)}
+                  </p>
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="pointer-events-auto mt-1 inline-flex items-center gap-1.5 rounded-lg text-sm font-bold text-white underline decoration-salsa-pink decoration-2 underline-offset-4 hover:decoration-white outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                  >
+                    {t("openMaps")} <ArrowUpRight size={16} aria-hidden="true" />
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="flex-grow w-full max-w-5xl mx-auto px-4 md:px-6 py-16 md:py-24 pb-20 md:pb-28">
+        {/* FAQ */}
+        <section aria-labelledby="faq-title" className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-6 lg:gap-12 items-start">
+          <SectionTitle id="faq-title" className="lg:sticky lg:top-28 text-balance">{t("faqTitle")}</SectionTitle>
+
+          <div className="divide-y divide-slate-200 border-y border-slate-200">
+            {faqs.map((faq, i) => {
+              const isOpen = openFaq === i;
+              const answerId = `faq-answer-${i}${uid}`;
               return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setSelectedDay(key)}
-                  className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
-                    isSelected
-                      ? "bg-slate-900 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
-                  }`}
-                >
-                  {day.label}
-                </button>
+                <div key={i}>
+                  <h3>
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : i)}
+                      aria-expanded={isOpen}
+                      aria-controls={answerId}
+                      className="group w-full flex items-center justify-between gap-4 py-5 text-left text-base sm:text-lg font-bold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-4 focus-visible:ring-offset-salsa-white rounded-sm"
+                    >
+                      {faq.q}
+                      <span className={`flex w-8 h-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,rotate] duration-300 ${isOpen ? "rotate-45 bg-salsa-pink-deep text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 group-hover:ring-slate-300"}`}>
+                        <Plus size={16} aria-hidden="true" />
+                      </span>
+                    </button>
+                  </h3>
+                  <div
+                    id={answerId}
+                    className={`grid transition-[grid-template-rows] duration-300 ease-out-soft ${isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+                  >
+                    <div className="overflow-hidden" inert={!isOpen || undefined}>
+                      <p className="pb-6 pr-12 max-w-2xl text-[15px] sm:text-base leading-relaxed text-slate-600">{faq.a}</p>
+                    </div>
+                  </div>
+                </div>
               );
             })}
           </div>
-
-          {/* DAY HEADER */}
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between mb-4 px-2 gap-1">
-            <h3 className="font-bebas text-3xl sm:text-4xl text-slate-900 tracking-wide">{activeDayData.label}</h3>
-            <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider">{activeDayData.tagline}</span>
-          </div>
-
-          {/* SCHEDULE TABLE */}
-          <div className="border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-900 text-white text-[11px] uppercase tracking-widest font-black">
-                    <th className="py-4 px-6 w-44 sm:w-56 whitespace-nowrap">Time</th>
-                    <th className="py-4 px-6">Event Details</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {activeDayData.items.map((item, idx) => (
-                    <tr 
-                      key={idx} 
-                      className="hover:bg-slate-50/75 transition-colors"
-                    >
-                      {/* Column 1: Time */}
-                      <td className="py-6 px-6 align-top whitespace-nowrap">
-                        <span className="font-bebas text-2xl sm:text-3xl tracking-wide text-slate-900 leading-none block">
-                          {item.time}
-                        </span>
-                      </td>
-
-                      {/* Column 2: Event Details */}
-                      <td className="py-6 px-6 align-top">
-                        <div className="space-y-1">
-                          <h4 className="font-extrabold text-slate-900 text-base sm:text-lg leading-snug">
-                            {item.title}
-                          </h4>
-                          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold">
-                            <MapPin size={13} className="shrink-0 text-slate-400" />
-                            <span>{item.location}</span>
-                          </div>
-                          <p className="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-1">
-                            {item.description}
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </section>
-
       </div>
-
-      {/* LOCATIONS */}
-      <section className="relative w-full h-[600px] md:h-[500px] flex flex-col md:flex-row bg-slate-900 overflow-hidden border-t border-slate-200 selection:bg-transparent">
-        
-        {/* VENUE 1: DAY (Workshops) */}
-        <div className={`relative group transition-all duration-700 md:hover:flex-[1.5] border-b md:border-b-0 md:border-r border-white/10 z-10 ${activeMap === 0 ? 'flex-[2] md:flex-1' : 'flex-1'}`}>
-          <div 
-            className={`absolute inset-0 z-20 md:hidden ${activeMap === 0 ? 'pointer-events-none' : 'cursor-pointer'}`}
-            onClick={() => setActiveMap(0)}
-          />
-          <div className="absolute inset-0 z-0 bg-slate-800 md:grayscale md:group-hover:grayscale-0 transition-all duration-700">
-            <iframe 
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3455.4723564554483!2d28.024766005037964!3d43.25782794375787!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x40a4f925ce066ce1%3A0x2656e289c2bed1b9!2z0JLQsNGA0L3QtdC90YHQutC4INGB0LLQvtCx0L7QtNC10L0g0YPQvdC40LLQtdGA0YHQuNGC0LXRgiAi0KfQtdGA0L3QvtGA0LjQt9C10YYg0KXRgNCw0LHRitGAIg!5e0!3m2!1sen!2sbg!4v1773153290390!5m2!1sen!2sbg" 
-              width="100%" 
-              height="100%" 
-              style={{ border: 0 }} 
-              allowFullScreen="" 
-              loading="lazy" 
-              referrerPolicy="no-referrer-when-downgrade"
-            ></iframe>
-            <div className={`absolute inset-0 transition-colors duration-700 pointer-events-none md:group-hover:bg-transparent ${activeMap === 0 ? 'bg-transparent md:bg-slate-900/60' : 'bg-slate-900/30 md:bg-slate-900/60'}`}></div>
-          </div>
-          
-          <div className="relative z-10 h-full p-6 md:p-10 flex flex-col justify-end pointer-events-none">
-            <span className="text-slate-400 font-black text-[11px] uppercase tracking-[0.4em] mb-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t('venue1Pre')}</span>
-            <h3 className="font-bebas tracking-wide text-4xl md:text-5xl text-white drop-shadow-[0_4px_6px_rgba(0,0,0,0.8)]">{t('venue1Title')}</h3>
-            <div className="mt-2 flex items-center gap-2 text-white/90 text-xs md:text-sm font-medium drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-              <MapPin size={16} className="text-white shrink-0" /> 
-              <span className="truncate">{t('venue1Addr')}</span>
-            </div>
-          </div>
-
-          <div className="absolute top-1/2 right-0 -translate-y-1/2 translate-x-1/2 w-12 h-12 bg-white rounded-full z-30 flex items-center justify-center shadow-2xl hidden md:flex pointer-events-none border-4 border-slate-900 transition-transform duration-700">
-          </div>
-        </div>
-
-        {/* VENUE 2: NIGHT (Parties) */}
-        <div className={`relative group transition-all duration-700 md:hover:flex-[1.5] z-0 ${activeMap === 1 ? 'flex-[2] md:flex-1' : 'flex-1'}`}>
-          <div 
-            className={`absolute inset-0 z-20 md:hidden ${activeMap === 1 ? 'pointer-events-none' : 'cursor-pointer'}`}
-            onClick={() => setActiveMap(1)}
-          />
-          <div className="absolute inset-0 z-0 bg-slate-800 md:grayscale md:group-hover:grayscale-0 transition-all duration-700">
-            <iframe 
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2906.066094722916!2d28.026275676782408!3d43.25003657112416!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x40a457000712be27%3A0xaacbf088342cb7f5!2sAsh%20beach%20bar!5e0!3m2!1sen!2sbg!4v1793466966579!5m2!1sen!2sbg" 
-              width="100%" 
-              height="100%" 
-              style={{ border: 0 }} 
-              allowFullScreen="" 
-              loading="lazy" 
-              referrerPolicy="no-referrer-when-downgrade"
-            ></iframe>
-            <div className={`absolute inset-0 transition-colors duration-700 pointer-events-none md:group-hover:bg-transparent ${activeMap === 1 ? 'bg-transparent md:bg-slate-900/60' : 'bg-slate-900/30 md:bg-slate-900/60'}`}></div>
-          </div>
-          
-          <div className="relative z-10 h-full p-6 md:p-10 flex flex-col justify-end pointer-events-none">
-            <span className="text-slate-400 font-black text-[11px] uppercase tracking-[0.4em] mb-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t('venue2Pre')}</span>
-            <h3 className="font-bebas tracking-wide text-4xl md:text-5xl text-white drop-shadow-[0_4px_6px_rgba(0,0,0,0.8)]">{t('venue2Title')}</h3>
-            <div className="mt-2 flex items-center gap-2 text-white/90 text-xs md:text-sm font-medium drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-              <MapPin size={16} className="text-white shrink-0" /> {t('venue2Addr')}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ SECTION */}
-      <section className="py-24 px-6 max-w-4xl mx-auto">
-        <div className="text-center mb-16">
-          <span className="text-slate-400 font-black text-[11px] uppercase tracking-[0.4em]">{t('faqPre')}</span>
-          <h2 className="font-bebas tracking-wide text-6xl text-slate-900 mt-2">{t('faqTitle')}</h2>
-        </div>
-
-        <div className="space-y-4">
-          {faqs.map((faq, i) => (
-            <div 
-              key={i} 
-              className={`border rounded-2xl overflow-hidden transition-all duration-300 ${openFaq === i ? 'bg-white shadow-md border-slate-900 ring-1 ring-slate-900' : 'border-slate-200/90 bg-white hover:bg-slate-50'}`}
-            >
-              <button 
-                onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                className="w-full px-8 py-6 flex items-center justify-between font-bold text-left text-slate-900 cursor-pointer"
-              >
-                {faq.q}
-                <ChevronDown size={20} className={`text-slate-700 transition-transform duration-300 shrink-0 ml-4 ${openFaq === i ? 'rotate-180' : ''}`} />
-              </button>
-              
-              <div className={`px-8 overflow-hidden transition-all duration-300 ${openFaq === i ? 'max-h-60 pb-6 opacity-100' : 'max-h-0 opacity-0'}`}>
-                <p className="text-slate-600 text-sm leading-relaxed border-t border-slate-100 pt-4">
-                  {faq.a}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
 
       <Footer />
     </main>

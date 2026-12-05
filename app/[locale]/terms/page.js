@@ -1,6 +1,7 @@
 import { pageMetadata } from "@/lib/metadata";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/ui/PageHeader";
 import { useTranslations } from "next-intl";
 
 export const generateMetadata = pageMetadata("terms");
@@ -9,15 +10,10 @@ export default function TermsPage() {
   const t = useTranslations("Terms");
 
   return (
-    <main className="min-h-screen bg-salsa-white font-montserrat selection:bg-slate-900 selection:text-white">
+    <main className="min-h-screen bg-salsa-white font-montserrat">
       <Navbar />
 
-      {/* HEADER SECTION */}
-      <section className="pt-36 pb-12 px-6 max-w-4xl mx-auto text-center">
-        <h1 className="font-bebas text-5xl sm:text-6xl md:text-7xl text-slate-900 uppercase tracking-wide">
-          {t("heroTitle1")} {t("heroTitle2")}
-        </h1>
-      </section>
+      <PageHeader title={`${t("heroTitle1")} ${t("heroTitle2")}`} />
 
       {/* DOCUMENT SECTION */}
       <section className="px-4 sm:px-6 max-w-4xl mx-auto mb-24">

@@ -1,42 +1,62 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Button from "@/components/Button";
 import Image from "next/image";
-import { Music, Users, Sun } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useTranslations } from 'next-intl';
+import { Link } from "@/routing";
 import LandingLoader from "@/components/LandingLoader";
+import Media from "@/components/ui/Media";
+import Reveal from "@/components/ui/Reveal";
 import { getActiveFestivalYear } from "@/lib/utils";
+
+const FEATURE_PHOTOS = ["/images/16.jpg", "/images/12.jpg", "/images/6.jpg"];
+
+// Size of the floating photo card, used to keep it inside the viewport.
+const CARD_W = 288;
+const CARD_H = 340;
+const CURSOR_GAP = 28;
 
 export default function Home() {
   const t = useTranslations('Index');
-  const tCommon = useTranslations('Common');
-  
-  // State
+
   const [showLoader, setShowLoader] = useState(false);
   const [festivalYear, setFestivalYear] = useState(2026);
   const [editionNumber, setEditionNumber] = useState(15);
-  
-  // Kinetic Typography State
-  const [hoveredFeature, setHoveredFeature] = useState(null);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [activeFeature, setActiveFeature] = useState(null);
+
+  const videoRef = useRef(null);
+
+  // Floating photo card: position lives in refs and is eased in rAF, so mouse moves don't re-render.
+  const cardRef = useRef(null);
+  const target = useRef({ x: 0, y: 0 });
+  const pos = useRef({ x: 0, y: 0 });
+  const frame = useRef(null);
+  const placed = useRef(false);
 
   const features = [
-    { title: t('features.artistsTitle'), desc: t('features.artistsDesc'), icon: Music },
-    { title: t('features.beachTitle'), desc: t('features.beachDesc'), icon: Sun },
-    { title: t('features.communityTitle'), desc: t('features.communityDesc'), icon: Users }
+    { title: t('features.artistsTitle'), desc: t('features.artistsDesc'), photo: FEATURE_PHOTOS[0] },
+    { title: t('features.beachTitle'), desc: t('features.beachDesc'), photo: FEATURE_PHOTOS[1] },
+    { title: t('features.communityTitle'), desc: t('features.communityDesc'), photo: FEATURE_PHOTOS[2] }
   ];
 
   useEffect(() => {
     const calculatedYear = getActiveFestivalYear();
     setFestivalYear(calculatedYear);
     setEditionNumber(calculatedYear - 2011);
-    
+
     const hasSeenLoader = sessionStorage.getItem("hasSeenSalsaLoader");
     if (!hasSeenLoader) {
       setShowLoader(true);
     }
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      videoRef.current?.pause();
+    }
+
+    return () => cancelAnimationFrame(frame.current);
   }, []);
 
   const handleLoaderComplete = useCallback(() => {
@@ -44,248 +64,279 @@ export default function Home() {
     sessionStorage.setItem("hasSeenSalsaLoader", "true");
   }, []);
 
+  const paintCard = () => {
+    if (cardRef.current) cardRef.current.style.transform = `translate3d(${pos.current.x}px, ${pos.current.y}px, 0)`;
+  };
+
+  const tick = () => {
+    const dx = target.current.x - pos.current.x;
+    const dy = target.current.y - pos.current.y;
+    pos.current.x += dx * 0.2;
+    pos.current.y += dy * 0.2;
+    paintCard();
+    frame.current = Math.abs(dx) + Math.abs(dy) > 0.5 ? requestAnimationFrame(tick) : null;
+  };
+
+  const moveCardTo = (x, y, snap = false) => {
+    target.current = {
+      x: Math.max(16, Math.min(x, window.innerWidth - CARD_W - 16)),
+      y: Math.max(16, Math.min(y, window.innerHeight - CARD_H - 16)),
+    };
+    if (snap || !placed.current) {
+      pos.current = { ...target.current };
+      placed.current = true;
+      paintCard();
+      return;
+    }
+    if (!frame.current) frame.current = requestAnimationFrame(tick);
+  };
+
+  const handlePointerMove = (e) => {
+    if (e.pointerType !== "mouse") return;
+    moveCardTo(e.clientX + CURSOR_GAP, e.clientY + CURSOR_GAP);
+  };
+
+  const handleFeatureLeave = () => {
+    setActiveFeature(null);
+    placed.current = false;
+  };
+
+  // Keyboard focus has no cursor: park the card beside the focused line.
+  const handleFeatureFocus = (i, e) => {
+    if (!e.currentTarget.matches(":focus-visible")) return;
+    setActiveFeature(i);
+    const rect = e.currentTarget.getBoundingClientRect();
+    moveCardTo(rect.left + rect.width * 0.7, rect.top + rect.height / 2 - CARD_H / 2, true);
+  };
+
+  // Touch devices have no hover, so a tap opens and closes the line's panel.
+  const handleFeatureClick = (i) => {
+    if (window.matchMedia("(hover: hover)").matches) return;
+    setActiveFeature(activeFeature === i ? null : i);
+  };
+
+  const shownFeature = activeFeature ?? 0;
+
   return (
     <main className="min-h-screen bg-white font-montserrat overflow-x-hidden">
       {showLoader && <LandingLoader onComplete={handleLoaderComplete} />}
 
       <Navbar />
 
-      {/* 1. HERO SECTION */}
+      {/* 1. HERO */}
       <section className="relative flex flex-col items-center overflow-hidden justify-center min-h-[100svh] md:min-h-[calc(100vh+120px)]">
         <div className="absolute inset-0 z-0 bg-slate-900 overflow-hidden">
           <video
+            ref={videoRef}
             autoPlay
             loop
             muted
             playsInline
+            preload="metadata"
+            poster="/images/3.jpg"
+            aria-hidden="true"
             className="absolute top-0 left-0 w-full h-full object-cover object-center pointer-events-none"
           >
             <source src="/videos/HeroVideo.mp4" type="video/mp4" />
           </video>
           <div
             className="absolute inset-0 z-10"
-            style={{ backgroundImage: `linear-gradient(to bottom, rgba(0, 14, 36, 0.8), rgba(0, 11, 36, 0.4))` }}
+            style={{ backgroundImage: "linear-gradient(to bottom, rgba(0, 14, 36, 0.8) 0%, rgba(0, 11, 36, 0.4) 50%, rgba(0, 11, 36, 0.6) 100%)" }}
           />
         </div>
 
-        <div className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 md:px-0 pt-24 md:pt-20 pb-32 md:pb-48">
-          <div className="text-salsa-white max-w-6xl flex flex-col items-center w-full">
-            <span className="animate-fade-in delay-100 bg-salsa-pink/20 text-salsa-pink border border-salsa-pink/30 text-[10px] md:text-[11px] font-black px-5 md:px-6 py-2 rounded-full uppercase tracking-[0.4em] mb-8 text-center">
-              {t('hero.edition', { ordinal: editionNumber })}
-            </span>
-            <h1 lang="en" className="animate-fade-in delay-300 font-modak text-[4.5rem] sm:text-7xl md:text-[7rem] leading-[0.9] mb-12 uppercase flex flex-col sm:flex-row items-center justify-center gap-0 sm:gap-4 text-center">
+        <div className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 md:px-0 pt-28 md:pt-20 pb-28 md:pb-44">
+          <div className="text-salsa-white max-w-6xl flex flex-col items-center w-full text-center">
+            <h1 lang="en" className="animate-fade-in delay-100 font-modak text-[4.5rem] sm:text-7xl md:text-[7rem] leading-[0.9] mb-8 md:mb-10 uppercase flex flex-col sm:flex-row items-center justify-center gap-0 sm:gap-4">
               <span className="ambient-wave-word wave-1">SUMMER</span>
               <span className="ambient-wave-word wave-2">SALSA</span>
               <span className="ambient-wave-word wave-3">FEST</span>
             </h1>
 
-            <div className="animate-fade-in delay-500 flex flex-col md:flex-row items-center justify-center mb-16 w-full max-w-[300px] md:max-w-none bg-white/10 md:bg-transparent backdrop-blur-md md:backdrop-blur-none border border-white/20 md:border-none rounded-[2rem] p-8 md:p-0 shadow-2xl md:shadow-none gap-8 md:gap-12">
-              <div className="text-center md:text-right w-full md:w-auto">
-                <p className="font-bebas text-4xl md:text-5xl text-white">{t('hero.date')}</p>
-                <p className="text-[10px] md:text-[11px] font-black text-white/60 md:opacity-60 uppercase tracking-[0.3em] mt-1 md:mt-0">{festivalYear}</p>
-              </div>
-              <div className="w-16 h-px md:w-px md:h-16 bg-white/30" />
-              <div className="text-center md:text-left w-full md:w-auto">
-                <p className="font-bebas text-4xl md:text-5xl uppercase text-white">{t('hero.location')}</p>
-                <p className="text-[10px] md:text-[11px] font-black text-white/60 md:opacity-60 uppercase tracking-[0.3em] mt-1 md:mt-0">{t('hero.venue')}</p>
-              </div>
+            <div className="animate-fade-in delay-300 flex flex-col items-center gap-3 mb-12 md:mb-14">
+              <p className="flex flex-col sm:flex-row items-center gap-2 sm:gap-5 font-bebas text-4xl md:text-5xl leading-none tracking-wide text-white">
+                <span>{t('hero.date')} {festivalYear}</span>
+                <span aria-hidden="true" className="w-8 h-[2px] sm:w-[2px] sm:h-8 bg-salsa-pink rounded-full" />
+                <span className="uppercase">{t('hero.location')}</span>
+              </p>
+              <p className="text-sm md:text-base font-semibold text-white/75">
+                {t('hero.edition', { ordinal: editionNumber })}
+                <span aria-hidden="true" className="mx-2 text-salsa-pink">•</span>
+                {t('hero.venue')}
+              </p>
             </div>
 
-            <div className="animate-fade-in delay-700 flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6 w-full md:w-auto">
-              <Button href="/tickets" variant="primary" size="lg" className="w-full max-w-[280px] sm:w-72 shadow-xl shadow-salsa-pink/20">
+            <div className="animate-fade-in delay-500 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-8 w-full sm:w-auto">
+              <Button href="/tickets" variant="primary" size="lg" className="w-full max-w-[280px] sm:w-64">
                 {t('hero.buyBtn')}
               </Button>
-              <Button href="/info" variant="ghost" size="lg" className="w-full max-w-[280px] sm:w-72 border-2 border-white/40 text-white hover:bg-white hover:text-slate-900 backdrop-blur-sm">
+              <Link
+                href="/info"
+                className="group inline-flex items-center gap-2 py-4 px-2 text-sm font-black uppercase tracking-widest text-white/85 hover:text-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 rounded-lg"
+              >
                 {t('hero.learnBtn')}
-              </Button>
+                <ArrowRight size={18} className="text-salsa-pink transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
             </div>
-          </div>
-        </div>
-
-        <div className="hidden md:flex absolute bottom-40 left-1/2 -translate-x-1/2 z-10 animate-fade-in delay-900 flex-col items-center gap-2 pointer-events-none">
-          <span className="text-[11px] font-black text-white/40 uppercase tracking-[0.4em]">{tCommon('scroll')}</span>
-          <div className="w-6 h-10 border-2 border-white/20 rounded-full flex justify-center p-1">
-            <div className="w-1 h-2 bg-salsa-pink rounded-full animate-bounce"></div>
           </div>
         </div>
 
         <div className="absolute -bottom-[1px] left-0 w-full z-20 leading-[0]">
-          <svg className="w-full h-10 sm:h-16 md:h-24 block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
+          <svg className="w-full h-10 sm:h-16 md:h-24 block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0,60 C300,120 900,0 1200,60 L1200,120 L0,120 Z" className="fill-white"></path>
           </svg>
         </div>
       </section>
 
-      {/* 2. KINETIC TYPOGRAPHY */}
-      <section 
-        id="info" 
-        className="py-20 md:py-32 px-4 w-full overflow-hidden bg-white relative cursor-crosshair"
-        onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
-        onMouseLeave={() => setHoveredFeature(null)}
-      >
-
-        <div 
-          className={`hidden md:flex pointer-events-none fixed z-50 w-80 p-8 rounded-[2rem] bg-slate-900/95 backdrop-blur-xl border border-slate-700 shadow-[0_20px_60px_-15px_rgba(236,72,153,0.4)] flex-col transition-opacity duration-200 overflow-hidden ${
-            hoveredFeature !== null ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            left: mousePos.x,
-            top: mousePos.y,
-            transform: 'translate(24px, 24px)'
-          }}
+      {/* 2. KINETIC FEATURE LIST */}
+      <section id="info" className="relative bg-white pt-16 pb-20 md:pt-24 md:pb-32 px-4 md:px-6">
+        {/* Floating photo card (desktop, follows the cursor) */}
+        <div
+          ref={cardRef}
+          aria-hidden="true"
+          className="hidden md:block pointer-events-none fixed left-0 top-0 z-50 will-change-transform"
+          style={{ width: CARD_W }}
         >
-          {hoveredFeature !== null && (
-            <>
-              <div className="absolute -top-12 -right-12 w-32 h-32 bg-salsa-pink/40 blur-[40px] rounded-full" />
-              <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-purple-500/20 blur-[40px] rounded-full" />
-              <div className="relative z-10">
-                <div className="w-14 h-14 bg-gradient-to-br from-salsa-pink to-rose-500 rounded-2xl flex items-center justify-center mb-5 shadow-lg shadow-salsa-pink/30">
-                  {(() => {
-                    const Icon = features[hoveredFeature].icon;
-                    return <Icon className="text-white w-7 h-7" />;
-                  })()}
-                </div>
-                <div>
-                  <h3 className="font-bold text-2xl mb-2 text-white">{features[hoveredFeature].title}</h3>
-                  <p className="text-slate-300 leading-relaxed text-sm">{features[hoveredFeature].desc}</p>
-                </div>
-              </div>
-            </>
-          )}
+          <div
+            className={`origin-top-left rounded-[1.25rem] bg-white p-2.5 shadow-[0_28px_60px_-20px_rgba(15,23,42,0.45)] ring-1 ring-slate-900/5 transition-[opacity,transform] duration-300 ease-[var(--ease-out-soft)] ${
+              activeFeature !== null ? "opacity-100 scale-100 -rotate-2" : "opacity-0 scale-90 -rotate-6"
+            }`}
+          >
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[0.875rem] bg-slate-100">
+              {features.map((item, i) => (
+                <Image
+                  key={item.photo}
+                  src={item.photo}
+                  alt=""
+                  fill
+                  sizes={`${CARD_W}px`}
+                  className={`object-cover transition-opacity duration-300 ${shownFeature === i ? "opacity-100" : "opacity-0"}`}
+                />
+              ))}
+            </div>
+            <div className="px-2 pt-4 pb-2">
+              <p className="font-bebas text-2xl leading-none tracking-wide text-slate-900">{features[shownFeature].title}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">{features[shownFeature].desc}</p>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-col items-center justify-center w-full max-w-7xl mx-auto relative z-10">
-          {features.map((item, i) => (
-            <div 
-              key={i} 
-              className="w-full text-center py-2 md:py-0 transition-all duration-500"
-              onMouseEnter={() => setHoveredFeature(i)}
-              onClick={() => setHoveredFeature(hoveredFeature === i ? null : i)} 
-            >
-              <h2 
-                className={`font-bebas text-[11vw] sm:text-[9vw] md:text-[7vw] whitespace-nowrap leading-[0.85] transition-colors duration-300 md:cursor-none
-                  ${
-                    hoveredFeature === i 
-                    ? 'text-salsa-pink [-webkit-text-stroke:0px]' 
-                    : 'text-transparent [-webkit-text-stroke:1px_#94a3b8] md:[-webkit-text-stroke:2px_#94a3b8]'
-                  }
-                `}
-              >
-                {item.title}
-              </h2>
-              <div 
-                className={`md:hidden overflow-hidden transition-all duration-500 px-6 ${
-                  hoveredFeature === i ? 'max-h-64 opacity-100 mt-6 pb-8' : 'max-h-0 opacity-0 mt-0 pb-0'
-                }`}
-              >
-                <div className="bg-slate-900 rounded-[2rem] p-6 border border-slate-700 shadow-xl relative overflow-hidden flex flex-col items-center text-center">
-                  <div className="absolute -top-10 -right-10 w-24 h-24 bg-salsa-pink/20 blur-[30px] rounded-full" />
-                  <div className="w-12 h-12 bg-gradient-to-br from-salsa-pink to-rose-500 rounded-xl flex items-center justify-center mb-4 relative z-10 shadow-md">
-                    <item.icon className="text-white w-6 h-6" />
+        <div className="max-w-7xl mx-auto">
+          <h2 className="mb-8 md:mb-12 text-center font-bebas text-3xl md:text-4xl tracking-wide text-slate-900">
+            {t('features.subheading')}
+          </h2>
+
+          <ul className="border-t border-slate-200" onPointerMove={handlePointerMove} onPointerLeave={handleFeatureLeave}>
+            {features.map((item, i) => {
+              const isActive = activeFeature === i;
+              const isDimmed = activeFeature !== null && !isActive;
+              return (
+                <li key={i} className="border-b border-slate-200">
+                  <button
+                    type="button"
+                    aria-expanded={isActive}
+                    aria-controls={`feature-panel-${i}`}
+                    onPointerEnter={(e) => { if (e.pointerType === "mouse") setActiveFeature(i); }}
+                    onFocus={(e) => handleFeatureFocus(i, e)}
+                    onBlur={handleFeatureLeave}
+                    onClick={() => handleFeatureClick(i)}
+                    className="block w-full py-3 md:py-4 text-center outline-none rounded-xl focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-4"
+                  >
+                    <span
+                      className={`block font-bebas text-[11vw] sm:text-[9vw] md:text-[7vw] whitespace-nowrap leading-[0.9] transition-[color,-webkit-text-stroke-color] duration-300 ${
+                        isActive
+                          ? "text-salsa-pink [-webkit-text-stroke:0px]"
+                          : `text-transparent [-webkit-text-stroke-width:1px] md:[-webkit-text-stroke-width:2px] ${isDimmed ? "[-webkit-text-stroke-color:#cbd5e1]" : "[-webkit-text-stroke-color:#94a3b8]"}`
+                      }`}
+                    >
+                      {item.title}
+                    </span>
+                  </button>
+
+                  {/* Touch panel: photo and description under the tapped line */}
+                  <div
+                    id={`feature-panel-${i}`}
+                    className={`md:hidden grid transition-[grid-template-rows,opacity] duration-500 ease-[var(--ease-out-soft)] ${
+                      isActive ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="flex items-center gap-4 px-2 pt-2 pb-6 text-left">
+                        <div className="relative w-28 shrink-0 aspect-[4/5] overflow-hidden rounded-xl bg-slate-100 -rotate-2 shadow-[0_12px_24px_-12px_rgba(15,23,42,0.45)]">
+                          <Image src={item.photo} alt="" fill sizes="112px" className="object-cover" />
+                        </div>
+                        <p className="text-sm leading-relaxed text-slate-600">{item.desc}</p>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-slate-300 text-sm font-medium relative z-10">{item.desc}</p>
-                </div>
-              </div>
-            </div>
-          ))}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </section>
 
-      {/* 3. FESTIVAL GALLERY (Modern Bento Box Layout) */}
-      <section id="gallery" className="py-16 md:py-24 px-4 md:px-6 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 md:grid-rows-3 gap-4 md:gap-5 h-auto md:h-[800px]">
-          
-          {/* Main highlight - Large Square */}
-          <div className="group relative md:col-span-2 md:row-span-2 rounded-[2rem] md:rounded-[3rem] overflow-hidden bg-slate-100 h-80 md:h-auto border border-slate-100 shadow-sm">
-            <Image 
-              src="/images/3.jpg" 
-              fill 
-              sizes="(max-width: 768px) 100vw, 50vw" 
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105" 
-              alt="Festival Main Event" 
-            />
-            {/* Subtle Gradient Overlay on Hover for premium feel */}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-          </div>
+      {/* 3. GALLERY */}
+      <section id="gallery" className="pb-20 md:pb-28 px-4 md:px-6">
+        <div className="max-w-7xl mx-auto">
+          <Reveal className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 mb-8 md:mb-10">
+            <h2 className="font-bebas text-5xl md:text-7xl leading-[0.9] text-slate-900">{t('gallery.title')}</h2>
+            <Link
+              href="/gallery"
+              className="group inline-flex items-center gap-2 pb-1 text-xs md:text-sm font-black uppercase tracking-widest text-slate-900 hover:text-salsa-pink transition-colors outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-4 rounded-md"
+            >
+              {t('gallery.viewAll')}
+              <ArrowRight size={18} className="text-salsa-pink transition-transform duration-300 group-hover:translate-x-1" />
+            </Link>
+          </Reveal>
 
-          {/* Top Right Wide - Landscape */}
-          <div className="group relative md:col-span-2 md:row-span-1 rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-slate-100 h-48 md:h-auto border border-slate-100 shadow-sm">
-            <Image 
-              src="/images/4.jpg" 
-              fill 
-              sizes="(max-width: 768px) 100vw, 50vw" 
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105" 
-              alt="Festival Crowd" 
-            />
-          </div>
-
-          {/* Middle Right Small - Square */}
-          <div className="group relative md:col-span-1 md:row-span-1 rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-slate-100 h-48 md:h-auto border border-slate-100 shadow-sm">
-            <Image 
-              src="/images/5.jpg" 
-              fill 
-              sizes="(max-width: 768px) 100vw, 25vw" 
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105" 
-              alt="Salsa Workshop" 
-            />
-          </div>
-
-          {/* Far Right Tall - Portrait */}
-          <div className="group relative md:col-span-1 md:row-span-2 rounded-[2rem] md:rounded-[3rem] overflow-hidden bg-slate-100 h-80 md:h-auto border border-slate-100 shadow-sm">
-            <Image 
-              src="/images/9.jpg" 
-              fill 
-              sizes="(max-width: 768px) 100vw, 25vw" 
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105" 
-              alt="Dancers Portrait" 
-            />
-          </div>
-
-          {/* Bottom Left Wide - Landscape */}
-          <div className="group relative md:col-span-2 md:row-span-1 rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-slate-100 h-48 md:h-auto border border-slate-100 shadow-sm">
-            <Image 
-              src="/images/7.jpg" 
-              fill 
-              sizes="(max-width: 768px) 100vw, 50vw" 
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105" 
-              alt="Night Party" 
-            />
-          </div>
-
-          {/* Bottom Middle Small - Square */}
-          <div className="group relative md:col-span-1 md:row-span-1 rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-slate-100 h-48 md:h-auto border border-slate-100 shadow-sm">
-            <Image 
-              src="/images/15.jpg" 
-              fill 
-              sizes="(max-width: 768px) 100vw, 25vw" 
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105" 
-              alt="Live Music" 
-            />
-          </div>
-
+          <Reveal className="grid grid-cols-2 md:grid-cols-4 grid-flow-row-dense auto-rows-[150px] sm:auto-rows-[200px] md:auto-rows-[220px] lg:auto-rows-[250px] gap-3 md:gap-4">
+            <Media src="/images/3.jpg" alt="A couple dancing salsa under the trees while the crowd films them" sizes="(max-width: 768px) 100vw, 50vw" className="col-span-2 row-span-2" />
+            <Media src="/images/4.jpg" alt="Two instructors leading a workshop in the university courtyard" sizes="(max-width: 768px) 100vw, 50vw" className="col-span-2" />
+            <Media src="/images/5.jpg" alt="A full workshop class seen from the balcony above" sizes="(max-width: 768px) 50vw, 25vw" />
+            <Media src="/images/9.jpg" alt="A couple laughing mid-turn at an evening party" sizes="(max-width: 768px) 50vw, 25vw" className="row-span-2 [&_img]:object-[60%_center]" />
+            <Media src="/images/7.jpg" alt="Dancers clapping along at an outdoor class" sizes="(max-width: 768px) 100vw, 50vw" className="col-span-2" />
+            <Media src="/images/15.jpg" alt="Dancing under the canopy at the beach party" sizes="(max-width: 768px) 50vw, 25vw" />
+          </Reveal>
         </div>
       </section>
 
       {/* 4. CALL TO ACTION */}
-      <section className="py-24 md:py-32 px-4 md:px-6 text-center bg-salsa-mint/50 text-slate-900">
-        <h2 className="font-bebas tracking-wide text-6xl md:text-8xl mb-6 md:mb-8 leading-none">{t('cta.title')}</h2>
-        <p className="max-w-xl mx-auto mb-10 md:mb-12 text-lg md:text-xl font-medium opacity-80 leading-relaxed text-slate-700 px-4">
-          {t('cta.desc')}
-        </p>
+      <section className="relative overflow-hidden bg-salsa-mint/50 px-4 md:px-6 py-20 md:py-28 text-slate-900">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute right-[-0.04em] bottom-[-0.2em] font-bebas leading-none text-[42vw] md:text-[24vw] text-transparent [-webkit-text-stroke:2px_rgba(15,118,110,0.22)]"
+        >
+          {festivalYear}
+        </span>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 w-full">
-          <Button href="/tickets" variant="primary" size="lg" className="w-full max-w-[280px] sm:w-72 shadow-xl shadow-salsa-pink/20">
-            {t('hero.buyBtn')}
-          </Button>
-          <Button href="/contact" variant="outline" size="lg" className="w-full max-w-[280px] sm:w-72 border-slate-900 text-slate-900 hover:bg-slate-900 hover:text-white">
-            {t('cta.contactBtn')}
-          </Button>
+        <div className="relative max-w-7xl mx-auto grid gap-10 md:grid-cols-[1.15fr_1fr] md:items-end">
+          <div>
+            <h2 className="font-bebas tracking-wide text-6xl md:text-8xl leading-[0.9]">{t('cta.title')}</h2>
+            <p className="mt-5 md:mt-6 max-w-md text-lg md:text-xl font-medium leading-relaxed text-slate-700">
+              {t('cta.desc')}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-6 md:items-end">
+            <p className="font-bebas text-3xl md:text-4xl leading-none tracking-wide">
+              {t('hero.date')} {festivalYear}
+              <span aria-hidden="true" className="mx-3 text-salsa-pink">•</span>
+              <span className="uppercase">{t('hero.location')}</span>
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+              <Button href="/tickets" variant="primary" size="lg" className="w-full sm:w-auto sm:min-w-56">
+                {t('hero.buyBtn')}
+              </Button>
+              <Button href="/contact" variant="outline" size="lg" className="w-full sm:w-auto sm:min-w-56 border-slate-900 text-slate-900 hover:bg-slate-900 hover:text-white">
+                {t('cta.contactBtn')}
+              </Button>
+            </div>
+          </div>
         </div>
       </section>
 
       <Footer />
-
-      <style dangerouslySetInnerHTML={{ __html: `.hide-scrollbar::-webkit-scrollbar { display: none; } .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }` }} />
     </main>
   );
 }
