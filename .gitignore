@@ -59,3 +59,8 @@ ui-debug.log*
 
 # Generated code dumps
 repomix-output*.xml
+
+# Downloaded Claude skills/agents and local settings (not part of the site)
+.claude/skills/
+.claude/agents/
+.claude/settings.local.json

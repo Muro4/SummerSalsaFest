@@ -1,9 +1,17 @@
 "use client";
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { Mail, Phone, Send, CheckCircle, Loader2, ShieldCheck, Facebook, Instagram, Youtube, ArrowUpRight } from "lucide-react";
+import Button from "@/components/Button";
+import { Mail, Phone, Send, CheckCircle, ShieldCheck, Facebook, Instagram, Youtube, ArrowUpRight, AlertCircle } from "lucide-react";
 import { useTranslations } from 'next-intl';
+
+const CARD = "bg-white rounded-[2rem] sm:rounded-[2.5rem] ring-1 ring-slate-900/5 shadow-[0_30px_70px_-40px_rgba(15,23,42,0.35)]";
+const LABEL = "block text-xs font-bold uppercase tracking-[0.12em] text-slate-600";
+const FIELD = "w-full rounded-2xl border bg-white px-4 text-base font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] focus:ring-4";
+const FIELD_OK = "border-slate-200 focus:border-slate-900 focus:ring-slate-900/5";
+const FIELD_ERR = "border-red-400 focus:border-red-500 focus:ring-red-500/10";
 
 export default function ContactPage() {
   const t = useTranslations('Contact');
@@ -42,11 +50,10 @@ export default function ContactPage() {
     { name: "+359 877 377 294", sub: t('subCall'), icon: Phone, url: "tel:+359877377294" }
   ];
 
-
   const mainSocials = [
-    { name: "Facebook", icon: Facebook, url: "https://www.facebook.com/SummerSalsaFestVarna/", baseBg: "bg-blue-50", baseColor: "text-blue-500", hoverClass: "hover:bg-blue-500 hover:text-white hover:shadow-blue-500/30" },
-    { name: "Instagram", icon: Instagram, url: "https://www.instagram.com/summersalsafest/", baseBg: "bg-pink-50", baseColor: "text-pink-500", hoverClass: "hover:bg-pink-500 hover:text-white hover:shadow-pink-500/30" },
-    { name: "YouTube", icon: Youtube, url: "https://www.youtube.com/@marialilianova4405", baseBg: "bg-red-50", baseColor: "text-red-500", hoverClass: "hover:bg-red-500 hover:text-white hover:shadow-red-500/30" }
+    { name: "Facebook", icon: Facebook, url: "https://www.facebook.com/SummerSalsaFestVarna/" },
+    { name: "Instagram", icon: Instagram, url: "https://www.instagram.com/summersalsafest/" },
+    { name: "YouTube", icon: Youtube, url: "https://www.youtube.com/@marialilianova4405" }
   ];
 
   const generateCaptcha = () => {
@@ -126,110 +133,103 @@ export default function ContactPage() {
   };
 
   return (
-    <main className="min-h-screen bg-salsa-white font-montserrat selection:bg-salsa-pink selection:text-white flex flex-col relative">
+    <main className="min-h-screen bg-salsa-white font-montserrat flex flex-col">
       <Navbar />
 
-      <section className="relative z-20 pt-32 sm:pt-40 pb-16 sm:pb-24 px-4 sm:px-6 max-w-7xl mx-auto flex-1 w-full flex flex-col">
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 lg:items-start">
+      <section className="flex-1 w-full max-w-7xl mx-auto px-4 md:px-6 pt-32 md:pt-40 pb-20 md:pb-28">
+        <header className="mb-6 lg:mb-8">
+          <h1 className="font-bebas text-5xl sm:text-6xl md:text-7xl leading-[0.95] tracking-wide uppercase text-slate-900">
+            {t('pageTitle')}
+          </h1>
+          <p className="mt-5 max-w-xl text-lg md:text-xl leading-relaxed text-slate-600 text-pretty">
+            {t('pageDesc')}
+          </p>
+        </header>
 
-          {/* LEFT COLUMN: Title & Info Card */}
-          <div className="lg:w-5/12 flex flex-col">
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 lg:items-end">
 
-            {/* Title and Description moved here so the right column can shift up */}
-            <div className="w-full mb-8 sm:mb-12">
-              <h1 className="font-bebas text-6xl sm:text-7xl lg:text-8xl text-slate-900 uppercase leading-none drop-shadow-sm">
-                {t('pageTitle')}
-              </h1>
-              <p className="hidden sm:block text-slate-600 font-medium text-lg mt-3 max-w-xl">
-                {t('pageDesc')}
-              </p>
-            </div>
+          {/* LEFT: the organizers, standing on the card with the ways to reach us */}
+          <div className="lg:col-span-5 flex flex-col">
+            <figure className="relative z-10 flex justify-center -mb-8 sm:-mb-10 pointer-events-none">
+              <Image
+                src="/images/organizers.png"
+                alt={t('organizersAlt')}
+                width={622}
+                height={580}
+                sizes="(max-width: 640px) 275px, 400px"
+                priority
+                className="h-64 sm:h-80 lg:h-[22rem] w-auto object-contain drop-shadow-xl"
+              />
+              <figcaption className="absolute left-1/2 -translate-x-1/2 bottom-14 sm:bottom-16 inline-flex whitespace-nowrap items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-900 shadow-[0_10px_24px_-12px_rgba(15,23,42,0.45)] ring-1 ring-slate-900/5">
+                <span aria-hidden="true" className="w-2 h-2 rounded-full bg-salsa-mint" />
+                {t('organizersTag')}
+              </figcaption>
+            </figure>
 
-            {/* Contact Info Card */}
-            <div className="bg-white rounded-[2.5rem] sm:rounded-[3rem] p-6 sm:p-8 md:p-10 shadow-xl border border-gray-100 flex flex-col justify-between">
-              <div className="flex flex-col h-full">
-                <div className="flex flex-col gap-2">
-                  {contactLinks.map((link, i) => (
+            <div className={`${CARD} relative z-20 p-3 sm:p-4`}>
+              <ul className="divide-y divide-slate-100">
+                {contactLinks.map((link) => (
+                  <li key={link.url}>
                     <a
-                      key={i}
                       href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center gap-5 py-4 border-b border-gray-50 hover:border-slate-200 transition-colors duration-300 cursor-pointer"
+                      className="group flex items-center gap-4 rounded-2xl px-3 sm:px-4 py-4 transition-colors hover:bg-slate-50 outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink"
                     >
-                      <div className="w-12 h-12 bg-slate-50 text-slate-600 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:bg-slate-100 group-hover:text-slate-900">
-                        <link.icon size={22} />
-                      </div>
-                      <div className="flex-1 min-w-0 flex flex-col justify-center transition-transform duration-300 group-hover:translate-x-1">
-                        <p className="font-bold text-slate-900 text-lg md:text-xl truncate">{link.name}</p>
-                        <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider mt-0.5 truncate">{link.sub}</p>
-                      </div>
-                      <ArrowUpRight className="text-slate-300 group-hover:text-slate-900 transition-all duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" size={24} />
+                      <span className="grid w-11 h-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-700">
+                        <link.icon size={20} aria-hidden="true" />
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block truncate text-base sm:text-lg font-bold text-slate-900">{link.name}</span>
+                        <span className="mt-0.5 block text-sm text-slate-500">{link.sub}</span>
+                      </span>
+                      <ArrowUpRight size={20} aria-hidden="true" className="shrink-0 text-slate-300 transition-[color,translate] duration-300 group-hover:text-slate-900 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </a>
-                  ))}
-                </div>
+                  </li>
+                ))}
+              </ul>
 
-
-              </div>
-
-              <div className="flex justify-center gap-6 mt-10 pt-8 border-t border-gray-100">
-                {mainSocials.map((social, i) => (
+              <div className="mt-2 flex justify-center gap-3 border-t border-slate-100 pt-5 pb-3">
+                {mainSocials.map((social) => (
                   <a
-                    key={`social-${i}`}
+                    key={social.name}
                     href={social.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title={social.name}
-                    className={`w-14 h-14 ${social.baseBg} ${social.baseColor} rounded-full flex items-center justify-center ${social.hoverClass} hover:-translate-y-1 hover:shadow-lg transition-all duration-300`}
+                    aria-label={social.name}
+                    className="grid w-12 h-12 place-items-center rounded-full bg-white text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-900 hover:text-white hover:ring-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink"
                   >
-                    <social.icon size={24} />
+                    <social.icon size={20} aria-hidden="true" />
                   </a>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Image & Form */}
-          <div className="lg:w-7/12 flex flex-col relative">
-
-            {/* Organizers Image Placeholder */}
-            <div className="w-full flex justify-center -mb-8 sm:-mb-10 lg:-mt-4 relative z-10 pointer-events-none">
-              <img
-                src="/images/organizers.png"
-                alt="Organizers placeholder"
-                className="h-64 sm:h-80 lg:h-[26rem] w-auto object-contain drop-shadow-xl"
-              />
-            </div>
-
-            {/* Form Container */}
-            <div className="bg-white rounded-[2.5rem] sm:rounded-[3rem] p-6 sm:p-8 md:p-10 shadow-xl border border-gray-100 relative z-20 overflow-hidden h-fit">
+          {/* RIGHT: the form */}
+          <div className="lg:col-span-7">
+            <div className={`${CARD} relative z-20 p-6 sm:p-8 md:p-10`}>
               {isSent ? (
-                <div className="h-[300px] sm:h-[400px] flex flex-col items-center justify-center text-center animate-in zoom-in-95 duration-500">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-6">
-                    <CheckCircle size={32} className="sm:w-10 sm:h-10" />
-                  </div>
-                  <h3 className="font-bebas tracking-wide text-4xl sm:text-5xl text-slate-900">{t('successTitle')}</h3>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-2 font-medium px-4">{t('successDesc')}</p>
-                  <button
-                    onClick={() => setIsSent(false)}
-                    className="mt-8 bg-slate-900 text-white font-black text-[10px] sm:text-[11px] uppercase tracking-widest px-6 py-3 rounded-xl hover:bg-salsa-pink transition-colors"
-                  >
-                    {t('sendAnother')}
-                  </button>
+                <div role="status" className="py-12 sm:py-20 flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-500">
+                  <span className="mb-6 grid w-16 h-16 sm:w-20 sm:h-20 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+                    <CheckCircle size={36} aria-hidden="true" />
+                  </span>
+                  <h2 className="font-bebas text-4xl sm:text-5xl leading-none tracking-wide text-slate-900">{t('successTitle')}</h2>
+                  <p className="mt-3 max-w-sm text-base text-slate-600">{t('successDesc')}</p>
+                  <Button onClick={() => setIsSent(false)} variant="secondary" className="mt-8">{t('sendAnother')}</Button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
+                <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
 
                   {error && (
-                    <div className="p-3 sm:p-4 bg-red-50 text-red-600 rounded-xl text-[10px] sm:text-xs font-bold uppercase tracking-widest text-center border border-red-100">
-                      {error}
-                    </div>
+                    <p role="alert" className="flex items-start gap-2.5 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 ring-1 ring-red-100">
+                      <AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0" /> {error}
+                    </p>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('nameLabel')}</label>
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div className="flex flex-col gap-2">
+                      <label htmlFor="contact-name" className={LABEL}>{t('nameLabel')}</label>
                       <input
+                        id="contact-name"
                         required
                         name="name"
                         type="text"
@@ -240,13 +240,14 @@ export default function ContactPage() {
                         value={formData.name}
                         onChange={handleInputChange}
                         placeholder={t('namePlaceholder')}
-                        className="w-full bg-transparent border border-gray-200 text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none focus:border-slate-900 transition-colors text-sm"
+                        className={`${FIELD} ${FIELD_OK} h-13`}
                       />
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('emailLabel')}</label>
+                    <div className="flex flex-col gap-2">
+                      <label htmlFor="contact-email" className={LABEL}>{t('emailLabel')}</label>
                       <input
+                        id="contact-email"
                         required
                         name="email"
                         type="email"
@@ -258,40 +259,48 @@ export default function ContactPage() {
                         onChange={handleInputChange}
                         onBlur={handleEmailBlur}
                         placeholder={t('emailPlaceholder')}
-                        className={`w-full bg-transparent border ${emailError ? 'border-red-500 focus:border-red-600' : 'border-gray-200 focus:border-slate-900'} text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none transition-colors text-sm`}
+                        aria-invalid={!!emailError || undefined}
+                        aria-describedby={emailError ? "contact-email-error" : undefined}
+                        className={`${FIELD} ${emailError ? FIELD_ERR : FIELD_OK} h-13`}
                       />
                       {emailError && (
-                        <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest ml-1 animate-in fade-in slide-in-from-top-1">
-                          {emailError}
-                        </p>
+                        <p id="contact-email-error" className="text-sm font-medium text-red-600 animate-in fade-in slide-in-from-top-1">{emailError}</p>
                       )}
                     </div>
                   </div>
 
-                  <div className="space-y-2 sm:space-y-3 pt-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('catLabel')}</label>
-                    <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full">
-                      {categories.map((cat) => (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => setFormData(prev => ({ ...prev, category: cat.id }))}
-                          className={`flex-1 py-3 sm:py-3.5 px-2 rounded-xl sm:rounded-2xl text-[10px] sm:text-[11px] font-black uppercase tracking-widest transition-all duration-300 border cursor-pointer
-                            ${formData.category === cat.id
-                              ? 'border-salsa-pink bg-salsa-pink text-white shadow-md'
-                              : 'border-gray-200 bg-transparent text-slate-400 hover:border-gray-300 hover:text-slate-600'
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className={`${LABEL} mb-2`}>{t('catLabel')}</legend>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+                      {categories.map((cat) => {
+                        const checked = formData.category === cat.id;
+                        return (
+                          <label
+                            key={cat.id}
+                            className={`relative flex min-h-12 cursor-pointer items-center justify-center rounded-2xl px-2 text-center text-xs font-bold uppercase tracking-[0.1em] transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-salsa-pink has-[:focus-visible]:ring-offset-2 ${
+                              checked ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 hover:ring-slate-300"
                             }`}
-                        >
-                          {cat.label}
-                        </button>
-                      ))}
+                          >
+                            <input
+                              type="radio"
+                              name="category"
+                              value={cat.id}
+                              checked={checked}
+                              onChange={() => setFormData(prev => ({ ...prev, category: cat.id }))}
+                              className="sr-only"
+                            />
+                            {cat.label}
+                          </label>
+                        );
+                      })}
                     </div>
-                  </div>
+                  </fieldset>
 
                   {formData.category === "Other" && (
-                    <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('subLabel')}</label>
+                    <div className="flex flex-col gap-2 animate-in fade-in slide-in-from-top-2 duration-300">
+                      <label htmlFor="contact-subject" className={LABEL}>{t('subLabel')}</label>
                       <input
+                        id="contact-subject"
                         required
                         type="text"
                         maxLength={50}
@@ -299,84 +308,82 @@ export default function ContactPage() {
                         value={customSubject}
                         onChange={(e) => setCustomSubject(e.target.value)}
                         placeholder={t('subPlaceholder')}
-                        className="w-full bg-slate-50 border border-gray-200 text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none focus:border-slate-900 focus:bg-white transition-colors text-sm"
+                        className={`${FIELD} ${FIELD_OK} h-13`}
                       />
                     </div>
                   )}
 
-                  <div className="space-y-2 pt-1 sm:pt-2">
-                    <div className="flex justify-between items-end ml-1">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('msgLabel')}</label>
-                      <span className={`text-[10px] sm:text-[11px] font-bold ${formData.message.length >= 500 ? 'text-red-500' : 'text-slate-400'}`}>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-end justify-between gap-4">
+                      <label htmlFor="contact-message" className={LABEL}>{t('msgLabel')}</label>
+                      <span aria-live="polite" className={`text-xs font-semibold tabular-nums ${formData.message.length >= 500 ? 'text-red-600' : 'text-slate-500'}`}>
                         {formData.message.length} / 500
                       </span>
                     </div>
                     <textarea
+                      id="contact-message"
                       required
                       name="message"
-                      rows="4"
+                      rows="5"
                       maxLength={500}
-                      inputMode="text"
                       autoCapitalize="sentences"
                       value={formData.message}
                       onChange={handleInputChange}
                       placeholder={t('msgPlaceholder')}
-                      className="w-full min-h-[120px] sm:min-h-[150px] max-h-[250px] resize-y bg-transparent border border-gray-200 text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none focus:border-slate-900 transition-colors text-sm leading-relaxed"
+                      className={`${FIELD} ${FIELD_OK} py-3.5 min-h-[140px] max-h-[260px] resize-y leading-relaxed`}
                     />
                   </div>
 
-                  <div className="bg-slate-50 p-4 sm:p-5 rounded-xl sm:rounded-2xl border border-gray-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl bg-slate-50 p-4 sm:p-5 ring-1 ring-slate-200/70">
                     <div className="flex items-center gap-3">
-                      <ShieldCheck className="text-salsa-pink shrink-0" size={24} />
+                      <ShieldCheck size={24} aria-hidden="true" className="shrink-0 text-slate-400" />
                       <div>
-                        <p className="text-[11px] font-black text-slate-900 uppercase tracking-widest mb-0.5">
+                        <label htmlFor="contact-captcha" className="block text-sm font-bold text-slate-900">
                           {t('captchaLabel', { num1: captchaAuth.num1, num2: captchaAuth.num2 })}
-                        </p>
-                        <p className="text-xs font-medium text-slate-500">{t('securityCheck')}</p>
+                        </label>
+                        <p className="text-sm text-slate-500">{t('securityCheck')}</p>
                       </div>
                     </div>
                     <div className="w-full sm:w-auto">
                       <input
+                        id="contact-captcha"
                         required
                         type="text"
                         inputMode="numeric"
                         pattern="[0-9]*"
                         maxLength={3}
+                        autoComplete="off"
                         value={userCaptcha}
                         onChange={(e) => {
                           setUserCaptcha(e.target.value);
                           if (captchaError) setCaptchaError("");
                         }}
                         placeholder={t('captchaPlaceholder')}
-                        className={`w-full sm:w-32 text-center bg-white border ${captchaError ? 'border-red-500 focus:border-red-600' : 'border-gray-200 focus:border-slate-900'} text-slate-900 font-black text-lg rounded-xl px-4 py-2 outline-none transition-colors shadow-sm`}
+                        aria-invalid={!!captchaError || undefined}
+                        aria-describedby={captchaError ? "contact-captcha-error" : undefined}
+                        className={`${FIELD} ${captchaError ? FIELD_ERR : FIELD_OK} h-12 sm:w-32 text-center font-bold`}
                       />
                       {captchaError && (
-                        <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest text-center mt-2 animate-in fade-in slide-in-from-top-1">
-                          {captchaError}
-                        </p>
+                        <p id="contact-captcha-error" className="mt-2 text-sm font-medium text-red-600 sm:text-center animate-in fade-in slide-in-from-top-1">{captchaError}</p>
                       )}
                     </div>
                   </div>
 
-                  <button
+                  <Button
                     type="submit"
-                    disabled={isSubmitting || emailError || cooldown > 0}
-                    className="w-full bg-slate-900 text-white p-4 sm:p-5 rounded-xl sm:rounded-2xl font-black text-[10px] sm:text-[11px] uppercase tracking-widest hover:bg-salsa-pink hover:shadow-lg transition-all duration-300 cursor-pointer flex items-center justify-center gap-2 mt-2 sm:mt-4 disabled:opacity-50 disabled:hover:bg-slate-900 disabled:cursor-not-allowed"
+                    variant="primary"
+                    size="lg"
+                    icon={Send}
+                    isLoading={isSubmitting}
+                    disabled={isSubmitting || !!emailError || cooldown > 0}
+                    className="w-full whitespace-normal"
                   >
-                    {isSubmitting ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : cooldown > 0 ? (
-                      t('waitBtn', { cooldown })
-                    ) : (
-                      <><Send size={16} /> {t('sendBtn')}</>
-                    )}
-                  </button>
+                    {cooldown > 0 ? t('waitBtn', { cooldown }) : t('sendBtn')}
+                  </Button>
                 </form>
               )}
             </div>
-
           </div>
-
         </div>
       </section>
 

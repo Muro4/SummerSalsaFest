@@ -38,19 +38,21 @@ export default function CharityPage() {
         {fiestaButton}
       </PageHeader>
 
-      <div className="flex-grow w-full max-w-6xl mx-auto px-4 md:px-6 pb-20 md:pb-28 flex flex-col gap-16 md:gap-24">
-
-        {/* THE STORY */}
-        <section aria-labelledby="story-title" className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-6 lg:gap-16 items-start">
+      {/* THE STORY: a full-width tinted band that sets it apart from the header and the list */}
+      <section aria-labelledby="story-title" className="bg-[#fdecf4] py-14 md:py-20">
+        <div className="max-w-6xl mx-auto px-4 md:px-6 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-6 lg:gap-16 items-start">
           <h2 id="story-title" className="flex items-start gap-3 font-bebas text-4xl md:text-5xl leading-none tracking-wide uppercase text-slate-900 text-balance">
             <Heart size={30} aria-hidden="true" fill="currentColor" className="mt-1 shrink-0 text-salsa-pink-deep" />
             {t('subtitle')}
           </h2>
-          <div className="space-y-5 text-base md:text-lg leading-relaxed text-slate-600 text-pretty">
+          <div className="space-y-5 text-base md:text-lg leading-relaxed text-slate-700 text-pretty">
             <p>{t('p2')}</p>
             <p>{t('p3')}</p>
           </div>
-        </section>
+        </div>
+      </section>
+
+      <div className="flex-grow w-full max-w-6xl mx-auto px-4 md:px-6 py-16 md:py-24 pb-20 md:pb-28 flex flex-col gap-16 md:gap-24">
 
         {/* PEOPLE WE HAVE SUPPORTED */}
         <section aria-labelledby="causes-intro">

@@ -4,7 +4,11 @@ import { createPortal } from "react-dom"; // <-- IMPORT CREATEPORTAL
 import { auth } from "@/lib/firebase"; 
 
 import { usePopup } from "@/components/PopupProvider"; 
-import { Trash2, Search, ArrowLeft, Send, CornerUpLeft, Mail, Loader2, X, CheckSquare, CheckCircle2, XCircle, Phone, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Send, Mail, Loader2, X, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import PassTicket from "@/components/PassTicket";
+
+// Round glass buttons on the dark backdrop (close, previous, next).
+const ROUND = "grid place-items-center rounded-full bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white/25 outline-none focus-visible:ring-2 focus-visible:ring-white";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
 import { getPassStyle, passLabel, ticketDate, ticketNameSize } from "@/lib/passes";
@@ -150,117 +154,100 @@ function TicketView({ ticket, index, totalTickets, onUpdateDesktopTicket, isMobi
     }
   };
 
+  const sent = ticket.emailSentCount > 0;
+  const inputId = `delivery-email-${ticket.id}-${isMobile ? "m" : "d"}`;
+
   return (
-    <>
-      <div className="flex flex-col gap-3 md:gap-4 w-full h-full justify-end md:justify-start items-center pb-2 md:pb-0 relative z-10" onClick={(e) => e.stopPropagation()}>
-        
-        {isMobile && totalTickets > 1 && (
-          <div className="flex items-center gap-2 mb-1 text-white/70 animate-pulse shrink-0">
-            <ChevronLeft size={16} />
-            <span className="text-[11px] uppercase tracking-widest font-bold">{t('swipeToView')}</span>
-            <ChevronRight size={16} />
-          </div>
-        )}
+    <div className="flex flex-col gap-4 w-full items-center relative z-10" onClick={(e) => e.stopPropagation()}>
 
-        {/* Locked strictly to 520px on mobile */}
-        <div id={`ticket-card-${ticket.id}`} className="w-full max-w-[340px] md:max-w-none md:w-[850px] mx-auto bg-white rounded-[2rem] md:rounded-[2.5rem] flex flex-col md:flex-row shadow-2xl relative overflow-hidden shrink-0 h-[520px] md:h-[400px]" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
-          
-          <button onClick={handleDownloadPDF} title={t('btnDownloadPdf')} className="export-ignore absolute top-4 right-4 md:top-8 md:right-8 z-50 p-3 bg-gray-50 hover:bg-salsa-pink hover:text-white rounded-full transition-all duration-300 cursor-pointer shadow-sm border border-gray-100">
-            <Download size={20} />
+      {isMobile && totalTickets > 1 && (
+        <p className="flex items-center gap-2 text-xs font-semibold text-white/70 shrink-0">
+          <ChevronLeft size={16} aria-hidden="true" /> {t('swipeToView')} <ChevronRight size={16} aria-hidden="true" />
+        </p>
+      )}
+
+      {/* The same ticket as on the payment success page */}
+      <div id={`ticket-card-${ticket.id}`} className="w-full md:w-[52rem]">
+        <PassTicket ticket={ticket} />
+      </div>
+
+      {/* CONTROLS */}
+      <div className="w-full max-w-[22rem] md:max-w-[52rem] rounded-3xl bg-white p-5 md:p-6 shadow-2xl flex flex-col gap-4">
+        <div className="flex flex-col md:flex-row gap-2.5">
+          <button
+            type="button"
+            onClick={handleDownloadPDF}
+            className="flex-1 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-black uppercase tracking-[0.12em] text-slate-900 ring-2 ring-slate-200 transition-colors hover:ring-slate-900 outline-none focus-visible:ring-salsa-pink"
+          >
+            <Download size={16} aria-hidden="true" /> {t('btnDownloadPdf')}
           </button>
-          
-          <div className="p-4 md:p-12 flex items-center justify-center bg-salsa-mint/5 border-b-2 md:border-b-0 md:border-r-2 border-dashed border-gray-200 relative shrink-0 min-h-[210px] md:h-full w-full md:w-auto">
-            <div className="w-[170px] h-[170px] md:w-60 md:h-60 bg-white p-3 md:p-4 rounded-[1.5rem] shadow-sm border border-gray-100 flex items-center justify-center">
-              <QRCodeSVG value={ticket.ticketID} size={256} style={{ width: "100%", height: "100%" }} level="H" />
-            </div>
-          </div>
-          
-          <div className="px-6 py-5 md:p-10 flex flex-col justify-start md:justify-center flex-1 relative bg-white w-full overflow-hidden">
-            <div className="mb-2 relative z-10 shrink-0">
-              <span className={`inline-flex items-center justify-center px-6 py-2 rounded-full text-xs md:text-[11px] font-black uppercase tracking-widest shadow-sm ${getPassStyle(ticket.passType)}`}>
-                {passLabel(ticket.passType, t)}
-              </span>
-            </div>
-            
-            <h2 
-              className={`${ticketNameSize(ticket.userName)} font-black text-slate-900 uppercase leading-tight mb-1 pr-10 relative z-10 w-full transition-all duration-300 shrink-0`}
-              style={{ wordBreak: 'normal', overflowWrap: 'break-word', hyphens: 'none' }}
-            >
-              {ticket.userName}
-            </h2>
-            <p className="font-mono text-gray-500 text-sm font-bold tracking-widest uppercase mb-3 md:mb-8 relative z-10 shrink-0">{t('lblId')}: {ticket.ticketID}</p>
-            
-            <div className="grid grid-cols-2 gap-2 md:gap-3 mt-auto relative z-10 shrink-0">
-              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblEvent')}</span>
-                <span className="block text-xs md:text-sm font-black text-slate-900 uppercase truncate">
-                  <span className="md:hidden">SSF</span>
-                  <span className="hidden md:inline">Salsa Fest</span> {ticket.festivalYear}
-                </span>
-              </div>
-              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblPrice')}</span>
-                <span className="block text-xs md:text-sm font-black text-slate-900 uppercase">€{ticket.price}</span>
-              </div>
-              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 col-span-2 flex justify-between items-center">
-                <div>
-                  <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblDate')}</span>
-                  <span className="block text-xs md:text-sm font-bold text-slate-900">{ticketDate(ticket.purchaseDate).date}</span>
-                </div>
-                <div className="text-right">
-                  <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblTime')}</span>
-                  <span className="block text-xs md:text-sm font-bold text-slate-900">{ticketDate(ticket.purchaseDate).time}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* CONTROLS */}
-        <div className="w-full max-w-[340px] md:max-w-[700px] mx-auto bg-white p-5 md:p-8 rounded-[1.5rem] md:rounded-[2rem] shadow-2xl flex flex-col justify-center gap-2 shrink-0 h-auto">
-          <button onClick={handleAddToWallet} disabled={addingToWallet} className="flex md:hidden w-full bg-black text-white font-black px-4 py-3 rounded-xl shadow-md hover:bg-slate-800 transition-all uppercase tracking-widest text-xs items-center justify-center gap-2 disabled:opacity-50 shrink-0">
-            {addingToWallet ? <Loader2 size={16} className="animate-spin" /> : (
-              <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#fff" d="M37 13H11c-2.2 0-4 1.8-4 4v14c0 2.2 1.8 4 4 4h26c2.2 0 4-1.8 4-4V17c0-2.2-1.8-4-4-4zm-4 15c-1.7 0-3-1.3-3-3s1.3-3 3-3 3 1.3 3 3-1.3 3-3 3z"/></svg>
+          <button
+            type="button"
+            onClick={handleAddToWallet}
+            disabled={addingToWallet}
+            className="md:hidden flex-1 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-black px-4 text-xs font-black uppercase tracking-[0.12em] text-white transition-colors hover:bg-slate-800 disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2"
+          >
+            {addingToWallet ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : (
+              <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#fff" d="M37 13H11c-2.2 0-4 1.8-4 4v14c0 2.2 1.8 4 4 4h26c2.2 0 4-1.8 4-4V17c0-2.2-1.8-4-4-4zm-4 15c-1.7 0-3-1.3-3-3s1.3-3 3-3 3 1.3 3 3-1.3 3-3 3z"/></svg>
             )}
             {t('btnSaveWallet')}
           </button>
-          
-          <div className="flex justify-between items-center px-1 shrink-0 mt-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase text-slate-400 tracking-widest font-montserrat">{t('lblEmailStatus')}</span>
-              <span className={`text-[11px] font-black uppercase tracking-widest px-3 py-1 rounded-full font-montserrat ${ticket.emailSentCount > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
-                {ticket.emailSentCount > 0 ? t('statusSent', { count: ticket.emailSentCount }) : t('statusNotSent')}
-              </span>
-            </div>
-            <span className="hidden md:block text-[11px] font-black text-slate-300 font-montserrat">{t('countOfTotal', { current: index + 1, total: totalTickets })}</span>
-          </div>
-          
-          <div className="border-t border-gray-50 pt-3 shrink-0 mt-2">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1.5 ml-1">Delivery Email (Editable)</label>
-            <div className="relative flex items-center w-full">
-              <Mail className="absolute left-3 md:left-4 text-gray-400" size={18} />
-              <input type="email" maxLength={50} placeholder={t('placeholderEmail')} value={recipientEmail} onChange={(e) => setRecipientEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 text-slate-900 font-bold rounded-xl px-4 py-3 pl-10 md:pl-12 pr-24 outline-none focus:bg-white focus:border-slate-900 transition-all text-xs uppercase tracking-widest font-montserrat" />
-              <button onClick={handleSendTicketEmail} disabled={sendingEmail} className="cursor-pointer absolute right-1.5 md:right-2 bg-salsa-pink text-white px-4 py-2 rounded-lg font-black text-xs md:text-[11px] uppercase hover:bg-pink-600 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-sm font-montserrat">
-                {sendingEmail ? <Loader2 size={14} className="animate-spin" /> : <><Send size={14} /> {t('btnSend')}</>}
-              </button>
-            </div>
-          </div>
         </div>
+
+        <form onSubmit={(e) => { e.preventDefault(); handleSendTicketEmail(); }} className="border-t border-slate-100 pt-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor={inputId} className="text-xs font-bold uppercase tracking-[0.12em] text-slate-600">{t('lblDelivery')}</label>
+            <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${sent ? "text-emerald-700" : "text-amber-700"}`}>
+              <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${sent ? "bg-emerald-500" : "bg-amber-500"}`} />
+              {sent ? t('statusSent', { count: ticket.emailSentCount }) : t('statusNotSent')}
+            </span>
+          </div>
+          <div className="relative flex items-center">
+            <Mail size={18} aria-hidden="true" className="pointer-events-none absolute left-4 text-slate-400" />
+            <input
+              id={inputId}
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              maxLength={50}
+              placeholder={t('placeholderEmail')}
+              value={recipientEmail}
+              onChange={(e) => setRecipientEmail(e.target.value)}
+              className="w-full h-13 rounded-2xl border border-slate-200 bg-slate-50 pl-11 pr-28 text-base md:text-sm font-semibold text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,background-color,box-shadow] focus:bg-white focus:border-slate-900 focus:ring-4 focus:ring-slate-900/5"
+            />
+            <button
+              type="submit"
+              disabled={sendingEmail}
+              className="absolute right-1.5 inline-flex h-10 items-center gap-1.5 rounded-xl bg-salsa-pink-deep px-4 text-xs font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-salsa-pink-deeper disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2"
+            >
+              {sendingEmail ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Send size={14} aria-hidden="true" />} {t('btnSend')}
+            </button>
+          </div>
+        </form>
       </div>
-    </>
+    </div>
   );
 }
 
 // --- MAIN WRAPPER ---
 export default function TicketModal({ ticket: activeTicket, ticketsList, setTicket, onClose }) {
   const t = useTranslations('TicketModal');
-  const [mounted, setMounted] = useState(false); // <-- ADDED STATE FOR PORTAL
+  const [mounted, setMounted] = useState(false); // portal renders only on the client
   const currentIndex = ticketsList.findIndex(t => t.id === activeTicket.id);
 
   // Set mounted to true on component mount
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Focus moves into the viewer, and back to whatever opened it on close.
+  useEffect(() => {
+    if (!mounted) return;
+    const opener = document.activeElement;
+    // phones and desktop each have their own close button; focus the one that is showing
+    [...document.querySelectorAll("[data-ticket-close]")].find(el => el.getClientRects().length > 0)?.focus();
+    return () => opener?.focus?.();
+  }, [mounted]);
 
   // Helper to translate internal DB pass names for the UI (Used in phantom tickets)
 
@@ -295,10 +282,9 @@ export default function TicketModal({ ticket: activeTicket, ticketsList, setTick
 
   // <-- WRAPPED THE ENTIRE RETURN IN CREATEPORTAL
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex font-montserrat items-center justify-center">
+    <div role="dialog" aria-modal="true" aria-label={t('viewer')} className="fixed inset-0 z-[100] flex font-montserrat items-center justify-center">
       <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-xl animate-in fade-in duration-300 cursor-pointer" onClick={onClose} />
       
-      <style dangerouslySetInnerHTML={{__html: `.hide-scrollbar::-webkit-scrollbar { display: none; } .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }`}} />
 
       {/* CRITICAL BUG FIX FOR MOBILE: 
         The phantom tickets are now rendered here at the very root of the modal.
@@ -349,49 +335,51 @@ export default function TicketModal({ ticket: activeTicket, ticketsList, setTick
         ))}
       </div>
 
-      {/* ======================= */}
-      {/* DESKTOP VIEW */}
-      {/* ======================= */}
-      <div className="hidden md:flex relative flex-col items-center justify-center p-8 z-[105]" onClick={onClose}>
-        
-        <div className="w-full flex justify-end mb-4 pr-16">
-            <button onClick={(e) => { e.stopPropagation(); onClose(); }} className="cursor-pointer text-white hover:text-salsa-pink hover:scale-110 hover:rotate-90 transition-all duration-300 bg-white/10 p-2 rounded-full backdrop-blur-md">
-                <X size={24} />
-            </button>
+      {/* DESKTOP: one pass with arrows */}
+      <div className="hidden md:flex relative flex-col items-center justify-center p-8 z-[105] max-h-[100dvh] overflow-y-auto" onClick={onClose}>
+        <div className="w-full flex items-center justify-between mb-4 px-20" onClick={(e) => e.stopPropagation()}>
+          <span className="text-sm font-bold tabular-nums text-white/60">{ticketsList.length > 1 ? t('countOfTotal', { current: currentIndex + 1, total: ticketsList.length }) : ""}</span>
+          <button data-ticket-close type="button" onClick={onClose} aria-label={t('btnClose')} className={`${ROUND} w-11 h-11`}>
+            <X size={22} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="flex items-center gap-6">
-            <button 
-              onClick={(e) => { e.stopPropagation(); setTicket(ticketsList[currentIndex - 1]); }} 
-              disabled={currentIndex <= 0} 
-              className="p-4 bg-white/10 rounded-full text-white hover:bg-white/30 hover:scale-110 transition-all disabled:opacity-20 disabled:hover:scale-100 disabled:cursor-not-allowed cursor-pointer backdrop-blur-md shrink-0"
-            >
-              <ChevronLeft size={32} />
-            </button>
-            
-            <TicketView ticket={activeTicket} index={currentIndex} totalTickets={ticketsList.length} onUpdateDesktopTicket={setTicket} isMobile={false} t={t} />
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setTicket(ticketsList[currentIndex - 1]); }}
+            disabled={currentIndex <= 0}
+            aria-label={t('prevPass')}
+            className={`${ROUND} w-14 h-14 shrink-0 disabled:opacity-20 disabled:cursor-not-allowed`}
+          >
+            <ChevronLeft size={28} aria-hidden="true" />
+          </button>
 
-            <button 
-              onClick={(e) => { e.stopPropagation(); setTicket(ticketsList[currentIndex + 1]); }} 
-              disabled={currentIndex >= ticketsList.length - 1} 
-              className="p-4 bg-white/10 rounded-full text-white hover:bg-white/30 hover:scale-110 transition-all disabled:opacity-20 disabled:hover:scale-100 disabled:cursor-not-allowed cursor-pointer backdrop-blur-md shrink-0"
-            >
-              <ChevronRight size={32} />
-            </button>
+          <TicketView ticket={activeTicket} index={currentIndex} totalTickets={ticketsList.length} onUpdateDesktopTicket={setTicket} isMobile={false} t={t} />
+
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setTicket(ticketsList[currentIndex + 1]); }}
+            disabled={currentIndex >= ticketsList.length - 1}
+            aria-label={t('nextPass')}
+            className={`${ROUND} w-14 h-14 shrink-0 disabled:opacity-20 disabled:cursor-not-allowed`}
+          >
+            <ChevronRight size={28} aria-hidden="true" />
+          </button>
         </div>
       </div>
 
-      {/* ======================= */}
-      {/* MOBILE VIEW */}
-      {/* ======================= */}
-      <button onClick={(e) => { e.stopPropagation(); onClose(); }} className="md:hidden fixed top-4 right-4 text-white hover:text-salsa-pink transition-all bg-white/10 p-2 rounded-full backdrop-blur-md z-[120]">
-          <X size={24} />
+      {/* PHONES: swipe between passes */}
+      <button data-ticket-close type="button" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label={t('btnClose')} className={`md:hidden fixed top-4 right-4 z-[120] w-11 h-11 ${ROUND}`}>
+        <X size={22} aria-hidden="true" />
       </button>
 
-      <div className="flex md:hidden absolute inset-0 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar z-[105] h-[100dvh] items-center" onClick={onClose}>
+      <div className="flex md:hidden absolute inset-0 overflow-x-auto overflow-y-hidden snap-x snap-mandatory scrollbar-none z-[105] h-[100dvh]" onClick={onClose}>
         {ticketsList.map((ticketObj, i) => (
-          <div id={`mobile-slide-${ticketObj.id}`} key={ticketObj.id} className="min-w-full w-full h-full px-4 snap-center snap-always shrink-0 flex flex-col items-center justify-end pb-8 pt-10 relative">
-            <TicketView ticket={ticketObj} index={i} totalTickets={ticketsList.length} isMobile={true} t={t} />
+          <div id={`mobile-slide-${ticketObj.id}`} key={ticketObj.id} className="min-w-full w-full h-full px-4 snap-center snap-always shrink-0 overflow-y-auto overscroll-contain">
+            <div className="min-h-full flex flex-col items-center justify-end pt-16 pb-6">
+              <TicketView ticket={ticketObj} index={i} totalTickets={ticketsList.length} isMobile={true} t={t} />
+            </div>
           </div>
         ))}
       </div>

@@ -359,7 +359,9 @@
 },
   "Contact": {
     "pageTitle": "Contact Us",
-    "pageDesc": "Any questions? We would be happy to help you! Reach out directly or check out our festival schedule below.",
+    "pageDesc": "Any questions? We would be happy to help you! Reach out to us directly or send us a message using the form.",
+    "organizersAlt": "The festival organizers",
+    "organizersTag": "Organizers",
     "subEmail": "Email Us",
     "subCall": "Call Us",
     "catTickets": "Tickets",
@@ -610,6 +612,8 @@
     "deskLoginDesc": "Don't have an account yet? Sign up!",
     "deskSignupTitle": "Welcome",
     "deskSignupDesc": "Already registered? Login!",
+    "showPass": "Show password",
+    "hidePass": "Hide password",
     "btnHome": "Home"
   },
   "Apply": {
@@ -896,6 +900,10 @@
     "successSentTitle": "Sent!",
     "successSentMsg": "The pass to {email} has been queued.",
     "btnDone": "Done",
+    "lblDelivery": "Delivery email",
+    "viewer": "Your pass",
+    "prevPass": "Previous pass",
+    "nextPass": "Next pass",
     "swipeToView": "Swipe to view more",
     "btnDownloadPdf": "Download PDF",
     "lblId": "ID",

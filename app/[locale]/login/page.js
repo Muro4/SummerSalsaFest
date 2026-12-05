@@ -273,7 +273,7 @@ function LoginContent() {
 
             <form onSubmit={handleLogin} className="space-y-5 relative z-10">
               <div className="space-y-1">
-                <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
+                <label htmlFor="login-email" className="text-xs font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
                 <div className="relative flex items-center">
                   <input
                     required
@@ -284,14 +284,15 @@ function LoginContent() {
                     autoCapitalize="none"
                     autoCorrect="off"
                     autoComplete="username"
-                    className="input-standard pl-12 !normal-case"
+                    id="login-email"
+                    className="input-standard max-sm:!text-base pl-12 !normal-case"
                   />
                   <UserIcon className="absolute left-4 text-gray-500" size={18} />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblPassword')}</label>
+                <label htmlFor="login-password" className="text-xs font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblPassword')}</label>
                 <div className="relative flex items-center">
                   <input
                     required
@@ -300,25 +301,26 @@ function LoginContent() {
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     autoComplete="current-password"
+                    id="login-password"
                     autoCapitalize="none"
                     autoCorrect="off"
-                    className="input-standard pl-12 pr-12 !normal-case"
+                    className="input-standard max-sm:!text-base pl-12 pr-12 !normal-case"
                   />
                   <Lock className="absolute left-4 text-gray-500" size={18} />
                   <div className="absolute right-1 top-1 bottom-1 w-10 bg-white flex items-center justify-center rounded-xl z-10">
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="cursor-pointer text-gray-500 hover:text-slate-900 transition">
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? t('hidePass') : t('showPass')} aria-pressed={showPassword} className="cursor-pointer grid w-9 h-9 place-items-center rounded-lg text-gray-500 hover:text-slate-900 transition outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink">
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                 </div>
                 <div className="flex justify-end pt-1">
-                  <button type="button" onClick={() => { setIsResetMode(true); setError(""); }} className="text-[10px] font-bold text-salsa-pink hover:underline uppercase tracking-widest cursor-pointer">
+                  <button type="button" onClick={() => { setIsResetMode(true); setError(""); }} className="text-xs font-bold text-salsa-pink-deep hover:underline uppercase tracking-widest cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink">
                     {t('forgotPass')}
                   </button>
                 </div>
               </div>
 
-              {error && <p className="text-red-500 text-[11px] font-black tracking-widest uppercase text-center bg-red-50 p-3 rounded-xl border border-red-100">{error}</p>}
+              {error && <p role="alert" className="text-red-700 text-sm font-semibold text-center bg-red-50 p-3 rounded-xl border border-red-100">{error}</p>}
 
               <Button type="submit" variant="primary" className="w-full mt-4 !py-4" disabled={loading} isLoading={loading}>
                 {loading ? t('btnAuthenticating') : t('btnLogin')}
@@ -330,7 +332,7 @@ function LoginContent() {
               </div>
 
               <Button type="button" onClick={handleGoogleAuth} variant="outline" className="w-full !py-3">
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-4 mr-1 bg-white rounded-full" alt="google" />
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-4 mr-1 bg-white rounded-full" alt="" />
                 {t('btnGoogle')}
               </Button>
 
@@ -348,11 +350,11 @@ function LoginContent() {
               <ArrowLeft size={14} /> {t('btnBackLogin')}
             </button>
             <h1 className="font-bebas tracking-wide text-5xl md:text-6xl text-slate-900 mb-2 uppercase tracking-wide leading-none">{t('resetTitle')}</h1>
-            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-8 leading-relaxed">{t('resetDesc')}</p>
+            <p className="text-sm text-slate-500 mb-8 leading-relaxed">{t('resetDesc')}</p>
 
             <form onSubmit={handlePasswordReset} className="space-y-5">
               <div className="space-y-1">
-                <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
+                <label htmlFor="reset-email" className="text-xs font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
                 <div className="relative flex items-center">
                   <input
                     required
@@ -361,27 +363,23 @@ function LoginContent() {
                     value={identifier}
                     onChange={e => setIdentifier(e.target.value)}
                     placeholder={t('placeholderEmail')}
+                    id="reset-email"
                     inputMode="email"
                     autoComplete="email"
                     autoCapitalize="none"
                     autoCorrect="off"
-                    className="input-standard pl-12 !normal-case"
+                    className="input-standard max-sm:!text-base pl-12 !normal-case"
                   />
                   <Mail className="absolute left-4 text-gray-500" size={18} />
                 </div>
               </div>
 
-              {error && <p className="text-red-500 text-[11px] font-black tracking-widest uppercase text-center bg-red-50 p-3 rounded-xl border border-red-100">{error}</p>}
-              {successMsg && <p className="text-emerald-600 text-[11px] font-black tracking-widest uppercase text-center bg-emerald-50 p-3 rounded-xl border border-emerald-100 flex items-center justify-center gap-2"><CheckCircle2 size={16}/> {successMsg}</p>}
+              {error && <p role="alert" className="text-red-700 text-sm font-semibold text-center bg-red-50 p-3 rounded-xl border border-red-100">{error}</p>}
+              {successMsg && <p role="status" className="text-emerald-700 text-sm font-semibold text-center bg-emerald-50 p-3 rounded-xl border border-emerald-100 flex items-center justify-center gap-2"><CheckCircle2 size={16}/> {successMsg}</p>}
 
-              <button
-                type="submit"
-                disabled={loading || resetCooldown > 0}
-                className="w-full bg-slate-900 text-white p-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-salsa-pink transition-all duration-300 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-md"
-              >
-                {loading ? <Loader2 size={16} className="animate-spin" /> : <Key size={16} />}
+              <Button type="submit" variant="primary" icon={Key} isLoading={loading} disabled={loading || resetCooldown > 0} className="w-full !py-4">
                 {resetCooldown > 0 ? t('btnWait', { s: resetCooldown }) : t('btnSendReset')}
-              </button>
+              </Button>
             </form>
           </div>
         )}
@@ -397,7 +395,7 @@ function LoginContent() {
 
           {/* Name Field */}
           <div className="space-y-1">
-            <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblName')}</label>
+            <label htmlFor="signup-name" className="text-xs font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblName')}</label>
             <div className="relative flex items-center">
               <input
                 required
@@ -412,13 +410,14 @@ function LoginContent() {
                 onBlur={handleNameBlur}
                 autoComplete="name"
                 autoCapitalize="words"
+                    id="signup-name"
                 autoCorrect="off"
-                className={`input-standard pl-12 !py-3.5 !normal-case ${nameError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
+                className={`input-standard max-sm:!text-base pl-12 !py-3.5 !normal-case ${nameError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
               />
               <UserIcon className={`absolute left-4 ${nameError ? 'text-red-400' : 'text-gray-500'}`} size={18} />
             </div>
             {nameError && (
-              <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest ml-2 animate-in fade-in slide-in-from-top-1">
+              <p className="text-sm font-medium text-red-600 ml-2 animate-in fade-in slide-in-from-top-1">
                 {nameError}
               </p>
             )}
@@ -426,7 +425,7 @@ function LoginContent() {
 
           {/* Email Field */}
           <div className="space-y-1">
-            <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
+            <label htmlFor="signup-email" className="text-xs font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
             <div className="relative flex items-center">
               <input
                 required
@@ -441,16 +440,17 @@ function LoginContent() {
                   }
                 }}
                 onBlur={handleEmailBlur}
+                    id="signup-email"
                 inputMode="email"
                 autoComplete="email"
                 autoCapitalize="none"
                 autoCorrect="off"
-                className={`input-standard pl-12 !py-3.5 !normal-case ${emailError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
+                className={`input-standard max-sm:!text-base pl-12 !py-3.5 !normal-case ${emailError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
               />
               <Mail className={`absolute left-4 ${emailError ? 'text-red-400' : 'text-gray-500'}`} size={18} />
             </div>
             {emailError && (
-              <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest ml-2 animate-in fade-in slide-in-from-top-1">
+              <p className="text-sm font-medium text-red-600 ml-2 animate-in fade-in slide-in-from-top-1">
                 {emailError}
               </p>
             )}
@@ -458,7 +458,7 @@ function LoginContent() {
 
           {/* Password Field */}
           <div className="space-y-1">
-            <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblCreatePass')}</label>
+            <label htmlFor="signup-password" className="text-xs font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblCreatePass')}</label>
             <div className="relative flex items-center">
               <input
                 required
@@ -469,20 +469,21 @@ function LoginContent() {
                 onFocus={() => setPasswordFocused(true)}
                 onBlur={handlePasswordBlur}
                 autoComplete="new-password"
+                    id="signup-password"
                 autoCapitalize="none"
                 autoCorrect="off"
-                className={`input-standard pl-12 pr-12 !normal-case !py-3.5 ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
+                className={`input-standard max-sm:!text-base pl-12 pr-12 !normal-case !py-3.5 ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
               />
               <Lock className={`absolute left-4 ${passwordError ? 'text-red-400' : 'text-gray-500'}`} size={18} />
               <div className="absolute right-1 top-1 bottom-1 w-10 bg-white flex items-center justify-center rounded-xl z-10">
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="cursor-pointer text-gray-500 hover:text-slate-900 transition">
+                <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? t('hidePass') : t('showPass')} aria-pressed={showPassword} className="cursor-pointer grid w-9 h-9 place-items-center rounded-lg text-gray-500 hover:text-slate-900 transition outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink">
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
             {passwordError && (
-              <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest ml-2 mt-1 animate-in fade-in slide-in-from-top-1">
+              <p className="text-sm font-medium text-red-600 ml-2 mt-1 animate-in fade-in slide-in-from-top-1">
                 {passwordError}
               </p>
             )}
@@ -490,7 +491,7 @@ function LoginContent() {
             <PasswordAccordion passReqs={passReqs} isFocused={passwordFocused} passwordLength={password.length} t={t} />
           </div>
 
-          {error && !isLogin && <p className="text-red-500 text-[11px] font-black tracking-widest uppercase text-center bg-red-50 p-3 rounded-xl border border-red-100 mt-4">{error}</p>}
+          {error && !isLogin && <p role="alert" className="text-red-700 text-sm font-semibold text-center bg-red-50 p-3 rounded-xl border border-red-100 mt-4">{error}</p>}
 
           <Button type="submit" variant="primary" className="w-full mt-2 !py-4" disabled={loading || !isPasswordValid || !!emailError || !!nameError} isLoading={loading}>
             {loading ? t('btnCreating') : t('btnSignUp')}
@@ -506,7 +507,7 @@ function LoginContent() {
                 </div>
 
                 <Button type="button" onClick={handleGoogleAuth} variant="outline" className="w-full !py-3">
-                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-4 mr-1 bg-white rounded-full" alt="google" />
+                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-4 mr-1 bg-white rounded-full" alt="" />
                   {t('btnGoogle')}
                 </Button>
               </div>

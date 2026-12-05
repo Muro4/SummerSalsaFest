@@ -1,0 +1,42 @@
+{
+  "hook": {
+    "enabled": true,
+    "limits": {
+      "maxFindings": 5,
+      "maxChars": 8000
+    }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "app/[locale]/tickets/page.js"
+        ],
+        "createdAt": "2026-12-05T09:31:27.898Z",
+        "reason": "Intentional: dashed tear-line perforation on the ticket stub; user asked for the pass to look like a ticket"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "components/PassTicket.js"
+        ],
+        "createdAt": "2026-12-05T09:39:28.193Z",
+        "reason": "Intentional: dashed tear-line perforation on the ticket stub (shared ticket look across tickets, cart and success pages)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "app/[locale]/cart/CartView.js"
+        ],
+        "createdAt": "2026-12-05T09:39:28.291Z",
+        "reason": "Intentional: dashed tear-line perforation on the ticket stub (shared ticket look across tickets, cart and success pages)"
+      }
+    ]
+  }
+}

@@ -360,6 +360,8 @@
   "Contact": {
     "pageTitle": "Контакти",
     "pageDesc": "Имате ли въпроси? С удоволствие ще ви помогнем! Свържете се с нас директно чрез формуляра или ни пишете по имейл.",
+    "organizersAlt": "Организаторите на фестивала",
+    "organizersTag": "Организатори",
     "subEmail": "Имейл",
     "subCall": "Телефон",
     "catTickets": "Билети",
@@ -638,6 +640,8 @@
     "deskLoginDesc": "Нямате акаунт? Регистрирайте се!",
     "deskSignupTitle": "Добре дошъли",
     "deskSignupDesc": "Вече сте регистрирани? Влезте!",
+    "showPass": "Покажи паролата",
+    "hidePass": "Скрий паролата",
     "btnHome": "Начало"
   },
   "Apply": {
@@ -924,6 +928,10 @@
     "successSentTitle": "Изпратено!",
     "successSentMsg": "Пасът до {email} е добавен в опашката.",
     "btnDone": "Готово",
+    "lblDelivery": "Имейл за изпращане",
+    "viewer": "Вашият пас",
+    "prevPass": "Предишен пас",
+    "nextPass": "Следващ пас",
     "swipeToView": "Плъзнете за още",
     "btnDownloadPdf": "Изтегли PDF",
     "lblId": "ID",
