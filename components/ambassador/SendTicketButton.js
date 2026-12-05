@@ -43,8 +43,8 @@ export default function SendTicketButton({ roster }) {
 
   return <>
     <span className="inline-flex" onClick={event => event.stopPropagation()}>
-      <Button size="sm" variant="ghost" icon={Send} disabled={!email} isLoading={sending} onClick={send}
-        className="p-2 text-slate-400 hover:text-slate-900 hover:bg-gray-100 rounded-xl transition-colors disabled:pointer-events-none">
+      <Button size="icon" variant="ghost" icon={Send} disabled={!email} isLoading={sending} onClick={send}
+        className="h-8 px-3 text-xs tracking-widest text-slate-500 hover:text-slate-900 hover:bg-gray-100 rounded-xl transition-colors disabled:pointer-events-none">
         {t("btnSend")}
       </Button>
     </span>

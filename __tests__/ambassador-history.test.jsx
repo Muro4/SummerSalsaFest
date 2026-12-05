@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import english from "@/messages/en.json";
 
 const mocks = vi.hoisted(() => ({ popup: vi.fn(), capture: vi.fn(async () => "data:image/png;base64,image"), request: vi.fn() }));
-vi.mock("@/lib/room-client", () => ({ roomRequest: mocks.request }));
+vi.mock("@/lib/room-client", () => ({ roomRequest: mocks.request, roomError: (t, error) => t(`errors.${error.message}`) }));
 vi.mock("@/lib/firebase", () => ({ auth: { currentUser: { getIdToken: async () => "token" } } }));
 vi.mock("@/components/PopupProvider", () => ({ usePopup: () => ({ showPopup: mocks.popup }) }));
 vi.mock("html-to-image", () => ({ toPng: mocks.capture }));
@@ -120,4 +120,103 @@ it("cancels edits with Escape without saving", () => {
   fireEvent.keyDown(input, { key: "Escape" });
   expect(mocks.request).not.toHaveBeenCalled();
   expect(screen.getByRole("button").textContent).toBe(ticket.guestEmail);
+});
+
+describe("history totals and name changes", () => {
+  const stat = label => screen.getAllByText(label).find(node => node.tagName === "DT").nextElementSibling.textContent;
+  const history = (tickets, props = {}) => wrap(<HistoryTab paidTickets={tickets} selectedYear="2027" setSelectedYear={vi.fn()} setFullScreenTicket={props.open || vi.fn()} onTicketUpdated={props.updated} />);
+  const openRename = () => {
+    fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Change name for TEST DANCER" }));
+    return within(screen.getByRole("dialog", { name: "Change pass owner" }));
+  };
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-03-01T12:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("separates passes, stored accommodation prices, name-change fees and commission", () => {
+    history([
+      { ...ticket, price: 140, commission: 10, accommodation: "Detelina", accommodationPrice: 195 },
+      { ...ticket, id: "ticket-b", passType: "Performers Pass", price: 85, commission: 5, nameChangeFees: 25, nameChanges: [{ fee: 25 }] },
+    ]);
+    expect(stat("Passes")).toBe("€225.00");
+    expect(stat("Accommodation")).toBe("€195.00");
+    expect(stat("Name-change fees")).toBe("€25.00");
+    expect(stat("Commission")).toBe("−€15.00");
+    expect(stat("Amount Owed")).toBe("€430.00");
+    const renamed = within(within(screen.getByRole("table")).getAllByRole("row")[2]);
+    expect(renamed.getByText("€105.00")).toBeTruthy();
+    expect(renamed.getByText("incl. €25.00 fee")).toBeTruthy();
+    expect(renamed.getByText("Renamed")).toBeTruthy();
+  });
+
+  it("changes the pass owner for free before 7 July without opening the ticket", async () => {
+    mocks.request.mockResolvedValue({ userName: "MARIA PETROVA", nameChangeFees: 0, nameChanges: [{ fee: 0 }], fee: 0 });
+    const updated = vi.fn();
+    const open = vi.fn();
+    history([ticket], { updated, open });
+    const dialog = openRename();
+    expect(dialog.getByText("Free of charge until 6 July.")).toBeTruthy();
+    const save = dialog.getByRole("button", { name: "Change name" });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText("New attendee name"), { target: { value: "maria petrova" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(updated).toHaveBeenCalledWith("ticket-a", { userName: "MARIA PETROVA", nameChangeFees: 0, nameChanges: [{ fee: 0 }] }));
+    expect(mocks.request).toHaveBeenCalledWith("/api/tickets/name", { ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 0 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mocks.popup).toHaveBeenCalledWith(expect.objectContaining({ type: "success", message: "The pass now belongs to MARIA PETROVA." }));
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("shows and confirms the €25 fee between 7 and 26 July", async () => {
+    vi.setSystemTime(new Date("2027-07-10T10:00:00+03:00"));
+    mocks.request.mockResolvedValue({ userName: "MARIA PETROVA", nameChangeFees: 25, nameChanges: [{ fee: 25 }], fee: 25 });
+    history([ticket], { updated: vi.fn() });
+    expect(screen.getByText("Name changes €25 until 26 July")).toBeTruthy();
+    const dialog = openRename();
+    expect(dialog.getByText("A €25 fee applies and will be added to your amount owed.")).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("New attendee name"), { target: { value: "Maria Petrova" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Change name · €25" }));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/api/tickets/name", { ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 25 }));
+  });
+
+  it("keeps the dialog open with the reason when the server refuses", async () => {
+    mocks.request.mockRejectedValue(new Error("nameChangeFeeChanged"));
+    history([ticket]);
+    const dialog = openRename();
+    fireEvent.change(dialog.getByLabelText("New attendee name"), { target: { value: "MARIA PETROVA" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Change name" }));
+    await waitFor(() => expect(dialog.getByRole("alert").textContent).toBe(english.RoomSystem.errors.nameChangeFeeChanged));
+  });
+
+  it("rejects an invalid or unchanged name before calling the server", () => {
+    history([ticket]);
+    const dialog = openRename();
+    const input = dialog.getByLabelText("New attendee name");
+    fireEvent.change(input, { target: { value: "MARIA 2" } });
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(dialog.getByRole("button", { name: "Change name" }).disabled).toBe(true);
+    fireEvent.change(input, { target: { value: "test dancer" } });
+    expect(dialog.getByRole("button", { name: "Change name" }).disabled).toBe(true);
+  });
+
+  it("removes name changes from 27 July", () => {
+    vi.setSystemTime(new Date("2027-07-27T00:00:00+03:00"));
+    history([ticket]);
+    expect(screen.queryByRole("button", { name: "Change name for TEST DANCER" })).toBeNull();
+    expect(screen.getByText("Name changes closed")).toBeTruthy();
+  });
+
+  it("shows each pass's commission and a subtle status indicator", () => {
+    history([
+      { ...ticket, price: 140, commission: 10 },
+      { ...ticket, id: "ticket-b", status: "used", passType: "Performers Pass", price: 85, commission: 5 },
+    ]);
+    const table = within(screen.getByRole("table"));
+    expect(table.getByRole("columnheader", { name: "Commission" })).toBeTruthy();
+    const [active, used] = table.getAllByRole("row").slice(1).map(row => within(row));
+    expect(active.getByText("€10.00")).toBeTruthy();
+    expect(used.getByText("€5.00")).toBeTruthy();
+    expect(active.getByTitle("Active")).toBeTruthy();
+    expect(used.getByTitle("Checked in")).toBeTruthy();
+    expect(used.queryByRole("button", { name: /Change name/ })).toBeNull();
+  });
 });

@@ -1,291 +1,315 @@
 "use client";
 import { useState } from "react";
-import { Search, Ticket, Calendar, CheckCircle, Clock } from "lucide-react";
+import { Search, Ticket, Calendar, CalendarClock, UserPen } from "lucide-react";
+import { useTranslations } from "next-intl";
 import EditableEmail from "@/components/ambassador/EditableEmail";
+import NameChangeDialog from "@/components/ambassador/NameChangeDialog";
 import SendTicketButton from "@/components/ambassador/SendTicketButton";
 import CustomDropdown from "@/components/CustomDropdown";
 import { generateYearOptions } from "@/lib/constants";
-import { useTranslations } from 'next-intl';
+import { nameChangeCount, nameChangeFees, nameChangePolicy } from "@/lib/name-change";
+import { getNow } from "@/lib/utils";
 
-// Shared Styling Helpers
-const getPassBgColor = (type) => {
-   const t = (type || '').toLowerCase();
-   if (t.includes('free')) return 'bg-yellow-400';
-   if (t.includes('performers')) return 'bg-violet-600';
-   return 'bg-salsa-pink'; 
+// Spacing, type and radii in this view follow a 4-point scale:
+// spacing 4/8/12/16/24/32, type 12/16/20/24/36, radii 8/12/16/24.
+
+const getPassStyle = (type) => {
+   const t = (type || "").toLowerCase();
+   if (t.includes("free")) return "bg-yellow-400 text-yellow-900";
+   if (t.includes("performers")) return "bg-violet-600 text-white";
+   return "bg-salsa-pink text-white";
 };
 
-const getPassTextColor = (type) => {
-   const t = (type || '').toLowerCase();
-   if (t.includes('free')) return 'text-yellow-900';
-   return 'text-white';
+// Tickets created before the room system have no stored accommodationPrice.
+const LEGACY_HOTEL_PRICES = { Detelina: 180, "Toro Negro": 130, Kabakum: 150, "ВСУ": 70 };
+const hasAccommodation = ticket => !!ticket.accommodation && ticket.accommodation !== "None";
+const accommodationPrice = ticket => Number.isFinite(ticket.accommodationPrice) ? ticket.accommodationPrice : (LEGACY_HOTEL_PRICES[ticket.accommodation] || 0);
+const euro = value => `€${value.toFixed(2)}`;
+
+const ticketTotals = ticket => {
+   const pass = ticket.price || 0;
+   const stay = accommodationPrice(ticket);
+   const fees = nameChangeFees(ticket);
+   const commission = ticket.commission || 0;
+   return { pass, stay, fees, commission, final: pass + stay + fees - commission };
 };
 
-const getPassStyle = (type) => `${getPassBgColor(type)} ${getPassTextColor(type)} border-transparent`;
+// Subtle status dot shown on each pass pill.
+const STATUS_DOTS = { active: "bg-emerald-400", used: "bg-slate-300", pending: "bg-amber-300" };
+const statusOf = ticket => ticket.status === "active" ? "active" : ticket.status === "used" ? "used" : "pending";
+const STATUS_LABELS = { active: "statusActive", used: "statusUsed", pending: "statusPending" };
 
-// Hotel Pricing Logic for History Displays
-const getHotelPrice = (hotel) => {
-   if (hotel === 'Detelina') return 180;
-   if (hotel === 'Toro Negro') return 130;
-   if (hotel === 'Kabakum') return 150;
-   if (hotel === 'ВСУ') return 70;
-   return 0;
+const POLICY_TONES = {
+   free: "bg-emerald-50 text-emerald-700 border-emerald-200",
+   fee: "bg-amber-50 text-amber-700 border-amber-200",
+   closed: "bg-slate-100 text-slate-500 border-slate-200",
 };
 
-export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedYear, setSelectedYear, onEmailSaved }) {
-   const t = useTranslations('HistoryTab');
+function Stat({ label, value, caption, tone = "default", className = "" }) {
+   const owed = tone === "owed";
+   const valueTone = owed ? "text-salsa-pink" : tone === "commission" ? "text-emerald-600" : "text-slate-900";
+   return (
+      <div className={`flex flex-col gap-1 p-4 md:p-6 ${owed ? "bg-pink-50" : "bg-white"} ${className}`}>
+         <dt className={`text-xs font-bold uppercase tracking-widest ${owed ? "text-salsa-pink" : "text-slate-500"}`}>{label}</dt>
+         <dd className={`font-bebas text-2xl leading-8 tracking-wide tabular-nums lg:text-4xl lg:leading-10 ${valueTone}`}>{value}</dd>
+         {caption && <dd className="text-xs font-medium text-slate-400">{caption}</dd>}
+      </div>
+   );
+}
 
+export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedYear, setSelectedYear, onEmailSaved, onTicketUpdated }) {
+   const t = useTranslations("HistoryTab");
    const [searchQuery, setSearchQuery] = useState("");
    const [passFilter, setPassFilter] = useState("All");
+   const [renaming, setRenaming] = useState(null);
+   const now = getNow();
+
    const yearOptions = [...new Set([...generateYearOptions().map(option => option.value), String(selectedYear), ...paidTickets.map(ticket => String(ticket.festivalYear)).filter(year => /^\d{4}$/.test(year))])]
       .sort((a, b) => Number(b) - Number(a))
-      .map(year => ({ label: `SSF ${year}`, value: year, isPill: true, colorClass: 'bg-slate-100 text-slate-600' }));
+      .map(year => ({ label: `SSF ${year}`, value: year, isPill: true, colorClass: "bg-slate-100 text-slate-600" }));
 
-   // Helper to translate internal DB pass names for the UI
    const translatePassDisplay = (type) => {
-      const typeLower = (type || '').toLowerCase();
-      if (typeLower.includes('full')) return t('passFull') || 'Full Pass';
-      if (typeLower.includes('performers')) return t('passPerformers') || 'Performers Pass';
-      if (typeLower.includes('free')) return t('passFree') || 'Free Full Pass';
+      const typeLower = (type || "").toLowerCase();
+      if (typeLower.includes("free")) return t("passFree");
+      if (typeLower.includes("performers")) return t("passPerformers");
+      if (typeLower.includes("full")) return t("passFull");
       return type;
    };
 
+   const search = searchQuery.toLowerCase();
    const filteredHistory = paidTickets.filter(ticket => {
       const matchesYear = String(ticket.festivalYear) === String(selectedYear);
-      const matchesSearch = (ticket.userName?.toLowerCase().includes(searchQuery.toLowerCase()) || ticket.ticketID?.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesSearch = ticket.userName?.toLowerCase().includes(search) || ticket.ticketID?.toLowerCase().includes(search);
       const matchesPass = passFilter === "All" || (ticket.passType || "").toLowerCase() === passFilter.toLowerCase();
       return matchesYear && matchesSearch && matchesPass;
    });
 
-   // Calculate Math Breakdown
-   let totalSales = 0;
-   let totalCommission = 0;
+   // Passes + Accommodation + Name-change fees − Commission = Amount owed
+   const totals = filteredHistory.reduce((sum, ticket) => {
+      const row = ticketTotals(ticket);
+      return {
+         pass: sum.pass + row.pass,
+         stay: sum.stay + row.stay,
+         stays: sum.stays + (hasAccommodation(ticket) ? 1 : 0),
+         fees: sum.fees + row.fees,
+         changes: sum.changes + nameChangeCount(ticket),
+         commission: sum.commission + row.commission,
+         owed: sum.owed + row.final,
+      };
+   }, { pass: 0, stay: 0, stays: 0, fees: 0, changes: 0, commission: 0, owed: 0 });
 
-   filteredHistory.forEach(ticket => {
-      const hotelPrice = getHotelPrice(ticket.accommodation);
-      totalSales += (ticket.price || 0) + hotelPrice;
-      totalCommission += (ticket.commission || 0);
-   });
+   const yearPolicy = nameChangePolicy(selectedYear, now);
 
-   const totalPaidRevenue = totalSales - totalCommission;
+   const openRename = (event, ticket) => { event.stopPropagation(); setRenaming(ticket); };
+   const canRename = ticket => ticket.status === "active" && nameChangePolicy(ticket.festivalYear, now).allowed;
+
+   const passPill = ticket => {
+      const status = statusOf(ticket);
+      const label = t(STATUS_LABELS[status]);
+      return (
+         <span title={label} className={`inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-xs font-bold uppercase tracking-wider shadow-sm ${getPassStyle(ticket.passType)}`}>
+            <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ring-2 ring-white/80 ${STATUS_DOTS[status]}`} />
+            {translatePassDisplay(ticket.passType)}
+            <span className="sr-only">({label})</span>
+         </span>
+      );
+   };
+
+   const renamedBadge = ticket => {
+      const count = nameChangeCount(ticket);
+      return count > 0 && (
+         <span className="inline-flex h-5 items-center rounded-full bg-amber-50 px-2 text-xs font-bold normal-case text-amber-700">{t("renamedBadge", { count })}</span>
+      );
+   };
+
+   const accommodationCell = ticket => hasAccommodation(ticket) ? (
+      <>
+         <span className="block truncate text-xs font-bold uppercase text-slate-700">{ticket.accommodation}</span>
+         <span className="mt-1 block text-xs font-medium tabular-nums text-slate-500">{euro(accommodationPrice(ticket))}</span>
+      </>
+   ) : <span className="text-xs text-slate-300">—</span>;
 
    return (
-      <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 relative z-10">
-         
-         {/* SEARCH & FILTERS */}
-         <div className="flex flex-col xl:flex-row gap-4 mb-8 w-full relative z-40 px-0">
-            <div className="relative flex-grow group w-full">
-               <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-800 group-focus-within:text-salsa-pink transition-colors" size={16} />
-               <input 
-                  type="text" 
-                  maxLength={50} 
-                  placeholder={t('searchPlaceholder') || "Search records..."} 
-                  value={searchQuery} 
-                  onChange={e => setSearchQuery(e.target.value)} 
-                  className="w-full p-4 pl-14 bg-white border border-gray-200 rounded-2xl font-bold text-xs uppercase outline-none focus:border-slate-900 transition-all font-montserrat text-slate-900 shadow-sm" 
+      <div className="relative z-10 flex flex-col gap-6 font-montserrat animate-in fade-in slide-in-from-bottom-4 duration-500">
+
+         {/* FILTERS */}
+         <div className="relative z-40 flex w-full flex-col gap-4 xl:flex-row">
+            <div className="group relative flex-grow">
+               <Search size={16} aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-800 transition-colors group-focus-within:text-salsa-pink" />
+               <input
+                  type="text" maxLength={50} aria-label={t("searchPlaceholder")} placeholder={t("searchPlaceholder")}
+                  value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                  className="h-14 w-full rounded-2xl border border-gray-200 bg-white pl-12 pr-4 text-xs font-bold uppercase text-slate-900 shadow-sm outline-none transition-colors focus:border-slate-900"
                />
             </div>
-            
-            <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto shrink-0">
-               <div className="relative w-full sm:w-auto z-40">
-                  <CustomDropdown 
-                     value={passFilter} 
-                     onChange={setPassFilter} 
-                     icon={Ticket} 
+            <div className="flex w-full shrink-0 flex-col gap-4 sm:flex-row xl:w-auto">
+               <div className="relative z-40 w-full sm:w-auto">
+                  <CustomDropdown
+                     value={passFilter} onChange={setPassFilter} icon={Ticket} variant="filter"
                      options={[
-                        { label: t('filterAll') || 'All Passes', value: 'All', isPill: true, colorClass: getPassStyle('All') }, 
-                        { label: t('passFull') || 'Full Pass', value: 'Full Pass', isPill: true, colorClass: getPassStyle('Full Pass') }, 
-                        { label: t('passPerformers') || 'Performers Pass', value: 'Performers Pass', isPill: true, colorClass: getPassStyle('Performers Pass') }, 
-                        { label: t('passFree') || 'Free Full Pass', value: 'Free Full Pass', isPill: true, colorClass: getPassStyle('Free Full Pass') }
-                     ]} 
-                     variant="filter" 
+                        { label: t("filterAll"), value: "All", isPill: true, colorClass: "bg-slate-100 text-slate-600" },
+                        { label: t("passFull"), value: "Full Pass", isPill: true, colorClass: getPassStyle("Full Pass") },
+                        { label: t("passPerformers"), value: "Performers Pass", isPill: true, colorClass: getPassStyle("Performers Pass") },
+                        { label: t("passFree"), value: "Free Full Pass", isPill: true, colorClass: getPassStyle("Free Full Pass") },
+                     ]}
                   />
                </div>
-               <div className="relative w-full sm:w-auto z-30">
-                  <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={yearOptions} variant="filter"/>
+               <div className="relative z-30 w-full sm:w-auto">
+                  <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={yearOptions} variant="filter" />
                </div>
             </div>
          </div>
 
-         {/* DATA CONTAINER */}
-         <div className="bg-white rounded-[3rem] border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col relative z-10">
-            
-            {/* TOP BAR: METRICS DASHBOARD */}
-            <div className="p-6 md:p-8 border-b border-gray-100 flex flex-col xl:flex-row justify-between items-start xl:items-center bg-slate-50/50 shrink-0 gap-6 rounded-t-[3rem]">
+         <div className="relative z-10 flex flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm">
+
+            {/* 1. TITLE */}
+            <header className="flex flex-col gap-4 border-b border-gray-100 bg-slate-50 p-6 md:flex-row md:items-end md:justify-between md:p-8">
                <div>
-                  <h2 className="font-bebas tracking-wide text-3xl md:text-4xl text-slate-900 uppercase tracking-wide">{t('title') || 'Registration History'}</h2>
-                  <p className="text-[10px] md:text-xs font-bold text-slate-500 mt-1 font-montserrat">{t('subtitle') || 'View all tickets you have registered.'}</p>
+                  <h2 className="font-bebas text-4xl leading-10 tracking-wide text-slate-900 uppercase">{t("title")}</h2>
+                  <p className="mt-1 text-xs font-bold text-slate-500">{t("subtitle")}</p>
                </div>
-               
-               <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 md:gap-8 w-full xl:w-auto mt-2 xl:mt-0">
-                  <div className="flex flex-col">
-                     <span className="text-[10px] font-bold uppercase text-slate-400 tracking-widest font-montserrat mb-1">{t('registered') || 'Registered'}</span>
-                     <span className="font-bebas text-3xl md:text-4xl leading-none text-slate-900">{filteredHistory.length}</span>
-                  </div>
-                  
-                  <div className="w-px h-10 bg-gray-200 hidden sm:block"></div>
-                  
-                  <div className="flex flex-col">
-                     <span className="text-[10px] font-bold uppercase text-slate-400 tracking-widest font-montserrat mb-1">{t('sumSales') || 'Gross Sales'}</span>
-                     <span className="font-bebas text-3xl md:text-4xl leading-none text-slate-700">€{totalSales}</span>
-                  </div>
-
-                  <div className="w-px h-10 bg-gray-200 hidden sm:block"></div>
-
-                  <div className="flex flex-col">
-                     <span className="text-[10px] font-bold uppercase text-emerald-600/70 tracking-widest font-montserrat mb-1">{t('commission') || 'Commission'}</span>
-                     <span className="font-bebas text-3xl md:text-4xl leading-none text-emerald-500">€{totalCommission}</span>
-                  </div>
-
-                  <div className="w-px h-10 bg-gray-200 hidden sm:block"></div>
-
-                  <div className="flex flex-col">
-                     <span className="text-[11px] font-bold uppercase text-slate-500 tracking-widest font-montserrat mb-1">{t('amountOwed') || 'Amount Owed'}</span>
-                     <span className="font-bebas text-4xl md:text-5xl leading-none text-slate-900">€{totalPaidRevenue}</span>
+               <div className="flex flex-wrap items-center gap-4">
+                  <span className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-bold ${POLICY_TONES[yearPolicy.status]}`}>
+                     <CalendarClock size={16} aria-hidden="true" />
+                     {t(`yearPolicy_${yearPolicy.status}`, { fee: yearPolicy.fee })}
+                  </span>
+                  <div className="flex items-baseline gap-2">
+                     <span className="text-xs font-bold uppercase tracking-widest text-slate-500">{t("registered")}</span>
+                     <span className="font-bebas text-4xl leading-10 text-slate-900 tabular-nums">{filteredHistory.length}</span>
                   </div>
                </div>
-            </div>
+            </header>
 
-            {/* DESKTOP TABLE */}
-            <div className="hidden lg:block overflow-x-auto w-full flex-grow pb-16">
-               <table className="w-full text-left border-separate border-spacing-0 min-w-[1350px] font-montserrat relative">
-                  <thead className="bg-white text-[11px] font-bold uppercase text-slate-500 tracking-widest relative z-10">
+            {/* 2. MONEY: Passes + Accommodation + Name changes − Commission = Amount owed */}
+            <dl aria-label={t("summaryLabel")} className="grid grid-cols-2 gap-px border-b border-gray-100 bg-gray-100 lg:grid-cols-5">
+               <Stat label={t("sumPasses")} value={euro(totals.pass)} />
+               <Stat label={t("sumAccommodation")} value={euro(totals.stay)} caption={t("stayCount", { count: totals.stays })} />
+               <Stat label={t("sumNameChanges")} value={euro(totals.fees)} caption={t("nameChangeCount", { count: totals.changes })} />
+               <Stat label={t("commission")} value={`−${euro(totals.commission)}`} tone="commission" />
+               <Stat label={t("amountOwed")} value={euro(totals.owed)} caption={t("owedFormula")} tone="owed" className="col-span-2 lg:col-span-1" />
+            </dl>
+
+            {/* 3. RECORDS — DESKTOP TABLE */}
+            <div className="hidden w-full overflow-x-auto xl:block">
+               <table className="w-full min-w-[1120px] table-fixed border-separate border-spacing-0 text-left">
+                  <thead className="text-xs font-bold uppercase tracking-widest text-slate-500">
                      <tr>
-                        <th className="p-5 pl-8 font-bold w-16 border-b border-gray-100 text-center">#</th>
-                        <th className="p-5 font-bold w-1/3 border-b border-gray-100 text-left">{t('thName') || 'Dancer Name'}</th>
-                        <th className="p-5 font-bold w-64 border-b border-gray-100 text-left">{t("thEmail")}</th>
-                        <th className="p-5 font-bold w-48 border-b border-gray-100 text-center">{t('thPassType') || 'Pass Type'}</th>
-                        <th className="p-5 font-bold w-56 border-b border-gray-100 text-center">{t('thAccomm') || 'Accommodation'}</th>
-                        <th className="p-5 font-bold w-32 border-b border-gray-100 text-center">{t('thFinal') || 'Final Price'}</th>
-                        <th className="p-5 pr-8 font-bold w-32 border-b border-gray-100 text-center">{t('thStatus') || 'Status'}</th>
+                        <th className="w-12 border-b border-gray-100 py-4 pl-6 pr-2 font-bold">#</th>
+                        <th className="border-b border-gray-100 px-4 py-4 font-bold">{t("thName")}</th>
+                        <th className="w-56 border-b border-gray-100 px-4 py-4 font-bold">{t("thEmail")}</th>
+                        <th className="w-48 border-b border-gray-100 px-4 py-4 text-center font-bold">{t("thPassType")}</th>
+                        <th className="w-40 border-b border-gray-100 px-4 py-4 font-bold">{t("thAccomm")}</th>
+                        <th className="w-28 border-b border-gray-100 px-4 py-4 text-right font-bold">{t("commission")}</th>
+                        <th className="w-32 border-b border-gray-100 px-4 py-4 text-right font-bold">{t("thFinal")}</th>
+                        <th className="w-32 border-b border-gray-100 py-4 pl-4 pr-6 text-right font-bold"><span className="sr-only">{t("thActions")}</span></th>
                      </tr>
                   </thead>
-                  <tbody className="font-montserrat uppercase text-xs font-bold text-slate-700">
+                  <tbody className="text-slate-700">
                      {filteredHistory.map((ticket, i) => {
-                        const hotelPrice = getHotelPrice(ticket.accommodation);
-                        const finalPrice = (ticket.price || 0) + hotelPrice - (ticket.commission || 0);
-
+                        const { fees, commission, final } = ticketTotals(ticket);
                         return (
-                           <tr key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="hover:bg-gray-100 transition-colors cursor-pointer group">
-                              
-                              <td className="p-5 pl-8 align-middle border-b border-gray-50 text-center">
-                                 <span className="text-[11px] font-bold text-slate-400 group-hover:text-slate-900 transition-colors">{i + 1}.</span>
+                           <tr key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="group cursor-pointer transition-colors hover:bg-gray-100">
+                              <td className="border-b border-gray-100 py-4 pl-6 pr-2 align-middle text-xs font-bold tabular-nums text-slate-400 group-hover:text-slate-900">{i + 1}</td>
+
+                              <td className="border-b border-gray-100 px-4 py-4 align-middle">
+                                 <div className="flex min-w-0 items-center gap-2">
+                                    <span title={ticket.userName} className="min-w-0 truncate text-base font-bold uppercase tracking-wide text-slate-900">{ticket.userName}</span>
+                                    {canRename(ticket) && (
+                                       <button type="button" onClick={event => openRename(event, ticket)} aria-label={t("renameFor", { name: ticket.userName })} title={t("rename")}
+                                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors cursor-pointer hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-salsa-pink">
+                                          <UserPen size={16} aria-hidden="true" />
+                                       </button>
+                                    )}
+                                 </div>
+                                 <div className="mt-1 flex items-center gap-2">
+                                    <span className="font-mono text-xs text-slate-400">{ticket.ticketID}</span>
+                                    {renamedBadge(ticket)}
+                                 </div>
                               </td>
-                              
-                              {/* 1. Name */}
-                              <td className="p-5 align-middle border-b border-gray-50 max-w-[300px] text-left">
-                                 <span title={ticket.userName} className="block text-sm font-bold text-slate-900 tracking-wide group-hover:text-slate-900 transition-colors truncate uppercase">{ticket.userName}</span>
-                              </td>
-                              
-                              <td className="p-5 align-middle border-b border-gray-50">
+
+                              <td className="border-b border-gray-100 px-4 py-4 align-middle">
                                  <EditableEmail ticket={ticket} onSaved={onEmailSaved} />
                               </td>
 
-                              {/* 2. Pass Type (Centered) */}
-                              <td className="p-5 align-middle border-b border-gray-50 text-center">
-                                 <span className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-widest shadow-sm ${getPassStyle(ticket.passType)}`}>
-                                    {translatePassDisplay(ticket.passType)}
-                                 </span>
+                              <td className="border-b border-gray-100 px-4 py-4 text-center align-middle">
+                                 {passPill(ticket)}
                               </td>
 
-                              {/* 3. Accommodation (Centered) */}
-                              <td className="p-5 align-middle border-b border-gray-50 text-center">
-                                 <div className="flex items-center justify-center gap-3">
-                                    <span className={`text-sm font-bold ${ticket.accommodation === 'None' || !ticket.accommodation ? 'text-slate-400' : 'text-slate-700'}`}>
-                                       {ticket.accommodation === 'None' || !ticket.accommodation ? '-' : ticket.accommodation}
-                                    </span>
-                                    {hotelPrice > 0 && (
-                                       <span className="text-[12px] font-bold bg-slate-100 text-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 shrink-0 shadow-sm">+€{hotelPrice}</span>
-                                    )}
-                                 </div>
+                              <td className="border-b border-gray-100 px-4 py-4 align-middle">{accommodationCell(ticket)}</td>
+
+                              <td className="border-b border-gray-100 px-4 py-4 text-right align-middle text-base font-bold tabular-nums text-emerald-600">{euro(commission)}</td>
+
+                              <td className="border-b border-gray-100 px-4 py-4 text-right align-middle">
+                                 <span className="block text-xl font-bold tabular-nums text-slate-900">{euro(final)}</span>
+                                 {fees > 0 && <span className="mt-1 block text-xs font-medium text-amber-700">{t("inclFee", { amount: euro(fees) })}</span>}
                               </td>
 
-                              {/* 4. Final Price (Centered) */}
-                              <td className="p-5 text-center font-bold text-xl text-slate-900 align-middle border-b border-gray-50">€{finalPrice}</td>
-
-                              {/* Status & Actions (Centered) */}
-                              <td className="p-5 pr-8 align-middle font-montserrat border-b border-gray-50 text-center">
-                                 <div className="flex items-center justify-center gap-4 h-full">
-                                    <div className={`flex items-center gap-1.5 text-[10px] font-bold tracking-widest uppercase ${ticket.status === 'active' ? 'text-emerald-500' : 'text-amber-500'}`}>
-                                       {ticket.status === 'active' ? <CheckCircle size={14} /> : <Clock size={14} />} {ticket.status === 'active' ? t('statusActive') : t('statusPending')}
-                                    </div>
-                                    <SendTicketButton roster={{ ...ticket, email: ticket.guestEmail ?? ticket.email }} />
-                                 </div>
+                              <td className="border-b border-gray-100 py-4 pl-4 pr-6 text-right align-middle">
+                                 <SendTicketButton roster={{ ...ticket, email: ticket.guestEmail ?? ticket.email }} />
                               </td>
-
                            </tr>
                         );
                      })}
-                     {filteredHistory.length === 0 && <tr><td colSpan="7" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest font-montserrat border-b border-gray-50">{t('noPaidFound') || 'No records found'}</td></tr>}
+                     {filteredHistory.length === 0 && <tr><td colSpan="8" className="border-b border-gray-100 p-12 text-center text-xs font-bold uppercase tracking-widest text-slate-400">{t("noPaidFound")}</td></tr>}
                   </tbody>
                </table>
             </div>
 
-            {/* ==============================================
-                MOBILE VIEW: CARDS
-                ============================================== */}
-            <div className="lg:hidden flex flex-col gap-4 p-4 sm:p-6 bg-slate-50 border-t border-gray-100 flex-grow pb-24">
+            {/* 3. RECORDS — MOBILE & TABLET CARDS */}
+            <div className="flex flex-col gap-4 bg-slate-50 p-4 sm:p-6 xl:hidden">
                {filteredHistory.map((ticket, i) => {
-                  const hotelPrice = getHotelPrice(ticket.accommodation);
-                  const finalPrice = (ticket.price || 0) + hotelPrice - (ticket.commission || 0);
-
+                  const { fees, commission, final } = ticketTotals(ticket);
                   return (
-                     <div key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col gap-4 relative cursor-pointer hover:bg-gray-100 transition-colors">
-                        
-                        {/* Priority 1: Index, Name, Status */}
-                        <div className="flex items-start justify-between gap-4 w-full">
-                           <div className="flex flex-1 items-start gap-3 min-w-0">
-                              <span className="text-[10px] font-bold text-slate-400 mt-0.5">{i + 1}.</span>
-                              <div className="flex-1 min-w-0">
-                                 <span className="block text-sm font-bold text-slate-900 uppercase leading-tight tracking-wide truncate">{ticket.userName}</span>
-                                 <span className="block text-[10px] font-bold text-slate-500 mt-1 uppercase tracking-widest font-mono truncate">ID: {ticket.ticketID}</span>
+                     <div key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="flex cursor-pointer flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition-colors hover:bg-gray-50 sm:p-6">
+
+                        <div className="flex items-start justify-between gap-4">
+                           <div className="min-w-0">
+                              <span className="block truncate text-base font-bold uppercase tracking-wide text-slate-900">{ticket.userName}</span>
+                              <div className="mt-1 flex flex-wrap items-center gap-2">
+                                 <span className="font-mono text-xs text-slate-400">{i + 1}. {ticket.ticketID}</span>
+                                 {renamedBadge(ticket)}
                               </div>
                            </div>
-                           <div className={`shrink-0 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest mt-0.5 ${ticket.status === 'active' ? 'text-emerald-500' : 'text-amber-500'}`}>
-                              {ticket.status === 'active' ? <CheckCircle size={14} /> : <Clock size={14} />}
-                           </div>
-                        </div>
-                        
-                        {/* Priority 2 & 3: Pass Type & Accommodation */}
-                        <div className="flex flex-col gap-3 pl-6">
-                           <div>
-                              <span className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-sm ${getPassStyle(ticket.passType)}`}>
-                                 {translatePassDisplay(ticket.passType)}
-                              </span>
-                           </div>
-                           <div className="flex items-center gap-3">
-                              <span className={`text-sm font-bold ${ticket.accommodation === 'None' || !ticket.accommodation ? 'text-slate-400' : 'text-slate-700'}`}>
-                                 {ticket.accommodation === 'None' || !ticket.accommodation ? '-' : ticket.accommodation}
-                              </span>
-                              {hotelPrice > 0 && <span className="text-[12px] font-bold bg-slate-100 text-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm">+€{hotelPrice}</span>}
+                           <div className="shrink-0 text-right">
+                              <span className="block text-xs font-bold uppercase tracking-widest text-slate-500">{t("thFinal")}</span>
+                              <span className="block text-2xl font-bold tabular-nums text-slate-900">{euro(final)}</span>
+                              {fees > 0 && <span className="block text-xs font-medium text-amber-700">{t("inclFee", { amount: euro(fees) })}</span>}
                            </div>
                         </div>
 
-                        <div className="min-w-0 pl-6">
-                           <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t("thEmail")}</span>
+                        <div className="flex flex-wrap items-center gap-4">
+                           {passPill(ticket)}
+                           <div className="min-w-0">{accommodationCell(ticket)}</div>
+                           <div className="ml-auto text-right">
+                              <span className="block text-xs font-bold uppercase tracking-widest text-slate-400">{t("commission")}</span>
+                              <span className="block text-base font-bold tabular-nums text-emerald-600">{euro(commission)}</span>
+                           </div>
+                        </div>
+
+                        <div className="min-w-0">
+                           <span className="block text-xs font-bold uppercase tracking-widest text-slate-400">{t("thEmail")}</span>
                            <EditableEmail ticket={ticket} onSaved={onEmailSaved} />
                         </div>
 
-                        {/* Bottom Row: Action & Final Price */}
-                        <div className="flex items-center justify-between pt-4 border-t border-gray-50 mt-1 w-full pl-6">
+                        <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4">
+                           {canRename(ticket) ? (
+                              <button type="button" onClick={event => openRename(event, ticket)} aria-label={t("renameFor", { name: ticket.userName })}
+                                 className="inline-flex h-8 items-center gap-2 rounded-xl px-3 text-xs font-bold uppercase tracking-widest text-slate-500 transition-colors cursor-pointer hover:bg-gray-100 hover:text-slate-900">
+                                 <UserPen size={16} aria-hidden="true" /> {t("rename")}
+                              </button>
+                           ) : <span />}
                            <SendTicketButton roster={{ ...ticket, email: ticket.guestEmail ?? ticket.email }} />
-                           <div className="text-right">
-                              <span className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">{t('thFinal') || 'Final Price'}</span>
-                              <span className="block text-2xl font-bold text-slate-900 leading-none">€{finalPrice}</span>
-                           </div>
                         </div>
-
                      </div>
                   );
                })}
                {filteredHistory.length === 0 && (
-                  <div className="bg-white rounded-3xl p-10 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border border-gray-100">
-                     {t('noPaidMobile') || 'No records found'}
-                  </div>
+                  <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-slate-400">{t("noPaidMobile")}</div>
                )}
             </div>
-
          </div>
+
+         {renaming && <NameChangeDialog ticket={renaming} onClose={() => setRenaming(null)} onSaved={onTicketUpdated} />}
       </div>
    );
 }

@@ -1,7 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
-import { GENDERS, ROOM_LOCK_TTL, roomState, roomUpdate } from "@/lib/rooms";
+import { GENDERS, ROOM_LOCK_TTL, STAY_NIGHTS, roomState, roomUpdate } from "@/lib/rooms";
 
 export async function POST(req) {
   try {
@@ -38,7 +38,7 @@ export async function POST(req) {
       if (target) {
         if (target.state.occupants.length + target.state.locks.length >= target.room.capacity) throw new ApiError("roomFull", 409);
         expiresAt = body.action === "details" ? currentLock.expiresAt : now + ROOM_LOCK_TTL;
-        target.state.locks.push({ ownerId: actor.uid, draftId: draftIds[0], name: body.name.trim(), gender: body.gender || "unspecified", expiresAt, days: 3 });
+        target.state.locks.push({ ownerId: actor.uid, draftId: draftIds[0], name: body.name.trim(), gender: body.gender || "unspecified", expiresAt, days: STAY_NIGHTS });
       }
       for (const { ref, room, state } of states.values()) tx.update(ref, roomUpdate(room, state));
       drafts.forEach((snap, index) => {

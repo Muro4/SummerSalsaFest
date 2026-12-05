@@ -36,7 +36,10 @@ match /settings/{settingId} {
 function ticketAllocationUnchanged() {
   return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
     'roomId', 'accommodation', 'days', 'accommodationPrice', 'draftId',
-    'ambassadorId', 'ambassadorName'
+    'ambassadorId', 'ambassadorName',
+    // Name changes are charged by POST /api/tickets/name; clients must not
+    // rename tickets directly or rewrite the accumulated fees.
+    'userName', 'nameChangeFees', 'nameChanges'
   ]);
 }
 function ticketHasNoRoom() {

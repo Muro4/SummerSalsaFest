@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib/room-server";
-import { isOptionalEmail } from "@/lib/validation";
+import { isEmail, isOptionalEmail } from "@/lib/validation";
 
 export async function POST(req) {
   try {
@@ -9,6 +9,8 @@ export async function POST(req) {
     const body = await requestBody(req);
     const ticketId = documentId(body.ticketId);
     if (typeof body.email !== "string" || !isOptionalEmail(body.email)) throw new ApiError("invalidInput");
+    // Attendee email is required for ambassadors; only a superadmin may clear a recipient.
+    if (actor.role !== "superadmin" && !isEmail(body.email)) throw new ApiError("invalidInput");
     const email = body.email.trim().toLowerCase();
     const ref = adminDb.collection("tickets").doc(ticketId);
     await adminDb.runTransaction(async tx => {

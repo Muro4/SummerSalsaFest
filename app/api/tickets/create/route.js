@@ -3,8 +3,8 @@ import { adminDb } from "@/lib/firebase-admin";
 import { calculateFinalPrice, isSalesOpen } from "@/lib/pricing";
 import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
-import { GENDERS, roomState, roomUpdate } from "@/lib/rooms";
-import { isOptionalEmail } from "@/lib/validation";
+import { GENDERS, STAY_NIGHTS, ambassadorStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
+import { isEmail, isOptionalEmail } from "@/lib/validation";
 
 const PUBLIC_PASSES = ["Full Pass", "Party Pass", "Day Pass"];
 const STAFF_PASSES = [...PUBLIC_PASSES, "Performers Pass", "Free Full Pass", "Free Pass"];
@@ -24,7 +24,8 @@ export async function POST(req) {
     const prepared = tickets.map(ticket => {
       if (!ticket || typeof ticket.userName !== "string" || ticket.userName.trim().length < 2 || ticket.userName.length > 150 ||
           !/^[\p{L}\s\-']+$/u.test(ticket.userName) || !(staff ? STAFF_PASSES : PUBLIC_PASSES).includes(ticket.passType) ||
-          !GENDERS.includes(ticket.gender || "unspecified") || !isOptionalEmail(ticket.attendeeEmail)) throw new ApiError("invalidInput");
+          !GENDERS.includes(ticket.gender || "unspecified") || !isOptionalEmail(ticket.attendeeEmail) ||
+          (registration && !isEmail(ticket.attendeeEmail))) throw new ApiError("invalidInput");
       if ((ticket.roomId || (ticket.accommodation && ticket.accommodation !== "None")) && !registration) throw new ApiError("forbidden", 403);
       if (ticket.accommodation && ticket.accommodation !== "None" && !ticket.roomId) throw new ApiError("assignmentMismatch", 409);
       const draftId = registration ? documentId(ticket.draftId) : null;
@@ -126,8 +127,9 @@ export async function POST(req) {
           commission,
           accommodation: entry?.room.hotelId || "None",
           roomId: item.roomId,
-          accommodationPrice: entry ? 3 * (entry.room.pricePerPersonPerNight || 0) : 0,
-          days: entry ? 3 : 0,
+          // Ambassadors pay the ambassador rate; the hotel rate stays internal to admins.
+          accommodationPrice: entry ? ambassadorStayPrice(entry.room) : 0,
+          days: entry ? STAY_NIGHTS : 0,
           gender: input.gender || "unspecified",
           ambassadorId: registration ? actor.uid : null,
           ambassadorName: registration ? actor.name : null,
@@ -140,19 +142,7 @@ export async function POST(req) {
           ticketID: item.code,
         };
 
-        if (entry) {
-          entry.state.occupants.push({
-            id: item.ticketRef.id,
-            ticketId: item.ticketRef.id,
-            ticketID: item.code,
-            name: ticket.userName,
-            gender: ticket.gender,
-            passType: ticket.passType,
-            ambassadorId: actor.uid,
-            ambassadorName: actor.name,
-            days: 3,
-          });
-        }
+        if (entry) entry.state.occupants.push(occupantFor(item.ticketRef.id, ticket));
         return ticket;
       });
 

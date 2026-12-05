@@ -37,14 +37,15 @@ export default function RoomModal({ title, onClose, busy = false, wide = false, 
       if (previous?.isConnected) previous.focus();
     };
   }, []);
+  // Light frosted overlay (no dark backdrop); spacing follows the 4-point scale.
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/40 p-3 font-montserrat" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <section ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`max-h-[90dvh] w-full overflow-y-auto rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl outline-none ${wide ? "max-w-4xl" : "max-w-xl"}`}>
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 p-3">
-          <h2 id={titleId} className="font-bebas text-2xl">{title}</h2>
-          <button type="button" aria-label={t("cancel")} disabled={busy} onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-salsa-pink disabled:opacity-40"><X size={18} /></button>
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-white/60 p-4 font-montserrat backdrop-blur-sm animate-in fade-in duration-200" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <section ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white text-slate-900 shadow-2xl outline-none animate-in zoom-in-95 duration-200 ${wide ? "max-w-5xl" : "max-w-xl"}`}>
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-100 py-4 pl-6 pr-4">
+          <h2 id={titleId} className="font-bebas text-3xl leading-10 tracking-wide uppercase">{title}</h2>
+          <button type="button" aria-label={t("cancel")} disabled={busy} onClick={onClose} className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-pink-50 hover:text-salsa-pink focus-visible:outline-2 focus-visible:outline-salsa-pink disabled:cursor-not-allowed disabled:opacity-40"><X size={20} /></button>
         </header>
-        <div className="p-3">{children}</div>
+        <div className="overflow-y-auto p-6">{children}</div>
       </section>
     </div>, document.body
   );

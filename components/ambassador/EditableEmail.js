@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { isOptionalEmail } from "@/lib/validation";
+import { isEmail } from "@/lib/validation";
 import { roomRequest } from "@/lib/room-client";
 
 export default function EditableEmail({ ticket, onSaved }) {
@@ -28,7 +28,7 @@ export default function EditableEmail({ ticket, onSaved }) {
   const save = async () => {
     if (busy.current || cancelled.current) return;
     const next = value.trim().toLowerCase();
-    if (!isOptionalEmail(next)) { setError(t("emailInvalid")); return; }
+    if (!isEmail(next)) { setError(t("emailInvalid")); return; }
     if (next === email) { setEditing(false); return; }
     busy.current = true;
     setSaving(true);
