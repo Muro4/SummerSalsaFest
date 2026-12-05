@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { auth, db } from "@/lib/firebase";
 import { collection, doc, getDoc, onSnapshot, query, where, writeBatch } from "firebase/firestore";
 import { getActiveFestivalYear } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { usePopup } from "@/components/PopupProvider";
 import Button from "@/components/Button";
 import { useTranslations, useLocale } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { BarChart3, Ticket, UserCog, Mail, Undo2, Redo2, Save, Loader2, Settings2, Image as ImageIcon, RefreshCw, Building, Calendar } from "lucide-react";
+import { BarChart3, Ticket, UserCog, Mail, Undo2, Redo2, Save, Loader2, Settings2, Image as ImageIcon, RefreshCw, Building, Calendar, PanelLeftOpen, PanelLeftClose } from "lucide-react";
 
 const AnalyticsTab = dynamic(() => import("@/components/admin/AnalyticsTab"), {
    loading: () => <div className="flex justify-center p-20"><Loader2 className="animate-spin text-salsa-pink" size={32} /></div>
@@ -51,7 +51,30 @@ export default function AdminDashboard() {
 
    useEffect(() => {
       localStorage.setItem("admin_active_tab", activeTab);
+      // Phones: keep the chosen tab in view in the swipe row.
+      if (window.matchMedia("(max-width: 767px)").matches) {
+         document.querySelector(`[data-admin-tab="${activeTab}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
+      }
    }, [activeTab]);
+
+   // --- NAVIGATION RAIL ---
+   // Icons only until hovered or focused; then it widens and the content makes room.
+   // "Keep open" pins it open and is remembered.
+   const [navPinned, setNavPinned] = useState(() => typeof window !== "undefined" && localStorage.getItem("admin_nav_pinned") === "1");
+   const [navPeek, setNavPeek] = useState(false);
+   const peekTimer = useRef(null);
+   const navOpen = navPinned || navPeek;
+   const peek = (open) => {
+      clearTimeout(peekTimer.current);
+      // a short wait so sweeping the mouse past the rail does not open it
+      peekTimer.current = setTimeout(() => setNavPeek(open), open ? 120 : 180);
+   };
+   const togglePin = () => setNavPinned(pinned => {
+      localStorage.setItem("admin_nav_pinned", pinned ? "0" : "1");
+      if (pinned) setNavPeek(false);
+      return !pinned;
+   });
+   useEffect(() => () => clearTimeout(peekTimer.current), []);
 
    const [data, setData] = useState({ users: [], tickets: [], requests: [] });
    const [loading, setLoading] = useState(true);
@@ -199,14 +222,21 @@ export default function AdminDashboard() {
    const totalInboxNotifications = unreadInboxCount + pendingRequestsCount;
 
    const adminTabs = [
-      { id: 'analytics', label: t('tabAnalytics'), icon: BarChart3 },
-      { id: 'inbox', label: t('tabInbox'), icon: Mail, badge: totalInboxNotifications },
-      { id: 'tickets', label: t('tabTickets'), icon: Ticket },
-      { id: 'rooms', label: t('tabRooms'), icon: Building },
-      { id: 'users', label: t('tabUsers'), icon: UserCog },
-      { id: 'artists', label: t('tabArtists'), icon: ImageIcon },
-      { id: 'dev', label: t('tabDev'), icon: Settings2 }
+      { id: 'analytics', group: 'overview', label: t('tabAnalytics'), icon: BarChart3 },
+      { id: 'inbox', group: 'overview', label: t('tabInbox'), icon: Mail, badge: totalInboxNotifications },
+      { id: 'tickets', group: 'festival', label: t('tabTickets'), icon: Ticket },
+      { id: 'rooms', group: 'festival', label: t('tabRooms'), icon: Building },
+      { id: 'users', group: 'festival', label: t('tabUsers'), icon: UserCog },
+      { id: 'artists', group: 'festival', label: t('tabArtists'), icon: ImageIcon },
+      { id: 'dev', group: 'system', label: t('tabDev'), icon: Settings2 }
    ];
+   const navGroups = [
+      { id: 'overview', label: t('navOverview') },
+      { id: 'festival', label: t('navFestival') },
+      { id: 'system', label: t('navSystem') },
+   ];
+
+   const activeLabel = adminTabs.find(tab => tab.id === activeTab)?.label;
 
    const yearPicker = showsYear && <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={generateYearOptions()} variant="filter" />;
 
@@ -219,53 +249,97 @@ export default function AdminDashboard() {
 
          <div className="flex-1 w-full px-4 md:px-8 flex flex-col md:flex-row gap-6 md:gap-8 items-start relative z-20">
 
-            <aside className="w-full md:w-[240px] xl:w-[280px] shrink-0 flex flex-col gap-4 md:sticky md:top-32 z-30 md:h-fit md:max-h-[calc(100vh-8rem)] md:overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-               <div className="hidden md:block mb-1 px-2 shrink-0">
-                  <h1 className="font-bebas tracking-wide text-5xl text-slate-900 uppercase leading-none">{t('panelTitle')}</h1>
-                  <p className="text-[10px] md:text-[11px] font-black uppercase text-slate-400 tracking-widest mt-1.5">{t('pageSubtitle')}</p>
-               </div>
+            {/* NAVIGATION: an icon rail; it widens on hover/focus (or when pinned) and the content makes room */}
+            <aside
+               onMouseEnter={() => peek(true)}
+               onMouseLeave={() => peek(false)}
+               onFocus={() => peek(true)}
+               onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) peek(false); }}
+               className={`w-full shrink-0 z-30 md:sticky md:top-32 md:self-start md:transition-[width] md:duration-300 md:ease-out-soft ${navOpen ? "md:w-60" : "md:w-[72px]"}`}
+            >
+               <nav
+                  aria-label={t('panelTitle')}
+                  className="-mx-4 px-4 md:mx-0 md:p-3 flex md:flex-col gap-2 md:gap-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto scrollbar-none
+                     md:h-[calc(100dvh-10rem)] md:max-h-[44rem] md:rounded-3xl md:bg-white md:ring-1 md:ring-slate-900/5 md:shadow-[0_12px_32px_-20px_rgba(15,23,42,0.3)]"
+               >
+                  {navGroups.map((group, groupIndex) => (
+                     <div key={group.id} role="group" aria-label={group.label} className="flex md:flex-col gap-2 md:gap-1 shrink-0">
+                        {/* section heading when open, a short rule when closed */}
+                        <div aria-hidden="true" className={`hidden md:flex relative h-8 shrink-0 items-center ${groupIndex > 0 ? "mt-3" : ""}`}>
+                           <span className={`absolute left-3.5 h-px w-5 bg-slate-200 transition-opacity duration-200 ${navOpen || groupIndex === 0 ? "opacity-0" : "opacity-100"}`} />
+                           <span className={`absolute left-3 whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-slate-400 md:transition-opacity md:duration-200 ${navOpen ? "md:opacity-100 md:delay-75" : "md:opacity-0"}`}>{group.label}</span>
+                        </div>
 
-               <div className="flex flex-col gap-2 w-full pb-4 md:pb-0 shrink-0">
-                  {adminTabs.map((tab) => {
-                     const isActive = activeTab === tab.id;
-                     const Icon = tab.icon;
-                     return (
-                        <button
-                           key={tab.id}
-                           onClick={() => setActiveTab(tab.id)}
-                           className={`relative flex items-center gap-4 px-5 py-4 rounded-2xl font-bold uppercase tracking-widest text-[11px] transition-all duration-200 cursor-pointer md:w-full text-left border ${isActive
-                                 ? "bg-slate-900 text-white border-slate-900 scale-100"
-                                 : "bg-white text-slate-500 border-gray-100 hover:bg-slate-50 hover:text-slate-900 hover:border-gray-200 hover:scale-[1.02]"
-                              }`}
-                        >
-                           <Icon size={18} className={isActive ? "text-white" : "text-slate-400"} />
-                           <span className="truncate flex-1">{tab.label}</span>
-                           {tab.badge > 0 && (
-                              <span className={`ml-auto px-2 py-0.5 rounded-md text-[10px] font-black leading-none shadow-sm ${isActive ? "bg-slate-600 text-white" : "bg-slate-400 text-white"}`}>
-                                 {tab.badge}
-                              </span>
-                           )}
-                        </button>
-                     );
-                  })}
-               </div>
+                        {adminTabs.filter(tab => tab.group === group.id).map((tab) => {
+                           const isActive = activeTab === tab.id;
+                           const Icon = tab.icon;
+                           return (
+                              <button
+                                 key={tab.id}
+                                 type="button"
+                                 data-admin-tab={tab.id}
+                                 onClick={() => setActiveTab(tab.id)}
+                                 aria-current={isActive ? "page" : undefined}
+                                 className={`relative shrink-0 flex items-center h-11 md:h-12 md:w-full pr-4 md:pr-0 rounded-2xl text-xs font-bold uppercase tracking-widest whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${isActive
+                                    ? "bg-slate-900 text-white"
+                                    : "bg-white md:bg-transparent text-slate-500 ring-1 ring-slate-200 md:ring-0 hover:bg-slate-100 hover:text-slate-900"
+                                    }`}
+                              >
+                                 {/* the icon sits in a fixed square, so it stays centred in the closed rail */}
+                                 <span className="relative grid w-11 h-11 md:w-12 md:h-12 shrink-0 place-items-center">
+                                    <Icon size={20} aria-hidden="true" className={isActive ? "text-white" : "text-slate-400"} />
+                                    {tab.badge > 0 && (
+                                       <span className="absolute top-1.5 right-1 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-amber-400 text-[10px] font-black leading-none text-slate-900 ring-2 ring-white">
+                                          {tab.badge}
+                                       </span>
+                                    )}
+                                 </span>
+                                 <span className={`md:transition-opacity md:duration-200 ${navOpen ? "md:opacity-100 md:delay-75" : "md:opacity-0"}`}>{tab.label}</span>
+                              </button>
+                           );
+                        })}
+                     </div>
+                  ))}
+
+                  {/* pin */}
+                  <div className="hidden md:block mt-auto pt-3">
+                     <button
+                        type="button"
+                        onClick={togglePin}
+                        aria-pressed={navPinned}
+                        title={navPinned ? t('navUnpin') : t('navPin')}
+                        className="flex items-center h-12 w-full rounded-2xl text-xs font-bold uppercase tracking-widest whitespace-nowrap text-slate-400 transition-colors cursor-pointer hover:bg-slate-100 hover:text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                     >
+                        <span className="grid w-12 h-12 shrink-0 place-items-center">
+                           {navPinned ? <PanelLeftClose size={20} aria-hidden="true" /> : <PanelLeftOpen size={20} aria-hidden="true" />}
+                        </span>
+                        <span className={`md:transition-opacity md:duration-200 ${navOpen ? "md:opacity-100 md:delay-75" : "md:opacity-0"}`}>{navPinned ? t('navUnpin') : t('navPin')}</span>
+                     </button>
+                  </div>
+               </nav>
             </aside>
 
             {/* --- MAIN CONTENT AREA --- */}
-            <div className={`flex-1 w-full min-w-0 relative z-10 pb-20 md:pb-0 flex flex-col gap-6 ${!hasActionBar && activeTab !== 'analytics' ? 'md:pt-[68px]' : ''}`}>
+            <div className="flex-1 w-full min-w-0 relative z-10 pb-20 md:pb-0 flex flex-col gap-6">
 
-               {/* ACTION BAR (Tickets, Users, Artists only) */}
+               <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+                  <div>
+                     <p className="text-xs font-bold uppercase tracking-widest text-slate-400">{t('panelTitle')}</p>
+                     <h1 className="mt-1 font-bebas text-4xl md:text-5xl leading-none tracking-wide uppercase text-slate-900">{activeLabel}</h1>
+                  </div>
+
+               {/* EDIT CONTROLS (Passes and Users) */}
                {hasActionBar && (
-                  <div className="flex justify-between md:justify-start items-center gap-4 animate-in fade-in duration-300 mb-2">
+                  <div className="flex items-center gap-3 md:gap-4 animate-in fade-in duration-300">
                      <div className="flex gap-3">
-                        <button onClick={handleResetTable} disabled={saving} title={t('btnRefresh')} className="h-11 w-12 flex items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
+                        <button type="button" onClick={handleResetTable} disabled={saving} title={t('btnRefresh')} aria-label={t('btnRefresh')} className="h-11 w-12 flex items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
                            <RefreshCw size={14} className={isRefreshing ? "animate-spin text-salsa-pink" : ""} />
                         </button>
 
-                        <button onClick={() => historyIndex > 0 && setHistoryIndex(historyIndex - 1)} disabled={historyIndex <= 0 || saving} title={t('btnUndo')} className="hidden md:flex h-11 w-12 items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
+                        <button onClick={() => historyIndex > 0 && setHistoryIndex(historyIndex - 1)} disabled={historyIndex <= 0 || saving} title={t('btnUndo')} aria-label={t('btnUndo')} className="hidden md:flex h-11 w-12 items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
                            <Undo2 size={14} />
                         </button>
-                        <button onClick={() => historyIndex < history.length - 1 && setHistoryIndex(historyIndex + 1)} disabled={historyIndex >= history.length - 1 || saving} title={t('btnRedo')} className="hidden md:flex h-11 w-12 items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
+                        <button onClick={() => historyIndex < history.length - 1 && setHistoryIndex(historyIndex + 1)} disabled={historyIndex >= history.length - 1 || saving} title={t('btnRedo')} aria-label={t('btnRedo')} className="hidden md:flex h-11 w-12 items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
                            <Redo2 size={14} />
                         </button>
                      </div>
@@ -282,6 +356,7 @@ export default function AdminDashboard() {
                      </div>
                   </div>
                )}
+               </header>
 
                {activeTab === 'analytics' && <div className="relative z-30 w-full md:w-max">{yearPicker}</div>}
                {activeTab === 'analytics' && <AnalyticsTab tickets={effectiveTickets} />}
