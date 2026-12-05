@@ -5,10 +5,8 @@ import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { GENDERS, STAY_NIGHTS, ambassadorStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
-import { commissionFor } from "@/lib/passes";
+import { PASS_TYPES, PUBLIC_PASSES, commissionFor } from "@/lib/passes";
 
-const PUBLIC_PASSES = ["Full Pass", "Party Pass", "Day Pass"];
-const STAFF_PASSES = [...PUBLIC_PASSES, "Performers Pass", "Free Full Pass", "Free Pass"];
 
 export async function POST(req) {
   try {
@@ -23,7 +21,7 @@ export async function POST(req) {
     const seenDrafts = new Set();
     const prepared = tickets.map(ticket => {
       if (!ticket || typeof ticket.userName !== "string" || ticket.userName.trim().length < 2 || ticket.userName.length > 150 ||
-          !/^[\p{L}\s\-']+$/u.test(ticket.userName) || !(staff ? STAFF_PASSES : PUBLIC_PASSES).includes(ticket.passType) ||
+          !/^[\p{L}\s\-']+$/u.test(ticket.userName) || !(staff ? PASS_TYPES : PUBLIC_PASSES).includes(ticket.passType) ||
           !GENDERS.includes(ticket.gender || "unspecified") || !isOptionalEmail(ticket.attendeeEmail) ||
           (registration && !isEmail(ticket.attendeeEmail))) throw new ApiError("invalidInput");
       if ((ticket.roomId || (ticket.accommodation && ticket.accommodation !== "None")) && !registration) throw new ApiError("forbidden", 403);

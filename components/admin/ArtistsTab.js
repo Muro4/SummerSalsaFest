@@ -7,7 +7,7 @@ import { Plus, Trash2, Save, X, UploadCloud, Instagram, Edit2, AlertCircle, Sear
 import { usePopup } from "@/components/PopupProvider";
 import Button from "@/components/Button";
 import Image from "next/image";
-import { useTranslations, useLocale } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import Emoji from "@/components/Emoji";
 import { DICTIONARY } from "@/lib/dictionary";
 
@@ -36,13 +36,13 @@ function SearchableFlagSelect({ value, onChange, placeholder, onClear }) {
       >
         {selected ? (
           <span className="flex items-center gap-3 min-w-0 pr-2">
-            <span className="text-xl shrink-0">{selected.flag}</span> 
+            <span className="text-xl shrink-0">{selected.flag}</span>
             <span className="truncate">{selected.name}</span>
           </span>
         ) : (
           <span className="text-slate-400 font-medium truncate">{placeholder}</span>
         )}
-        
+
         {value && onClear ? (
           <button onClick={(e) => { e.stopPropagation(); onClear(); }} className="text-slate-400 hover:text-red-500 transition-colors p-1 shrink-0"><X size={16}/></button>
         ) : (
@@ -57,7 +57,7 @@ function SearchableFlagSelect({ value, onChange, placeholder, onClear }) {
             <input
               type="text"
               autoFocus
-              placeholder="Search..."
+              placeholder={t('flagSearch')}
               className="w-full bg-transparent outline-none text-sm font-medium text-slate-700"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -75,7 +75,7 @@ function SearchableFlagSelect({ value, onChange, placeholder, onClear }) {
                 <span className="font-medium text-slate-700 text-sm truncate">{c.name}</span>
               </div>
             ))}
-            {filteredFlags.length === 0 && <div className="p-4 text-center text-slate-400 text-sm">Not found</div>}
+            {filteredFlags.length === 0 && <div className="p-4 text-center text-slate-400 text-sm">{t('flagNone')}</div>}
           </div>
         </div>
       )}
@@ -83,21 +83,20 @@ function SearchableFlagSelect({ value, onChange, placeholder, onClear }) {
   );
 }
 
-// Option A: Removed 'artists' and 'onStageChange' props because this component now 
+// Option A: Removed 'artists' and 'onStageChange' props because this component now
 // manages the single document ('settings/artists') internally
 export default function ArtistsTab() {
   const t = useTranslations('AdminArtistsTab');
-  const locale = useLocale();
   const { showPopup } = usePopup();
 
   const [mounted, setMounted] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  
+
   const [errors, setErrors] = useState({});
   const [editingId, setEditingId] = useState(null);
   const [localArtists, setLocalArtists] = useState([]);
-  
+
   const [formData, setFormData] = useState({
     name: "", genreEn: "", genreBg: "", countryEn: "", countryBg: "",
     flag1: "🇪🇸", flag2: "", instagramUrl: "", imageUrl: "", category: "stars", file: null
@@ -105,8 +104,8 @@ export default function ArtistsTab() {
 
   const fileInputRef = useRef(null);
 
-  useEffect(() => { 
-    setMounted(true); 
+  useEffect(() => {
+    setMounted(true);
     fetchArtists();
   }, []);
 
@@ -127,7 +126,7 @@ export default function ArtistsTab() {
     setErrors({});
     if (artist) {
       setEditingId(artist.id);
-      
+
       const flags = artist.flag ? artist.flag.split(' ') : [];
       const f1 = flags[0] || "🇪🇸";
       const f2 = flags[1] || "";
@@ -145,9 +144,9 @@ export default function ArtistsTab() {
       });
     } else {
       setEditingId(null);
-      setFormData({ 
-        name: "", genreEn: "", genreBg: "", countryEn: "", countryBg: "", 
-        flag1: "🇪🇸", flag2: "", instagramUrl: "", imageUrl: "", category: "stars", file: null 
+      setFormData({
+        name: "", genreEn: "", genreBg: "", countryEn: "", countryBg: "",
+        flag1: "🇪🇸", flag2: "", instagramUrl: "", imageUrl: "", category: "stars", file: null
       });
     }
     document.body.style.overflow = "hidden";
@@ -175,7 +174,7 @@ export default function ArtistsTab() {
     const val = e.target.value.toUpperCase();
     const searchVal = val.trim().toLowerCase();
     const bgVal = DICTIONARY[searchVal] ? DICTIONARY[searchVal].toUpperCase() : formData.genreBg;
-    
+
     setFormData(prev => ({ ...prev, genreEn: val, genreBg: bgVal }));
     setErrors(prev => { const n = {...prev}; delete n.genreEn; delete n.genreBg; return n; });
   };
@@ -183,9 +182,9 @@ export default function ArtistsTab() {
   const handleCountryEnChange = (e) => {
     const val = e.target.value.toUpperCase();
     const searchVal = val.toLowerCase();
-    
+
     const parts = searchVal.split(/\s*(?:&|and|,|\/)\s*/i).map(p => p.trim()).filter(Boolean);
-    
+
     let foundFlag1 = formData.flag1;
     let foundFlag2 = formData.flag2;
     let bgVal = formData.countryBg;
@@ -194,12 +193,12 @@ export default function ArtistsTab() {
       const match1 = WORLD_FLAGS.find(c => c.name.toLowerCase() === parts[0]);
       if (match1) foundFlag1 = match1.flag;
     }
-    
+
     if (parts.length > 1) {
       const match2 = WORLD_FLAGS.find(c => c.name.toLowerCase() === parts[1]);
       if (match2) foundFlag2 = match2.flag;
     } else if (parts.length === 1 && !searchVal.includes('&') && !searchVal.includes('and')) {
-      foundFlag2 = ""; 
+      foundFlag2 = "";
     }
 
     if (parts.length === 1 && DICTIONARY[parts[0]]) {
@@ -215,7 +214,7 @@ export default function ArtistsTab() {
       flag1: foundFlag1,
       flag2: foundFlag2
     }));
-    
+
     setErrors(prev => { const n = {...prev}; delete n.countryEn; delete n.countryBg; return n; });
   };
 
@@ -227,7 +226,7 @@ export default function ArtistsTab() {
         img.src = reader.result;
         img.onload = () => {
           const canvas = document.createElement("canvas");
-          const MAX_WIDTH = 800; 
+          const MAX_WIDTH = 800;
           let width = img.width;
           let height = img.height;
 
@@ -249,13 +248,13 @@ export default function ArtistsTab() {
       };
       reader.readAsDataURL(file);
     } else {
-      showPopup({ type: "error", title: "Invalid File", message: "Please upload a PNG, JPG, or WEBP file." });
+      showPopup({ type: "error", title: t('errFileTitle'), message: t('errFileMsg') });
     }
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    
+
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = true;
     if (!formData.genreEn.trim()) newErrors.genreEn = true;
@@ -268,7 +267,7 @@ export default function ArtistsTab() {
       setErrors(newErrors);
       return;
     }
-    
+
     const combinedFlags = [formData.flag1, formData.flag2].filter(Boolean).join(' ');
 
     const payload = {
@@ -294,21 +293,21 @@ export default function ArtistsTab() {
         payload.createdAt = new Date().toISOString();
         updatedList.push(payload);
       }
-      
+
       await setDoc(docRef, { list: updatedList }, { merge: true });
       setLocalArtists(updatedList);
       handleCloseModal();
     } catch (err) {
-      showPopup({ type: "error", title: "Save Failed", message: err.message });
+      showPopup({ type: "error", title: t('errSaveTitle'), message: err.message });
     }
   };
 
   const handleDelete = (id, name) => {
     showPopup({
-      type: "danger", 
-      title: t('deleteTitle'), 
-      message: t('deleteMsg', { name }), 
-      confirmText: t('deleteConfirm'), 
+      type: "danger",
+      title: t('deleteTitle'),
+      message: t('deleteMsg', { name }),
+      confirmText: t('deleteConfirm'),
       cancelText: t('cancel'),
       onConfirm: async () => {
         try {
@@ -317,7 +316,7 @@ export default function ArtistsTab() {
           await setDoc(docRef, { list: updatedList }, { merge: true });
           setLocalArtists(updatedList);
         } catch (err) {
-          showPopup({ type: "error", title: "Delete Failed", message: err.message });
+          showPopup({ type: "error", title: t('errDeleteTitle'), message: err.message });
         }
       }
     });
@@ -332,21 +331,21 @@ export default function ArtistsTab() {
     <div className="fixed inset-0 z-[99999] flex items-start justify-center pt-16 pb-6 px-4">
       <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-md animate-in fade-in duration-200" onClick={handleCloseModal}></div>
       <div className="relative bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col h-full animate-in zoom-in-95 duration-200">
-        
+
         <div className="flex items-center justify-between p-6 border-b border-gray-100 bg-white shrink-0">
           <h3 className="font-bebas text-3xl uppercase text-slate-900 tracking-wide leading-none">{editingId ? t('editTitle') : t('addTitle')}</h3>
           <button type="button" onClick={handleCloseModal} className="p-2 text-slate-400 hover:text-red-500 bg-gray-50 hover:bg-red-50 rounded-full transition-colors"><X size={22} /></button>
         </div>
-        
+
         <form onSubmit={handleSave} className="p-8 overflow-y-auto flex-1 flex flex-col space-y-6 custom-scrollbar bg-slate-50/50">
-          
+
           {Object.keys(errors).length > 0 && (
             <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-r-xl flex items-start gap-3 animate-in slide-in-from-top-2">
               <AlertCircle size={18} className="shrink-0 mt-0.5" />
               <div>
-                <p className="text-[11px] font-black uppercase tracking-widest mb-1">{locale === 'bg' ? 'Липсваща информация' : 'Missing Information'}</p>
+                <p className="text-[11px] font-black uppercase tracking-widest mb-1">{t('missingInfo')}</p>
                 <p className="text-[10px] font-bold opacity-80 uppercase tracking-wide">
-                  {locale === 'bg' ? 'Моля, попълнете маркираните полета по-долу.' : 'Please complete the highlighted fields below.'}
+                  {t('fixFields')}
                 </p>
               </div>
             </div>
@@ -355,9 +354,9 @@ export default function ArtistsTab() {
           {/* NEW CATEGORY SELECTOR */}
           <div className="space-y-2 shrink-0">
             <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1">{t('lblCategory')}</label>
-            <select 
-              value={formData.category} 
-              onChange={e => handleInputChange('category', e.target.value)} 
+            <select
+              value={formData.category}
+              onChange={e => handleInputChange('category', e.target.value)}
               className={inputClass(false)}
             >
               <option value="stars">{t('catStars')}</option>
@@ -393,22 +392,22 @@ export default function ArtistsTab() {
               <input type="text" maxLength={50} value={formData.countryBg} onChange={e => handleInputChange('countryBg', e.target.value.toUpperCase())} className={inputClass(errors.countryBg)} />
             </div>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 shrink-0">
             <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1">Flag 1</label>
-              <SearchableFlagSelect 
-                value={formData.flag1} 
+              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1">{t('flag1')}</label>
+              <SearchableFlagSelect
+                value={formData.flag1}
                 onChange={(val) => handleInputChange('flag1', val)}
-                placeholder="Select flag..."
+                placeholder={t('flagSelect')}
               />
             </div>
             <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1">Flag 2</label>
-              <SearchableFlagSelect 
-                value={formData.flag2} 
+              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1">{t('flag2')}</label>
+              <SearchableFlagSelect
+                value={formData.flag2}
                 onChange={(val) => handleInputChange('flag2', val)}
-                placeholder="Optional"
+                placeholder={t('flagOptional')}
                 onClear={() => handleInputChange('flag2', '')}
               />
             </div>
@@ -421,32 +420,32 @@ export default function ArtistsTab() {
 
           <div className="space-y-2 pt-2 flex-1 flex flex-col min-h-[220px]">
             <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1">{t('lblImage')}</label>
-            <div 
+            <div
               className={`relative w-full flex-1 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center transition-all cursor-pointer overflow-hidden
                 ${errors.imageUrl ? 'border-red-400 bg-red-50/20' : dragActive ? 'border-salsa-pink bg-salsa-pink/5' : 'border-gray-200 bg-white hover:border-gray-300'}`}
-              onDragEnter={(e) => { e.preventDefault(); setDragActive(true); }} 
-              onDragLeave={(e) => { e.preventDefault(); setDragActive(false); }} 
-              onDragOver={(e) => e.preventDefault()} 
+              onDragEnter={(e) => { e.preventDefault(); setDragActive(true); }}
+              onDragLeave={(e) => { e.preventDefault(); setDragActive(false); }}
+              onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); setDragActive(false); if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]); }}
               onClick={() => fileInputRef.current?.click()}
             >
               <input ref={fileInputRef} type="file" accept="image/png, image/jpeg" className="hidden" onChange={(e) => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }} />
-              
+
               {formData.imageUrl ? (
                 <>
                   <Image src={formData.imageUrl} alt="Preview" fill className="object-contain p-4" />
                   <div className="absolute inset-0 bg-slate-900/20 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px]">
                     <div className="flex flex-col items-center p-3 px-6 bg-white shadow-2xl rounded-2xl border border-gray-100">
                       <Edit2 size={20} className="text-salsa-pink mb-1" />
-                      <span className="text-[10px] font-black text-slate-800 uppercase tracking-widest">{locale === 'bg' ? 'Смени Снимка' : 'Change Image'}</span>
+                      <span className="text-[10px] font-black text-slate-800 uppercase tracking-widest">{t('changeImage')}</span>
                     </div>
                   </div>
                 </>
               ) : (
                 <div className="flex flex-col items-center text-slate-400 text-center px-6">
                   <UploadCloud size={40} className={`mb-3 transition-transform ${dragActive ? 'scale-110 text-salsa-pink' : ''}`} />
-                  <p className="text-xs font-bold text-slate-600 uppercase tracking-widest">{locale === 'bg' ? 'Качете снимка тук' : 'Drop artist photo here'}</p>
-                  <p className="text-[10px] font-bold opacity-60 mt-1 uppercase">PNG, JPG ONLY</p>
+                  <p className="text-xs font-bold text-slate-600 uppercase tracking-widest">{t('dropPhoto')}</p>
+                  <p className="text-[10px] font-bold opacity-60 mt-1 uppercase">{t('fileTypes')}</p>
                 </div>
               )}
             </div>
@@ -460,7 +459,7 @@ export default function ArtistsTab() {
       </div>
     </div>
   );
-  
+
   // Sort artists so they display consistently
   const sortedArtists = [...localArtists].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -483,7 +482,7 @@ export default function ArtistsTab() {
             <div className="relative w-16 h-20 shrink-0 rounded-2xl overflow-hidden bg-slate-100">
               {artist.imageUrl && <Image src={artist.imageUrl} alt={artist.name} fill className="object-cover" sizes="64px" />}
             </div>
-            
+
             <div className="flex-grow min-w-0">
               <span className="text-[9px] font-black uppercase tracking-widest text-salsa-pink block truncate">{artist.category || 'stars'}</span>
               <h3 className="font-bold text-slate-900 truncate leading-tight">{artist.name}</h3>

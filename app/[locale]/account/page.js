@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
-import { getPassStyle, passLabel, ticketDate } from "@/lib/passes";
+import { getPassStyle, passLabel, passOptions, ticketDate } from "@/lib/passes";
 import { getActiveFestivalYear } from "@/lib/utils";
 
 export default function AccountPage() {
@@ -215,10 +215,7 @@ export default function AccountPage() {
                           onChange={setPassFilter}
                           options={[
                             { label: t('filterAll'), value: 'all', isPill: true, colorClass: 'bg-slate-100 text-slate-600' },
-                            { label: t('passFull'), value: 'Full Pass', isPill: true, colorClass: 'bg-salsa-pink text-white' },
-                            { label: t('passParty'), value: 'Party Pass', isPill: true, colorClass: 'bg-violet-600 text-white' },
-                            { label: t('passDay'), value: 'Day Pass', isPill: true, colorClass: 'bg-teal-300 text-teal-950' },
-                            { label: t('passFree'), value: 'Free Pass', isPill: true, colorClass: 'bg-yellow-400 text-yellow-900' }
+                            ...passOptions(t)
                           ]}
                           variant="filter"
                         />

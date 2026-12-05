@@ -7,25 +7,13 @@ import NameChangeDialog from "@/components/ambassador/NameChangeDialog";
 import SendTicketButton from "@/components/ambassador/SendTicketButton";
 import CustomDropdown from "@/components/CustomDropdown";
 import { generateYearOptions } from "@/lib/constants";
-import { nameChangeCount, nameChangeFees, nameChangePolicy } from "@/lib/name-change";
+import { nameChangeCount, nameChangePolicy } from "@/lib/name-change";
 import { getNow } from "@/lib/utils";
 import { getPassStyle, passLabel, euro } from "@/lib/passes";
+import { accommodationPrice, hasAccommodation, ticketTotals } from "@/lib/ticket-totals";
 
 // Spacing, type and radii in this view follow a 4-point scale:
 // spacing 4/8/12/16/24/32, type 12/16/20/24/36, radii 8/12/16/24.
-
-// Tickets created before the room system have no stored accommodationPrice.
-const LEGACY_HOTEL_PRICES = { Detelina: 180, "Toro Negro": 130, Kabakum: 150, "ВСУ": 70 };
-const hasAccommodation = ticket => !!ticket.accommodation && ticket.accommodation !== "None";
-const accommodationPrice = ticket => Number.isFinite(ticket.accommodationPrice) ? ticket.accommodationPrice : (LEGACY_HOTEL_PRICES[ticket.accommodation] || 0);
-
-const ticketTotals = ticket => {
-   const pass = ticket.price || 0;
-   const stay = accommodationPrice(ticket);
-   const fees = nameChangeFees(ticket);
-   const commission = ticket.commission || 0;
-   return { pass, stay, fees, commission, final: pass + stay + fees - commission };
-};
 
 // Subtle status dot shown on each pass pill.
 const STATUS_DOTS = { active: "bg-emerald-400", used: "bg-slate-300", pending: "bg-amber-300" };

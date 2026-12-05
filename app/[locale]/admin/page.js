@@ -1,14 +1,17 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
 import { auth, db } from "@/lib/firebase";
-import { collection, doc, getDoc, setDoc, onSnapshot, deleteDoc, query, where, writeBatch, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, query, where, writeBatch } from "firebase/firestore";
+import { getActiveFestivalYear } from "@/lib/utils";
+import { generateYearOptions } from "@/lib/constants";
+import CustomDropdown from "@/components/CustomDropdown";
 import { useRouter } from "@/routing";
 import Navbar from "@/components/Navbar";
 import { usePopup } from "@/components/PopupProvider";
 import Button from "@/components/Button";
 import { useTranslations, useLocale } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { BarChart3, Ticket, UserCog, Mail, Undo2, Redo2, Save, Loader2, Settings2, Image as ImageIcon, RefreshCw, DatabaseBackup, DatabaseZap, Building } from "lucide-react";
+import { BarChart3, Ticket, UserCog, Mail, Undo2, Redo2, Save, Loader2, Settings2, Image as ImageIcon, RefreshCw, Building, Calendar } from "lucide-react";
 
 const AnalyticsTab = dynamic(() => import("@/components/admin/AnalyticsTab"), {
    loading: () => <div className="flex justify-center p-20"><Loader2 className="animate-spin text-salsa-pink" size={32} /></div>
@@ -50,7 +53,7 @@ export default function AdminDashboard() {
       localStorage.setItem("admin_active_tab", activeTab);
    }, [activeTab]);
 
-   const [data, setData] = useState({ users: [], tickets: [], requests: [], artists: [] });
+   const [data, setData] = useState({ users: [], tickets: [], requests: [] });
    const [loading, setLoading] = useState(true);
    const [isAdmin, setIsAdmin] = useState(false);
    const [saving, setSaving] = useState(false);
@@ -61,11 +64,17 @@ export default function AdminDashboard() {
    const [history, setHistory] = useState([{}]);
    const [historyIndex, setHistoryIndex] = useState(0);
 
-   const hasActionBar = ['tickets', 'users', 'artists'].includes(activeTab);
+   const hasActionBar = ['tickets', 'users'].includes(activeTab);
+
+   // Tickets are loaded one festival at a time. Rooms always belong to the coming festival.
+   const activeYear = getActiveFestivalYear();
+   const [selectedYear, setSelectedYear] = useState(String(activeYear));
+   const ticketYear = activeTab === 'rooms' ? activeYear : Number(selectedYear);
+   const showsYear = ['analytics', 'tickets'].includes(activeTab);
 
    // --- INITIAL LISTENER SETUP ---
    useEffect(() => {
-      let unsubUsers = () => { }; let unsubTickets = () => { }; let unsubMessages = () => { }; let unsubRequests = () => { }; let unsubArtists = () => { };
+      let unsubUsers = () => { }; let unsubMessages = () => { }; let unsubRequests = () => { };
 
       const unsubAuth = auth.onAuthStateChanged(async (user) => {
          if (user) {
@@ -74,18 +83,22 @@ export default function AdminDashboard() {
                setIsAdmin(true);
 
                unsubUsers = onSnapshot(collection(db, "users"), (uS) => setData(prev => ({ ...prev, users: uS.docs.map(d => ({ id: d.id, ...d.data() })) })));
-               unsubTickets = onSnapshot(collection(db, "tickets"), (tS) => { setData(prev => ({ ...prev, tickets: tS.docs.map(d => ({ id: d.id, ...d.data() })) })); setLoading(false); });
                unsubRequests = onSnapshot(collection(db, "ambassador_requests"), (rS) => setData(prev => ({ ...prev, requests: rS.docs.map(d => ({ id: d.id, ...d.data() })) })));
-               unsubArtists = onSnapshot(collection(db, "artists"), (aS) => setData(prev => ({ ...prev, artists: aS.docs.map(d => ({ id: d.id, ...d.data() })) })));
 
                const unreadQuery = query(collection(db, "contact_messages"), where("status", "==", "unread"));
                unsubMessages = onSnapshot(unreadQuery, (mS) => setUnreadInboxCount(mS.docs.length));
 
             } else { router.push("/"); }
-         } else { unsubUsers(); unsubTickets(); unsubMessages(); unsubRequests(); unsubArtists(); router.push("/login"); }
+         } else { unsubUsers(); unsubMessages(); unsubRequests(); setIsAdmin(false); router.push("/login"); }
       });
-      return () => { unsubAuth(); unsubUsers(); unsubTickets(); unsubMessages(); unsubRequests(); unsubArtists(); };
+      return () => { unsubAuth(); unsubUsers(); unsubMessages(); unsubRequests(); };
    }, [router]);
+
+   useEffect(() => {
+      if (!isAdmin) return;
+      const yearTickets = query(collection(db, "tickets"), where("festivalYear", "==", ticketYear));
+      return onSnapshot(yearTickets, (tS) => { setData(prev => ({ ...prev, tickets: tS.docs.map(d => ({ id: d.id, ...d.data() })) })); setLoading(false); });
+   }, [isAdmin, ticketYear]);
 
    // --- BROWSER REFRESH PROTECTOR ---
    useEffect(() => {
@@ -97,7 +110,7 @@ export default function AdminDashboard() {
          const targetPath = new URL(anchor.href).pathname;
          if (targetPath && targetPath !== window.location.pathname) {
             e.preventDefault(); e.stopPropagation();
-            
+
             // НОВ КОД: Изчистваме езика от пътя, защото router.push ще го добави автоматично
             let cleanPath = targetPath;
             if (cleanPath.startsWith(`/${locale}/`)) {
@@ -107,14 +120,14 @@ export default function AdminDashboard() {
             }
 
             showPopup({
-               type: "info", 
-               title: t('popupUnsavedTitle'), 
-               message: t('popupUnsavedMsg'), 
-               confirmText: t('btnLeave'), 
+               type: "info",
+               title: t('popupUnsavedTitle'),
+               message: t('popupUnsavedMsg'),
+               confirmText: t('btnLeave'),
                cancelText: t('btnStay'),
-               onConfirm: () => { 
-                 setHistory([{}]); 
-                 setHistoryIndex(0); 
+               onConfirm: () => {
+                 setHistory([{}]);
+                 setHistoryIndex(0);
                  router.push(cleanPath); // Подаваме ИЗЧИСТЕНИЯ път
                }
             });
@@ -143,10 +156,10 @@ export default function AdminDashboard() {
       if (historyIndex > 0) {
          showPopup({
             type: "info",
-            title: "Discard Changes?",
-            message: "Resetting the preview will discard your currently unsaved changes. Continue?",
-            confirmText: "Reset Preview",
-            cancelText: "Cancel",
+            title: t('resetTitle'),
+            message: t('resetMsg'),
+            confirmText: t('btnReset'),
+            cancelText: t('btnCancel'),
             onConfirm: executeReset
          });
       } else {
@@ -158,14 +171,15 @@ export default function AdminDashboard() {
       if (!history[historyIndex] || Object.keys(history[historyIndex]).length === 0) return;
       setSaving(true);
       try {
-         for (const key of Object.keys(history[historyIndex])) {
-            const { _meta, _deleted, isNew, ...updates } = history[historyIndex][key];
-            if (_deleted) {
-               await deleteDoc(doc(db, _meta.collection, _meta.id));
-            } else if (Object.keys(updates).length > 0) {
-               await setDoc(doc(db, _meta.collection, _meta.id), updates, { merge: true });
-            }
+         // All staged edits land together or not at all.
+         const batch = writeBatch(db);
+         for (const staged of Object.values(history[historyIndex])) {
+            const { _meta, _deleted, isNew, ...updates } = staged;
+            const ref = doc(db, _meta.collection, _meta.id);
+            if (_deleted) batch.delete(ref);
+            else if (Object.keys(updates).length > 0) batch.set(ref, updates, { merge: true });
          }
+         await batch.commit();
          setHistory([{}]); setHistoryIndex(0); showPopup({ type: "success", title: t('popupSaveTitle'), message: t('popupSaveMsg'), confirmText: t('btnDone') });
       } catch (err) {
          console.error(err); showPopup({ type: "error", title: t('popupErrTitle'), message: t('popupErrMsg') });
@@ -181,13 +195,6 @@ export default function AdminDashboard() {
       return data.users.map(u => history[historyIndex]?.[`users_${u.id}`] ? { ...u, ...history[historyIndex][`users_${u.id}`] } : u);
    }, [data.users, history, historyIndex]);
 
-   const effectiveArtists = useMemo(() => {
-      const existing = data.artists.map(a => history[historyIndex]?.[`artists_${a.id}`] ? { ...a, ...history[historyIndex][`artists_${a.id}`] } : a).filter(a => !a._deleted);
-      const stagedKeys = Object.keys(history[historyIndex] || {});
-      const newArtists = stagedKeys.filter(k => k.startsWith('artists_') && history[historyIndex][k].isNew && !history[historyIndex][k]._deleted).map(k => ({ id: history[historyIndex][k]._meta.id, ...history[historyIndex][k] }));
-      return [...existing, ...newArtists].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-   }, [data.artists, history, historyIndex]);
-
    const pendingRequestsCount = useMemo(() => data.requests.filter(r => (r.status || 'pending') === 'pending').length, [data.requests]);
    const totalInboxNotifications = unreadInboxCount + pendingRequestsCount;
 
@@ -195,11 +202,13 @@ export default function AdminDashboard() {
       { id: 'analytics', label: t('tabAnalytics'), icon: BarChart3 },
       { id: 'inbox', label: t('tabInbox'), icon: Mail, badge: totalInboxNotifications },
       { id: 'tickets', label: t('tabTickets'), icon: Ticket },
-      { id: 'rooms', label: t('tabRooms') || 'Rooms', icon: Building },
+      { id: 'rooms', label: t('tabRooms'), icon: Building },
       { id: 'users', label: t('tabUsers'), icon: UserCog },
-      { id: 'artists', label: t('tabArtists') || 'Artists', icon: ImageIcon },
-      { id: 'dev', label: 'Dev Panel', icon: Settings2 }
+      { id: 'artists', label: t('tabArtists'), icon: ImageIcon },
+      { id: 'dev', label: t('tabDev'), icon: Settings2 }
    ];
+
+   const yearPicker = showsYear && <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={generateYearOptions()} variant="filter" />;
 
    if (!isAdmin || loading) return <div className="min-h-screen flex items-center justify-center bg-salsa-white"><Loader2 className="animate-spin text-salsa-pink" size={48} /></div>;
 
@@ -212,8 +221,8 @@ export default function AdminDashboard() {
 
             <aside className="w-full md:w-[240px] xl:w-[280px] shrink-0 flex flex-col gap-4 md:sticky md:top-32 z-30 md:h-fit md:max-h-[calc(100vh-8rem)] md:overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                <div className="hidden md:block mb-1 px-2 shrink-0">
-                  <h1 className="font-bebas tracking-wide text-5xl text-slate-900 uppercase leading-none">Admin Panel</h1>
-                  <p className="text-[10px] md:text-[11px] font-black uppercase text-slate-400 tracking-widest mt-1.5">Summer Salsa Fest Management</p>
+                  <h1 className="font-bebas tracking-wide text-5xl text-slate-900 uppercase leading-none">{t('panelTitle')}</h1>
+                  <p className="text-[10px] md:text-[11px] font-black uppercase text-slate-400 tracking-widest mt-1.5">{t('pageSubtitle')}</p>
                </div>
 
                <div className="flex flex-col gap-2 w-full pb-4 md:pb-0 shrink-0">
@@ -243,13 +252,13 @@ export default function AdminDashboard() {
             </aside>
 
             {/* --- MAIN CONTENT AREA --- */}
-            <div className={`flex-1 w-full min-w-0 relative z-10 pb-20 md:pb-0 flex flex-col gap-6 ${!hasActionBar ? 'md:pt-[68px]' : ''}`}>
+            <div className={`flex-1 w-full min-w-0 relative z-10 pb-20 md:pb-0 flex flex-col gap-6 ${!hasActionBar && activeTab !== 'analytics' ? 'md:pt-[68px]' : ''}`}>
 
                {/* ACTION BAR (Tickets, Users, Artists only) */}
                {hasActionBar && (
                   <div className="flex justify-between md:justify-start items-center gap-4 animate-in fade-in duration-300 mb-2">
                      <div className="flex gap-3">
-                        <button onClick={handleResetTable} disabled={saving} title="Refresh Live Data" className="h-11 w-12 flex items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
+                        <button onClick={handleResetTable} disabled={saving} title={t('btnRefresh')} className="h-11 w-12 flex items-center justify-center bg-white border border-gray-200 text-slate-500 rounded-xl hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed">
                            <RefreshCw size={14} className={isRefreshing ? "animate-spin text-salsa-pink" : ""} />
                         </button>
 
@@ -267,19 +276,20 @@ export default function AdminDashboard() {
                         </Button>
                         {historyIndex > 0 && (
                            <span className="text-[10px] font-black text-amber-500 uppercase tracking-widest animate-pulse">
-                              Unsaved Changes
+                              {t('unsaved')}
                            </span>
                         )}
                      </div>
                   </div>
                )}
 
+               {activeTab === 'analytics' && <div className="relative z-30 w-full md:w-max">{yearPicker}</div>}
                {activeTab === 'analytics' && <AnalyticsTab tickets={effectiveTickets} />}
                {activeTab === 'inbox' && <InboxManager requests={data.requests} />}
-               {activeTab === 'tickets' && <TicketsTab tickets={effectiveTickets} users={effectiveUsers} onStageChange={handleStageChange} historyStagedData={history[historyIndex]} />}
+               {activeTab === 'tickets' && <TicketsTab tickets={effectiveTickets} users={effectiveUsers} onStageChange={handleStageChange} historyStagedData={history[historyIndex]} yearPicker={yearPicker} />}
                {activeTab === 'rooms' && <RoomsTab tickets={data.tickets} users={data.users} />}
                {activeTab === 'users' && <UsersTab users={effectiveUsers} currentUserId={auth.currentUser?.uid} onStageChange={handleStageChange} historyStagedData={history[historyIndex]} />}
-               {activeTab === 'artists' && <ArtistsTab artists={effectiveArtists} onStageChange={handleStageChange} />}
+               {activeTab === 'artists' && <ArtistsTab />}
                {activeTab === 'dev' && <DevTab />}
             </div>
 

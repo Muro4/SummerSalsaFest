@@ -1,24 +1,26 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { auth, db } from "@/lib/firebase";
-import { collection, doc, getDoc, onSnapshot, writeBatch } from "firebase/firestore";
-import { useRouter } from "next/navigation";
+import { collection, doc, getDoc, onSnapshot, query, where, writeBatch } from "firebase/firestore";
+import { useRouter } from "@/routing";
 import { generateYearOptions } from "@/lib/constants";
 import { getActiveFestivalYear } from "@/lib/utils";
 import Navbar from "@/components/Navbar";
 import CustomDropdown from "@/components/CustomDropdown";
 import Button from "@/components/Button";
 import { usePopup } from "@/components/PopupProvider";
-import { 
-  Users, Ticket, Search, Filter, 
+import {
+  Users, Ticket, Search, Filter,
   Loader2, Save, Undo2, Redo2, XCircle, CheckCircle2, AlertTriangle
 } from "lucide-react";
-import { getPassStyle } from "@/lib/passes";
+import { getPassStyle, passLabel, passOptions } from "@/lib/passes";
+import { useTranslations } from "next-intl";
 
 // --- SHARED PASS STYLING ---
 
 // --- TEXT-BASED STATUS TOGGLE (Slot Machine Animation) ---
 function StatusToggle({ originalStatus, currentStatus, onChange }) {
+  const t = useTranslations("StaffTickets");
   const isPending = originalStatus === 'pending';
   const isAlreadyUsed = originalStatus === 'used';
 
@@ -26,7 +28,7 @@ function StatusToggle({ originalStatus, currentStatus, onChange }) {
   if (isPending) {
     return (
       <div className="flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-widest text-slate-400 opacity-60 w-24">
-        <AlertTriangle size={16} /> Pending
+        <AlertTriangle size={16} /> {t("statusPending")}
       </div>
     );
   }
@@ -35,32 +37,33 @@ function StatusToggle({ originalStatus, currentStatus, onChange }) {
   if (isAlreadyUsed) {
     return (
       <div className="flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-widest text-slate-400 opacity-60 w-24">
-        <XCircle size={16} /> Used
+        <XCircle size={16} /> {t("statusUsed")}
       </div>
     );
   }
 
   // 3. Interactive: Active / Staged as Used
   return (
-    <button 
+    <button
       type="button"
       onClick={() => onChange(currentStatus === 'active' ? 'used' : 'active')}
       className="relative block h-6 w-24 overflow-hidden outline-none cursor-pointer hover:opacity-80 active:scale-95 transition-transform"
     >
       {/* Active State (Emerald) */}
       <div className={`absolute inset-0 flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-widest text-emerald-500 transition-all duration-300 ease-in-out ${currentStatus === 'active' ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'}`}>
-        <CheckCircle2 size={16} /> Active
+        <CheckCircle2 size={16} /> {t("statusActive")}
       </div>
 
       {/* Staged 'Used' State (Orange with X) */}
       <div className={`absolute inset-0 flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-widest text-orange-500 transition-all duration-300 ease-in-out ${currentStatus === 'used' ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}`}>
-        <XCircle size={16} /> Used
+        <XCircle size={16} /> {t("statusUsed")}
       </div>
     </button>
   );
 }
 
 export default function AdminTicketsReadOnly() {
+  const tr = useTranslations("StaffTickets");
   const [data, setData] = useState({ users: [], tickets: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -81,7 +84,6 @@ export default function AdminTicketsReadOnly() {
 
   useEffect(() => {
     let unsubUsers = () => { };
-    let unsubTickets = () => { };
 
     const unsubAuth = auth.onAuthStateChanged(async (user) => {
       if (user) {
@@ -93,17 +95,12 @@ export default function AdminTicketsReadOnly() {
           unsubUsers = onSnapshot(collection(db, "users"), (uS) => {
             setData(prev => ({ ...prev, users: uS.docs.map(d => ({ id: d.id, ...d.data() })) }));
           });
-
-          unsubTickets = onSnapshot(collection(db, "tickets"), (tS) => {
-            setData(prev => ({ ...prev, tickets: tS.docs.map(d => ({ id: d.id, ...d.data() })) }));
-            setLoading(false);
-          });
         } else {
           router.push("/");
         }
       } else {
         unsubUsers();
-        unsubTickets();
+        setHasAccess(false);
         router.push("/login");
       }
     });
@@ -111,9 +108,20 @@ export default function AdminTicketsReadOnly() {
     return () => {
       unsubAuth();
       unsubUsers();
-      unsubTickets();
     };
   }, [router]);
+
+  // Only the selected festival's tickets are loaded.
+  useEffect(() => {
+    if (!hasAccess) return;
+    const yearTickets = query(collection(db, "tickets"), where("festivalYear", "==", Number(selectedYear)));
+    return onSnapshot(yearTickets, (tS) => {
+      setData(prev => ({ ...prev, tickets: tS.docs.map(d => ({ id: d.id, ...d.data() })) }));
+      setLoading(false);
+    });
+  }, [hasAccess, selectedYear]);
+
+  const usersById = useMemo(() => new Map(data.users.map(u => [u.id, u])), [data.users]);
 
   // --- STAGING LOGIC ---
   const updateStagedChanges = (newChanges) => {
@@ -129,13 +137,13 @@ export default function AdminTicketsReadOnly() {
     if (!originalTicket || originalTicket.status === 'used' || originalTicket.status === 'pending') return;
 
     const newChanges = { ...stagedChanges };
-    
+
     if (originalTicket.status === newStatus) {
       delete newChanges[ticketId];
     } else {
       newChanges[ticketId] = newStatus;
     }
-    
+
     updateStagedChanges(newChanges);
   };
 
@@ -163,23 +171,23 @@ export default function AdminTicketsReadOnly() {
   const confirmSave = () => {
     const changesCount = Object.keys(stagedChanges).length;
     let details = [];
-    
+
     Object.entries(stagedChanges).forEach(([id, status]) => {
       const t = data.tickets.find(ticket => ticket.id === id);
-      if (t) details.push(`• ${t.userName}: ${status.toUpperCase()}`);
+      if (t) details.push(`• ${t.userName}: ${tr(status === "used" ? "statusUsed" : "statusActive")}`);
     });
 
     let detailsStr = details.slice(0, 5).join('\n');
     if (details.length > 5) {
-      detailsStr += `\n...and ${details.length - 5} more`;
+      detailsStr += `\n${tr("moreCount", { count: details.length - 5 })}`;
     }
 
     showPopup({
       type: "info",
-      title: "Confirm Changes",
-      message: `You are modifying ${changesCount} ticket${changesCount > 1 ? 's' : ''}.\n\nChanges:\n${detailsStr}`,
-      confirmText: "Save Changes",
-      cancelText: "Cancel",
+      title: tr("confirmTitle"),
+      message: tr("confirmMsg", { count: changesCount, details: detailsStr }),
+      confirmText: tr("btnSaveChanges"),
+      cancelText: tr("btnCancel"),
       onConfirm: saveChanges
     });
   };
@@ -192,33 +200,32 @@ export default function AdminTicketsReadOnly() {
         batch.update(doc(db, "tickets", ticketId), { status: newStatus });
       });
       await batch.commit();
-      discardChanges(); 
-      showPopup({ type: "success", title: "Success", message: "Check-ins updated securely.", confirmText: "Done" });
+      discardChanges();
+      showPopup({ type: "success", title: tr("okTitle"), message: tr("okMsg"), confirmText: tr("btnDone") });
     } catch (err) {
       console.error("Error saving tickets:", err);
-      showPopup({ type: "error", title: "Error", message: "Failed to save changes." });
+      showPopup({ type: "error", title: tr("errTitle"), message: tr("errMsg") });
     } finally {
       setSaving(false);
     }
   };
 
   // --- FILTERED LIST ---
+  const search = searchTerm.toLowerCase();
   const filteredTickets = data.tickets.filter(t => {
-    const matchesYear = t.festivalYear?.toString() === selectedYear;
-    const purchaser = data.users.find(u => u.id === t.userId);
-    const ambTag = purchaser?.ambassadorDisplayName || "";
-    
+    const ambTag = usersById.get(t.userId)?.ambassadorDisplayName || "";
+
     const displayStatus = stagedChanges[t.id] || t.status;
 
-    const matchesSearch = 
-      t.userName?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      t.ticketID?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      ambTag.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch =
+      t.userName?.toLowerCase().includes(search) ||
+      t.ticketID?.toLowerCase().includes(search) ||
+      ambTag.toLowerCase().includes(search);
 
     const matchesStatus = statusFilter === "all" || displayStatus === statusFilter;
     const matchesPass = passFilter === "all" || t.passType === passFilter;
 
-    return matchesYear && matchesSearch && matchesStatus && matchesPass;
+    return matchesSearch && matchesStatus && matchesPass;
   });
 
   const hasStagedChanges = Object.keys(stagedChanges).length > 0;
@@ -233,11 +240,11 @@ export default function AdminTicketsReadOnly() {
         {/* HEADER */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-6 relative z-50">
           <div>
-            <h1 className="font-bebas text-5xl md:text-7xl leading-none text-slate-900 uppercase">Tickets Overview</h1>
-            <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.3em] mt-2">Staff Check-in Portal</p>
+            <h1 className="font-bebas text-5xl md:text-7xl leading-none text-slate-900 uppercase">{tr("title")}</h1>
+            <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.3em] mt-2">{tr("subtitle")}</p>
           </div>
           <div className="flex flex-col items-start md:items-end z-50 w-full md:w-auto">
-            <label className="text-[12px] font-black text-slate-400 uppercase mb-2 tracking-widest hidden md:block">Event Archive</label>
+            <label className="text-[12px] font-black text-slate-400 uppercase mb-2 tracking-widest hidden md:block">{tr("archive")}</label>
             <div className="w-full md:w-auto">
               <CustomDropdown
                 value={selectedYear}
@@ -250,7 +257,7 @@ export default function AdminTicketsReadOnly() {
         </div>
 
         {/* CONTROLS AREA */}
-        
+
         {/* ROW 1: DESKTOP ACTION BUTTONS ON TOP */}
         <div className="hidden md:flex justify-end items-center gap-3 w-full mb-4 z-40 relative">
           <Button
@@ -259,7 +266,7 @@ export default function AdminTicketsReadOnly() {
             icon={Undo2}
             onClick={undo}
             disabled={historyIndex <= 0 || saving}
-            title="Undo Stage"
+            title={tr("btnUndo")}
             className="border-gray-200 bg-white p-3.5"
           />
           <Button
@@ -268,7 +275,7 @@ export default function AdminTicketsReadOnly() {
             icon={Redo2}
             onClick={redo}
             disabled={historyIndex >= history.length - 1 || saving}
-            title="Redo Stage"
+            title={tr("btnRedo")}
             className="border-gray-200 bg-white p-3.5"
           />
           <Button
@@ -278,25 +285,25 @@ export default function AdminTicketsReadOnly() {
             onClick={confirmSave}
             disabled={!hasStagedChanges || saving}
           >
-            {saving ? "Saving..." : "Save"}
+            {saving ? tr("btnSaving") : tr("btnSave")}
           </Button>
         </div>
 
         {/* ROW 2: SEARCH BAR + FILTERS */}
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8 z-30 relative w-full">
-          
+
           {/* SEARCH BAR */}
           <div className="relative flex-grow group w-full lg:min-w-[400px]">
             <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-800 group-focus-within:text-salsa-pink transition-colors" size={16} />
-            <input 
-              type="text" 
+            <input
+              type="text"
               value={searchTerm || ""}
-              placeholder="SEARCH BY NAME, ID, OR GUEST DANCER..." 
-              className="input-standard w-full" 
-              onChange={e => setSearchTerm(e.target.value)} 
+              placeholder={tr("search")}
+              className="input-standard w-full"
+              onChange={e => setSearchTerm(e.target.value)}
             />
           </div>
-          
+
           {/* FILTERS */}
           <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto shrink-0">
             <div className="relative w-full sm:w-auto z-40">
@@ -305,26 +312,23 @@ export default function AdminTicketsReadOnly() {
                 value={statusFilter}
                 onChange={setStatusFilter}
                 options={[
-                  { label: 'All Statuses', value: 'all' },
-                  { label: 'Active', value: 'active', textColor: 'text-emerald-500' },
-                  { label: 'Used', value: 'used', textColor: 'text-orange-500' },
-                  { label: 'Pending', value: 'pending', textColor: 'text-slate-400' }
+                  { label: tr("statusAll"), value: 'all' },
+                  { label: tr("statusActive"), value: 'active', textColor: 'text-emerald-500' },
+                  { label: tr("statusUsed"), value: 'used', textColor: 'text-orange-500' },
+                  { label: tr("statusPending"), value: 'pending', textColor: 'text-slate-400' }
                 ]}
                 variant="filter"
               />
             </div>
-            
+
             <div className="relative w-full sm:w-auto z-30">
               <CustomDropdown
                 icon={Ticket}
                 value={passFilter}
                 onChange={setPassFilter}
                 options={[
-                  { label: 'All Passes', value: 'all', isPill: true, colorClass: 'bg-slate-100 text-slate-600' },
-                  { label: 'Full Pass', value: 'Full Pass', isPill: true, colorClass: 'bg-salsa-pink text-white' },
-                  { label: 'Party Pass', value: 'Party Pass', isPill: true, colorClass: 'bg-violet-600 text-white' },
-                  { label: 'Day Pass', value: 'Day Pass', isPill: true, colorClass: 'bg-teal-300 text-teal-950' },
-                  { label: 'Free Pass', value: 'Free Pass', isPill: true, colorClass: 'bg-yellow-400 text-yellow-900' }
+                  { label: tr("passAll"), value: 'all', isPill: true, colorClass: 'bg-slate-100 text-slate-600' },
+                  ...passOptions(tr)
                 ]}
                 variant="filter"
               />
@@ -337,39 +341,38 @@ export default function AdminTicketsReadOnly() {
             ============================================== */}
         <div className="md:hidden flex flex-col gap-4">
           {filteredTickets.map((t) => {
-            const purchaser = data.users.find(u => u.id === t.userId);
-            const ambTag = purchaser?.ambassadorDisplayName;
+            const ambTag = usersById.get(t.userId)?.ambassadorDisplayName;
             const displayStatus = stagedChanges[t.id] || t.status;
 
             return (
               <div key={t.id} className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col gap-3 relative overflow-hidden">
-                
+
                 {/* Header Info */}
                 <div className="flex justify-between items-start gap-4">
                   <div className="flex-1 min-w-0 pr-2">
                     <span title={t.userName} className="block text-lg font-black font-montserrat text-slate-900 uppercase leading-tight tracking-widest truncate">{t.userName}</span>
-                    <span className="block text-sm font-bold text-slate-500 mt-1.5 uppercase tracking-widest font-mono truncate">ID: {t.ticketID}</span>
+                    <span className="block text-sm font-bold text-slate-500 mt-1.5 uppercase tracking-widest font-mono truncate">{tr("lblId")}: {t.ticketID}</span>
                   </div>
                   {/* Pass Pill (Fixed Width) */}
                   <span className={`shrink-0 inline-flex items-center justify-center w-24 py-1.5 rounded-full text-[10px] shadow-sm font-black uppercase tracking-widest mt-1 ${getPassStyle(t.passType)}`}>
-                    {t.passType}
+                    {passLabel(t.passType, tr)}
                   </span>
                 </div>
 
                 {/* Left-Aligned Ambassador Row (Dotted Line Design) */}
                 <div className="flex items-center w-full mt-1">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 shrink-0">Guest Dancer</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 shrink-0">{tr("thGuest")}</span>
                   <div className="flex-grow border-b-2 border-dotted border-gray-200 mx-3 relative top-[1px]"></div>
                   <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-700 shrink-0">
                     <Users size={12} className="text-slate-400" />
-                    {ambTag ? ambTag : <span className="text-slate-300">Direct</span>}
+                    {ambTag ? ambTag : <span className="text-slate-300">{tr("lblDirect")}</span>}
                   </span>
                 </div>
-                
+
                 {/* The Interactive Status Toggle */}
                 <div className="flex items-center justify-between pt-4 border-t border-gray-50 mt-1 w-full">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Status</span>
-                  <StatusToggle 
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{tr("thStatus")}</span>
+                  <StatusToggle
                     originalStatus={t.status}
                     currentStatus={displayStatus}
                     onChange={(newStat) => handleStatusChange(t.id, newStat)}
@@ -381,7 +384,7 @@ export default function AdminTicketsReadOnly() {
           })}
           {filteredTickets.length === 0 && (
             <div className="bg-white rounded-3xl p-10 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border border-gray-100">
-              No tickets match your search.
+              {tr("empty")}
             </div>
           )}
         </div>
@@ -394,31 +397,30 @@ export default function AdminTicketsReadOnly() {
             <table className="w-full text-left border-separate border-spacing-0 min-w-[1050px] font-montserrat relative">
               <thead className="bg-white text-[10px] font-bold uppercase text-slate-400 tracking-widest relative z-10">
                 <tr>
-                  <th className="p-6 pl-10 font-bold w-48 rounded-tl-[3rem] border-b border-gray-100">Guest Dancer</th>
-                  <th className="p-6 font-bold w-1/3 border-b border-gray-100">Attendee Name</th>
-                  <th className="p-6 font-bold w-40 border-b border-gray-100">Ticket ID</th>
-                  <th className="p-6 font-bold text-center w-48 border-b border-gray-100">Pass Type</th>
+                  <th className="p-6 pl-10 font-bold w-48 rounded-tl-[3rem] border-b border-gray-100">{tr("thGuest")}</th>
+                  <th className="p-6 font-bold w-1/3 border-b border-gray-100">{tr("thName")}</th>
+                  <th className="p-6 font-bold w-40 border-b border-gray-100">{tr("thId")}</th>
+                  <th className="p-6 font-bold text-center w-48 border-b border-gray-100">{tr("thPass")}</th>
                   {/* Centered Check-in Status Column */}
-                  <th className="p-6 font-bold text-center w-64 rounded-tr-[3rem] border-b border-gray-100">Status</th>
+                  <th className="p-6 font-bold text-center w-64 rounded-tr-[3rem] border-b border-gray-100">{tr("thStatus")}</th>
                 </tr>
               </thead>
               <tbody className="uppercase text-xs">
                 {filteredTickets.map((t) => {
-                  const purchaser = data.users.find(u => u.id === t.userId);
-                  const ambTag = purchaser?.ambassadorDisplayName;
+                  const ambTag = usersById.get(t.userId)?.ambassadorDisplayName;
                   const displayStatus = stagedChanges[t.id] || t.status;
 
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/50 transition-colors group">
-                      
+
                       <td className="p-6 pl-10 align-middle border-b border-gray-50">
                         {ambTag ? (
                           <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-widest"><Users size={12} className="text-slate-400" /> {ambTag}</span>
                         ) : (
-                          <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Direct</span>
+                          <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">{tr("lblDirect")}</span>
                         )}
                       </td>
-                      
+
                       <td className="p-6 align-middle border-b border-gray-50 max-w-[250px] xl:max-w-[350px]">
                         <span title={t.userName} className="block text-base font-bold font-montserrat text-slate-900 tracking-wider leading-snug truncate">{t.userName}</span>
                       </td>
@@ -430,14 +432,14 @@ export default function AdminTicketsReadOnly() {
                       {/* Centered Pass Type Column with Fixed Width Pill */}
                       <td className="p-6 align-middle text-center border-b border-gray-50">
                         <span className={`inline-flex items-center justify-center w-32 py-2.5 rounded-full text-[11px] font-black uppercase tracking-widest shadow-sm ${getPassStyle(t.passType)}`}>
-                          {t.passType}
+                          {passLabel(t.passType, tr)}
                         </span>
                       </td>
-                      
+
                       {/* Centered Desktop Toggle */}
                       <td className="p-6 align-middle border-b border-gray-50">
                         <div className="flex justify-center">
-                          <StatusToggle 
+                          <StatusToggle
                             originalStatus={t.status}
                             currentStatus={displayStatus}
                             onChange={(newStat) => handleStatusChange(t.id, newStat)}
@@ -449,7 +451,7 @@ export default function AdminTicketsReadOnly() {
                   )
                 })}
                 {filteredTickets.length === 0 && (
-                  <tr><td colSpan="5" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest font-montserrat border-b border-gray-50">No tickets match your search.</td></tr>
+                  <tr><td colSpan="5" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest font-montserrat border-b border-gray-50">{tr("empty")}</td></tr>
                 )}
               </tbody>
             </table>
@@ -462,55 +464,55 @@ export default function AdminTicketsReadOnly() {
           MOBILE FLOATING ACTION BAR (Hidden on Desktop)
           ============================================== */}
       {/* ✅ UPDATED: Added safe-area padding to the bottom */}
-      <div 
+      <div
         className={`md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 shadow-[0_-10px_40px_rgba(0,0,0,0.08)] pt-4 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex items-center justify-between transition-transform duration-500 ease-out ${
           hasStagedChanges ? "translate-y-0" : "translate-y-full"
         }`}
       >
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
-          
+
           <div className="flex items-center justify-center sm:justify-start gap-3 w-full sm:w-auto text-center sm:text-left">
             <div className="bg-amber-100 text-amber-600 p-2.5 rounded-2xl shrink-0">
               <CheckCircle2 size={20} />
             </div>
             <div>
-              <p className="font-bebas text-2xl text-slate-900 leading-none">Unsaved Changes</p>
+              <p className="font-bebas text-2xl text-slate-900 leading-none">{tr("unsaved")}</p>
               <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500 mt-1">
-                {Object.keys(stagedChanges).length} ready to commit
+                {tr("readyCount", { count: Object.keys(stagedChanges).length })}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <button 
-              onClick={undo} 
+            <button
+              onClick={undo}
               disabled={historyIndex === 0 || saving}
               className="p-3 bg-gray-100 text-slate-600 rounded-xl hover:bg-gray-200 disabled:opacity-30 transition-colors"
             >
               <Undo2 size={18} />
             </button>
-            <button 
-              onClick={redo} 
+            <button
+              onClick={redo}
               disabled={historyIndex === history.length - 1 || saving}
               className="p-3 bg-gray-100 text-slate-600 rounded-xl hover:bg-gray-200 disabled:opacity-30 transition-colors mr-1"
             >
               <Redo2 size={18} />
             </button>
-            <button 
+            <button
               onClick={discardChanges}
               disabled={saving}
               className="p-3 text-red-500 hover:bg-red-50 rounded-xl transition-colors disabled:opacity-50"
             >
               <XCircle size={18} />
             </button>
-            
-            <button 
+
+            <button
               onClick={confirmSave}
               disabled={saving}
               className="bg-slate-900 text-white font-black text-[11px] uppercase tracking-widest px-6 py-3.5 rounded-xl hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-500/20 flex items-center gap-2 flex-1 justify-center disabled:opacity-50"
             >
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-              {saving ? "..." : "Save Changes"}
+              {saving ? tr("btnSaving") : tr("btnSaveChanges")}
             </button>
           </div>
         </div>

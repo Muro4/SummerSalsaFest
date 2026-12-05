@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { db, auth } from "@/lib/firebase"; // <-- IMPORT AUTH FOR SECURITY TOKEN
-import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
-import { usePopup } from "@/components/PopupProvider"; 
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc, writeBatch } from "firebase/firestore";
+import { usePopup } from "@/components/PopupProvider";
 import Button from "@/components/Button";
 import { Trash2, Search, ArrowLeft, Send, CornerUpLeft, Mail, Loader2, X, CheckSquare, CheckCircle2, XCircle, Phone } from "lucide-react";
 import { useTranslations } from 'next-intl';
@@ -11,22 +11,22 @@ export default function InboxManager({ requests = [] }) {
   const t = useTranslations('Inbox');
 
   const [view, setView] = useState("questions");
-  
+
   // Messages State
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedItem, setSelectedItem] = useState(null);
-  
+  const [selectedId, setSelectedId] = useState(null);
+
   // Filters & Search
-  const [filter, setFilter] = useState("all"); 
-  const [reqFilter, setReqFilter] = useState("pending"); 
+  const [filter, setFilter] = useState("all");
+  const [reqFilter, setReqFilter] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
-  
+
   // Reply State
   const [replyText, setReplyText] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
-  const [isReplying, setIsReplying] = useState(false); 
-  
+  const [isReplying, setIsReplying] = useState(false);
+
   // Selection State
   const [selectedIds, setSelectedIds] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -54,25 +54,14 @@ export default function InboxManager({ requests = [] }) {
   // --- FETCH MESSAGES ---
   useEffect(() => {
     const q = query(collection(db, "contact_messages"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setMessages(msgs);
+    return onSnapshot(q, (snapshot) => {
+      setMessages(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       setLoading(false);
-      if (selectedItem && view === 'questions') {
-        const updatedSelected = msgs.find(m => m.id === selectedItem.id);
-        if (updatedSelected) setSelectedItem(updatedSelected);
-      }
     });
-    return () => unsubscribe();
-  }, [selectedItem, view]);
+  }, []);
 
-  useEffect(() => {
-    if (selectedItem && view === "requests") {
-      const updatedReq = requests.find(r => r.id === selectedItem.id);
-      if (!updatedReq) setSelectedItem(null); 
-      else setSelectedItem(updatedReq);
-    }
-  }, [requests, selectedItem, view]);
+  // The open item always reflects the live list; it closes if the item disappears.
+  const selectedItem = (view === 'questions' ? messages : requests).find(item => item.id === selectedId) || null;
 
   // --- DRAG TO SELECT LOGIC ---
   useEffect(() => {
@@ -82,7 +71,7 @@ export default function InboxManager({ requests = [] }) {
   }, []);
 
   const handleMouseDownOnRow = (id, e) => {
-    e.stopPropagation(); 
+    e.stopPropagation();
     setIsDragging(true);
     const isCurrentlySelected = selectedIds.includes(id);
     const newDragMode = !isCurrentlySelected;
@@ -106,8 +95,8 @@ export default function InboxManager({ requests = [] }) {
   const filteredMessages = messages.filter(msg => {
     const matchesFilter = filter === "all" || msg.status === filter;
     const searchLower = searchQuery.toLowerCase();
-    const matchesSearch = 
-      msg.name?.toLowerCase().includes(searchLower) || 
+    const matchesSearch =
+      msg.name?.toLowerCase().includes(searchLower) ||
       msg.email?.toLowerCase().includes(searchLower) ||
       msg.subject?.toLowerCase().includes(searchLower) ||
       msg.message?.toLowerCase().includes(searchLower);
@@ -132,10 +121,10 @@ export default function InboxManager({ requests = [] }) {
   // --- MESSAGE ACTIONS ---
   const markAsRead = async (msg) => {
     if (msg.status === "unread") await updateDoc(doc(db, "contact_messages", msg.id), { status: "read" });
-    setSelectedItem({ ...msg, status: "read" });
+    setSelectedId(msg.id);
     setReplyText("");
-    setIsReplying(false); 
-    setSelectedIds([]); 
+    setIsReplying(false);
+    setSelectedIds([]);
   };
 
   const deleteItem = async (id, e) => {
@@ -145,7 +134,7 @@ export default function InboxManager({ requests = [] }) {
       type: "info", title: isQuestion ? t('delTitleQ') : t('delTitleR'), message: t('delMsgSingle'), confirmText: t('btnDelYes'), cancelText: t('btnCancel'),
       onConfirm: async () => {
         await deleteDoc(doc(db, isQuestion ? "contact_messages" : "ambassador_requests", id));
-        if (selectedItem?.id === id) { setSelectedItem(null); setIsReplying(false); }
+        if (selectedItem?.id === id) { setSelectedId(null); setIsReplying(false); }
       }
     });
   };
@@ -173,7 +162,7 @@ export default function InboxManager({ requests = [] }) {
   const handleSendReply = async () => {
     if (!replyText.trim()) return;
     setSendingReply(true);
-    
+
     const isQuestion = view === 'questions';
     const emailSubject = isQuestion ? (selectedItem.subject || selectedItem.category) : t('replySubjDefault');
     const originalContent = isQuestion ? selectedItem.message : selectedItem.pitch;
@@ -182,35 +171,35 @@ export default function InboxManager({ requests = [] }) {
     try {
       // 🔒 SECURITY UPDATE: Fetch the Admin ID Token
       const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
-      
+
       const response = await fetch('/api/send-reply', {
-        method: 'POST', 
-        headers: { 
+        method: 'POST',
+        headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}` // <-- PASS TOKEN TO BACKEND
         },
-        body: JSON.stringify({ 
-            email: selectedItem.email, 
-            name: selectedItem.name, 
-            subject: emailSubject, 
-            replyText: replyText, 
-            originalMessage: originalContent 
+        body: JSON.stringify({
+            email: selectedItem.email,
+            name: selectedItem.name,
+            subject: emailSubject,
+            replyText: replyText,
+            originalMessage: originalContent
         })
       });
 
       if (!response.ok) throw new Error(t('replyErrApi'));
 
-      let currentReplies = selectedItem.adminReplies || [];
+      const currentReplies = [...(selectedItem.adminReplies || [])];
       if (currentReplies.length === 0 && selectedItem.adminReply) currentReplies.push({ text: selectedItem.adminReply, repliedAt: selectedItem.repliedAt });
-      
+
       const timestamp = new Date().toISOString();
       currentReplies.push({ text: replyText, repliedAt: timestamp });
 
       const updateData = { adminReplies: currentReplies, repliedAt: timestamp };
-      if (isQuestion) updateData.status = "replied"; 
+      if (isQuestion) updateData.status = "replied";
 
       await updateDoc(doc(db, targetCollection, selectedItem.id), updateData);
-      
+
       setReplyText(""); setIsReplying(false);
       showPopup({ type: "success", title: t('replySuccessTitle'), message: t('replySuccessMsg') });
     } catch (err) {
@@ -228,17 +217,14 @@ export default function InboxManager({ requests = [] }) {
        type: "info", title: t('apprTitle'), message: t('apprMsg', { name: req.name }), confirmText: t('btnApproveYes'), cancelText: t('btnCancel'),
        onConfirm: async () => {
           try {
-             await updateDoc(doc(db, "users", req.userId), { 
-                role: "ambassador", 
-                applicationStatus: "approved",
-                ambassadorDisplayName: req.name 
-             });
-             
-             await updateDoc(doc(db, "ambassador_requests", req.id), { status: "approved" });
-             if (selectedItem?.id === req.id) setSelectedItem(null);
+             const batch = writeBatch(db);
+             batch.update(doc(db, "users", req.userId), { role: "ambassador", applicationStatus: "approved", ambassadorDisplayName: req.name });
+             batch.update(doc(db, "ambassador_requests", req.id), { status: "approved" });
+             await batch.commit();
+             if (selectedItem?.id === req.id) setSelectedId(null);
              showPopup({ type: "success", title: t('apprSuccessTitle'), message: t('apprSuccessMsg', { name: req.name }) });
-          } catch (err) { 
-             showPopup({ type: "error", title: t('apprFailTitle'), message: t('apprFailMsg') }); 
+          } catch (err) {
+             showPopup({ type: "error", title: t('apprFailTitle'), message: t('apprFailMsg') });
           }
        }
     });
@@ -249,10 +235,12 @@ export default function InboxManager({ requests = [] }) {
     showPopup({
        type: "danger", title: t('rejTitle'), message: t('rejMsg', { name: req.name }), confirmText: t('btnDeclineYes'), cancelText: t('btnCancel'),
        onConfirm: async () => {
-          try { 
-             await updateDoc(doc(db, "users", req.userId), { applicationStatus: "rejected" }); 
-             await updateDoc(doc(db, "ambassador_requests", req.id), { status: "declined" }); 
-             if (selectedItem?.id === req.id) setSelectedItem(null);
+          try {
+             const batch = writeBatch(db);
+             batch.update(doc(db, "users", req.userId), { applicationStatus: "rejected" });
+             batch.update(doc(db, "ambassador_requests", req.id), { status: "declined" });
+             await batch.commit();
+             if (selectedItem?.id === req.id) setSelectedId(null);
           } catch (err) { showPopup({ type: "error", title: t('apprFailTitle'), message: t('rejFailMsg') }); }
        }
     });
@@ -272,10 +260,10 @@ export default function InboxManager({ requests = [] }) {
 
   return (
     <div className="bg-white md:rounded-[3rem] rounded-3xl border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] min-h-[600px] font-montserrat flex flex-col select-none overflow-hidden animate-in fade-in duration-500">
-      
+
       {!selectedItem ? (
         <div className="flex flex-col animate-in fade-in duration-300 h-full">
-          
+
           {/* HEADER ROW */}
           {selectedIds.length > 0 ? (
             <div className="px-4 md:px-6 py-4 md:h-[135px] border-b border-slate-200 bg-slate-100 flex justify-between items-center transition-all shrink-0">
@@ -296,19 +284,19 @@ export default function InboxManager({ requests = [] }) {
             </div>
           ) : (
             <div className="px-4 md:px-6 py-4 border-b border-gray-100 bg-white flex flex-col gap-4 transition-all shrink-0">
-              
+
               <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-                 
+
                  <div className="relative grid grid-cols-2 bg-slate-50 border border-gray-100 p-1.5 rounded-xl w-full md:w-[320px] shadow-[inset_0_2px_8px_rgba(0,0,0,0.04)] gap-0 shrink-0">
                    <div className="absolute top-1.5 bottom-1.5 bg-slate-900 rounded-[0.7rem] transition-all duration-300 ease-out shadow-sm" style={{ width: 'calc((100% - 0.75rem) / 2)', left: view === 'questions' ? '0.375rem' : 'calc(0.375rem + (100% - 0.75rem) / 2)' }} />
-                   
+
                    <Button variant="ghost" size="subSliderTab" onClick={() => { setView('questions'); setSelectedIds([]); setSearchQuery(""); }} className={`relative z-10 ${view === 'questions' ? '!text-white' : '!text-slate-400 hover:!text-slate-900 transition-colors'}`}>
                       <div className="flex items-center justify-center gap-1.5 w-full">
                          {t('tabQuestions')}
                          {messages.filter(m => m.status === 'unread').length > 0 && <span className="bg-salsa-pink text-white px-1.5 py-0.5 rounded-md text-[9px] leading-none">{messages.filter(m => m.status === 'unread').length}</span>}
                       </div>
                    </Button>
-                   
+
                    <Button variant="ghost" size="subSliderTab" onClick={() => { setView('requests'); setSelectedIds([]); setSearchQuery(""); }} className={`relative z-10 ${view === 'requests' ? '!text-white' : '!text-slate-400 hover:!text-slate-900 transition-colors'}`}>
                       <div className="flex items-center justify-center gap-1.5 w-full">
                          {t('tabRequests')}
@@ -319,7 +307,7 @@ export default function InboxManager({ requests = [] }) {
 
                  <div className="relative w-full md:w-[400px] flex items-center shrink-0">
                    <Search className="absolute left-4 text-slate-400" size={14} />
-                   <input 
+                   <input
                      type="text" placeholder={t('searchPlaceholder', { view: getTranslatedView().toLowerCase() })} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
                      className="w-full bg-white border border-gray-200 rounded-2xl pl-11 pr-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-slate-900 transition-colors uppercase"
                    />
@@ -369,10 +357,10 @@ export default function InboxManager({ requests = [] }) {
                       <div className="w-32 text-center">{view === 'questions' ? t('thCategory') : t('thStatus')}</div>
                       <div className="w-40 text-right pr-8">{t('thDate')}</div>
                     </div>
-                    
+
                     {currentList.map((item) => {
                       const isSelected = selectedIds.includes(item.id);
-                      
+
                       if (view === 'questions') {
                          const isUnread = item.status === "unread";
                          return (
@@ -402,7 +390,7 @@ export default function InboxManager({ requests = [] }) {
                          const reqStatus = item.status || 'pending';
                          const isPending = reqStatus === 'pending';
                          return (
-                           <div key={item.id} onClick={() => setSelectedItem(item)} className={`flex items-stretch border-b border-gray-50 cursor-pointer transition-colors group bg-white hover:bg-slate-50/50 ${isSelected ? '!bg-slate-200/60' : ''}`}>
+                           <div key={item.id} onClick={() => setSelectedId(item.id)} className={`flex items-stretch border-b border-gray-50 cursor-pointer transition-colors group bg-white hover:bg-slate-50/50 ${isSelected ? '!bg-slate-200/60' : ''}`}>
                              <div className="w-16 flex justify-center items-center shrink-0 cursor-pointer hover:bg-slate-200/50" onMouseDown={(e) => handleMouseDownOnRow(item.id, e)} onMouseEnter={() => handleMouseEnterOnRow(item.id)} onClick={(e) => e.stopPropagation()}>
                                 <input type="checkbox" checked={isSelected} readOnly className="w-4 h-4 rounded border-gray-300 accent-slate-900 pointer-events-none" />
                              </div>
@@ -432,7 +420,7 @@ export default function InboxManager({ requests = [] }) {
                 <div className="block md:hidden w-full pb-10">
                   {currentList.map((item) => {
                     const isSelected = selectedIds.includes(item.id);
-                    
+
                     if (view === 'questions') {
                        const isUnread = item.status === "unread";
                        return (
@@ -456,7 +444,7 @@ export default function InboxManager({ requests = [] }) {
                        const reqStatus = item.status || 'pending';
                        const isPending = reqStatus === 'pending';
                        return (
-                         <div key={item.id} onClick={() => setSelectedItem(item)} className={`flex items-start gap-3 p-4 border-b border-gray-100 cursor-pointer transition-colors bg-white ${isSelected ? '!bg-slate-200/50' : ''}`}>
+                         <div key={item.id} onClick={() => setSelectedId(item.id)} className={`flex items-start gap-3 p-4 border-b border-gray-100 cursor-pointer transition-colors bg-white ${isSelected ? '!bg-slate-200/50' : ''}`}>
                            <div onClick={(e) => toggleMobileSelection(item.id, e)} className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-base font-black transition-all cursor-pointer ${isSelected ? 'bg-slate-900 text-white scale-105' : isPending ? 'bg-salsa-pink/10 text-salsa-pink' : 'bg-slate-100 text-slate-400'}`}>
                               {isSelected ? <CheckSquare size={18} /> : item.name.charAt(0).toUpperCase()}
                            </div>
@@ -482,9 +470,9 @@ export default function InboxManager({ requests = [] }) {
         </div>
       ) : (
         <div className="flex flex-col animate-in slide-in-from-right-8 duration-300 h-full">
-          
+
           <div className="p-4 md:p-6 border-b border-gray-100 flex justify-between items-center bg-white sticky top-0 z-10 shrink-0">
-            <button onClick={() => { setSelectedItem(null); setIsReplying(false); setReplyText(""); }} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-xl text-[10px] md:text-[11px] font-bold uppercase tracking-wider text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">
+            <button onClick={() => { setSelectedId(null); setIsReplying(false); setReplyText(""); }} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-xl text-[10px] md:text-[11px] font-bold uppercase tracking-wider text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">
               <ArrowLeft size={16} /> {t('btnBack')}
             </button>
             {view === 'questions' ? (
@@ -501,7 +489,7 @@ export default function InboxManager({ requests = [] }) {
           </div>
 
           <div className="bg-white p-5 md:p-14 text-auto select-text flex-grow overflow-y-auto">
-            
+
             {view === 'questions' ? (
                <h2 className="text-3xl md:text-5xl font-bebas text-slate-900 mb-6 md:mb-8 tracking-wide leading-none">{selectedItem.subject || selectedItem.category}</h2>
             ) : (
@@ -514,7 +502,7 @@ export default function InboxManager({ requests = [] }) {
                   </div>
                </div>
             )}
-            
+
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-8 border-b border-gray-100">
               <div className="flex items-center gap-4">
                  <div className="w-12 h-12 md:w-14 md:h-14 bg-slate-100 rounded-full flex items-center justify-center text-slate-500 font-bold text-lg md:text-xl shrink-0">

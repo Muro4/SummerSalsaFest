@@ -1,13 +1,12 @@
 "use client";
 import { useState, useMemo } from "react";
-import { Search, Filter, Ticket, Users, Trash2, Calendar, CheckCircle2, AlertTriangle, XCircle, Mail } from "lucide-react";
+import { Search, Filter, Ticket, Users, Trash2, CheckCircle2, AlertTriangle, XCircle, Mail } from "lucide-react";
 import CustomDropdown from "@/components/CustomDropdown";
 import { usePopup } from "@/components/PopupProvider";
-import { generateYearOptions } from "@/lib/constants";
 import { useTranslations } from 'next-intl';
-import { getPriceAtDate } from "@/lib/pricing";
+import { calculateFinalPrice } from "@/lib/pricing";
 import TicketModal from "@/components/TicketModal";
-import { getPassStyle } from "@/lib/passes";
+import { getPassStyle, passOptions } from "@/lib/passes";
 
 // Shared styling helpers for pass types
 
@@ -16,85 +15,79 @@ function StatusToggle({ currentStatus, onChange, t }) {
    if (currentStatus === 'pending') {
      return (
        <div className="flex items-center justify-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-amber-500 w-[90px] md:w-28">
-         <AlertTriangle size={16} className="shrink-0" /> 
+         <AlertTriangle size={16} className="shrink-0" />
          <span className="truncate">{t('statusPending')}</span>
        </div>
      );
    }
    return (
-     <button 
+     <button
        type="button" onClick={() => onChange(currentStatus === 'active' ? 'used' : 'active')}
        className="relative block h-7 w-[90px] md:w-28 overflow-hidden outline-none cursor-pointer hover:opacity-80 active:scale-95 transition-transform rounded-full lg:rounded-none"
      >
        <div className={`absolute inset-0 flex items-center justify-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-emerald-500 transition-all duration-300 ease-in-out ${currentStatus === 'active' ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'}`}>
-         <CheckCircle2 size={16} className="shrink-0" /> 
+         <CheckCircle2 size={16} className="shrink-0" />
          <span className="truncate">{t('statusActive')}</span>
        </div>
        <div className={`absolute inset-0 flex items-center justify-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-orange-500 transition-all duration-300 ease-in-out ${currentStatus === 'used' ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}`}>
-         <XCircle size={16} className="shrink-0" /> 
+         <XCircle size={16} className="shrink-0" />
          <span className="truncate">{t('statusUsed')}</span>
        </div>
      </button>
    );
 }
 
-export default function TicketsTab({ tickets = [], users = [], onStageChange, historyStagedData }) {
+// Tickets arrive already limited to one festival year; yearPicker switches it.
+export default function TicketsTab({ tickets = [], users = [], onStageChange, historyStagedData, yearPicker }) {
    const t = useTranslations('AdminTicketsTab');
 
-   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
    const [searchTerm, setSearchTerm] = useState("");
    const [statusFilter, setStatusFilter] = useState("all");
    const [passFilter, setPassFilter] = useState("all");
-   
+
    const [expandedNameId, setExpandedNameId] = useState(null);
    const [fullScreenTicket, setFullScreenTicket] = useState(null);
    const { showPopup } = usePopup();
 
    const safeTickets = useMemo(() => Array.isArray(tickets) ? tickets : [], [tickets]);
+   const usersById = useMemo(() => new Map(users.map(u => [u.id, u])), [users]);
 
    // --- SPREADSHEET GROUPING & SORTING LOGIC ---
    const { grouped, flatList } = useMemo(() => {
      // 1. Filter Tickets
      const filtered = safeTickets.filter(ticket => {
-        const matchesYear = ticket.festivalYear?.toString() === selectedYear;
-        const purchaser = users.find(u => u.id === ticket.userId);
+        const purchaser = usersById.get(ticket.userId);
         const ambTag = purchaser?.ambassadorDisplayName || "";
         const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
-        const matchesSearch = ticket.userName?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                              ticket.ticketID?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        const matchesSearch = ticket.userName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                              ticket.ticketID?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                               ambTag.toLowerCase().includes(searchTerm.toLowerCase());
-        
+
         const matchesStatus = statusFilter === "all" || displayStatus === statusFilter;
         const matchesPass = passFilter === "all" || ticket.passType === passFilter;
 
-        return matchesYear && matchesSearch && matchesStatus && matchesPass;
+        return matchesSearch && matchesStatus && matchesPass;
      });
 
      // 2. Group by Ambassador
      const groupsObj = {};
      filtered.forEach(ticket => {
-        const purchaser = users.find(u => u.id === ticket.userId);
+        const purchaser = usersById.get(ticket.userId);
         const ambTag = purchaser?.ambassadorDisplayName || "Direct";
-        
+
         if (!groupsObj[ambTag]) {
            groupsObj[ambTag] = {
               name: ambTag,
               tickets: [],
-              stats: { total: 0, revenue: 0, full: 0, party: 0, day: 0, free: 0 }
+              stats: { total: 0, revenue: 0 }
            };
         }
         groupsObj[ambTag].tickets.push(ticket);
-        
+
         // Update Summary Stats
         groupsObj[ambTag].stats.total += 1;
         groupsObj[ambTag].stats.revenue += (ticket.price || 0);
-        
-        const pt = (ticket.passType || '').toLowerCase();
-        if (pt.includes('full')) groupsObj[ambTag].stats.full += 1;
-        else if (pt.includes('party')) groupsObj[ambTag].stats.party += 1;
-        else if (pt.includes('day')) groupsObj[ambTag].stats.day += 1;
-        else if (pt.includes('free')) groupsObj[ambTag].stats.free += 1;
      });
 
      // 3. Sort Groups (Alphabetical, but put "Direct" at the bottom)
@@ -113,7 +106,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
      const flat = sortedGroups.flatMap(g => g.tickets);
 
      return { grouped: sortedGroups, flatList: flat };
-   }, [safeTickets, selectedYear, users, historyStagedData, searchTerm, statusFilter, passFilter]);
+   }, [safeTickets, usersById, historyStagedData, searchTerm, statusFilter, passFilter]);
 
    const handleSearch = (e) => {
      setSearchTerm(e.target.value);
@@ -128,12 +121,12 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
    return (
       <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
-         
+
          {/* THE MODAL OVERLAY */}
          {fullScreenTicket && (
             <TicketModal
                ticket={fullScreenTicket}
-               ticketsList={flatList} 
+               ticketsList={flatList}
                setTicket={setFullScreenTicket}
                onClose={() => setFullScreenTicket(null)}
             />
@@ -145,37 +138,34 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-800 group-focus-within:text-salsa-pink transition-colors" size={16} />
                <input type="text" maxLength={50} value={searchTerm} placeholder={t('searchPlaceholder')} className="w-full p-5 pl-14 bg-white border border-gray-200 rounded-2xl font-bold text-xs uppercase outline-none focus:border-slate-900 transition-all font-montserrat text-slate-900 shadow-sm" onChange={handleSearch} />
             </div>
-            
+
             <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto shrink-0">
                <div className="relative w-full sm:w-auto z-40">
-                  <CustomDropdown 
-                     icon={Ticket} value={passFilter} 
-                     onChange={setPassFilter} 
+                  <CustomDropdown
+                     icon={Ticket} value={passFilter}
+                     onChange={setPassFilter}
                      options={[
-                        { label: t('filterAll'), value: 'all', isPill: true, colorClass: 'bg-slate-100 text-slate-600' }, 
-                        { label: t('passFull'), value: 'Full Pass', isPill: true, colorClass: getPassStyle('Full Pass') }, 
-                        { label: t('passParty'), value: 'Party Pass', isPill: true, colorClass: getPassStyle('Party Pass') }, 
-                        { label: t('passDay'), value: 'Day Pass', isPill: true, colorClass: getPassStyle('Day Pass') }, 
-                        { label: t('passFree'), value: 'Free Pass', isPill: true, colorClass: getPassStyle('Free Pass') }
+                        { label: t('filterAll'), value: 'all', isPill: true, colorClass: 'bg-slate-100 text-slate-600' },
+                        ...passOptions(t)
                      ]} variant="filter"
                   />
                </div>
-               
+
                <div className="relative w-full sm:w-auto z-30">
-                  <CustomDropdown 
-                     icon={Filter} value={statusFilter} 
-                     onChange={setStatusFilter} 
+                  <CustomDropdown
+                     icon={Filter} value={statusFilter}
+                     onChange={setStatusFilter}
                      options={[
-                        { label: t('statusAll'), value: 'all' }, 
-                        { label: t('statusActive'), value: 'active', textColor: 'text-emerald-500' }, 
-                        { label: t('statusUsed'), value: 'used', textColor: 'text-orange-500' }, 
+                        { label: t('statusAll'), value: 'all' },
+                        { label: t('statusActive'), value: 'active', textColor: 'text-emerald-500' },
+                        { label: t('statusUsed'), value: 'used', textColor: 'text-orange-500' },
                         { label: t('statusPending'), value: 'pending', textColor: 'text-amber-500' }
                      ]} variant="filter"
                   />
                </div>
 
                <div className="relative w-full sm:w-auto z-20">
-                  <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={generateYearOptions()} variant="filter"/>
+                  {yearPicker}
                </div>
             </div>
          </div>
@@ -188,7 +178,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                <table className="w-full text-left border-separate border-spacing-0 font-montserrat relative">
                   <thead className="bg-white text-[11px] font-bold uppercase text-slate-400 tracking-widest relative z-10">
                      <tr>
-                        <th className="p-6 pl-10 font-bold text-left w-32 border-b border-gray-100">Date</th>
+                        <th className="p-6 pl-10 font-bold text-left w-32 border-b border-gray-100">{t('thDate')}</th>
                         <th className="p-6 font-bold w-48 border-b border-gray-100">{t('thGuest')}</th>
                         <th className="p-6 font-bold w-1/3 border-b border-gray-100">{t('thName')}</th>
                         <th className="p-6 font-bold w-48 border-b border-gray-100">{t('thPassType')}</th>
@@ -197,10 +187,10 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                         <th className="p-6 pr-10 text-right font-bold w-32 border-b border-gray-100">{t('thAction')}</th>
                      </tr>
                   </thead>
-                  
+
                   {grouped.map((group) => (
                      <tbody key={group.name} className="uppercase text-xs group/tbody">
-                        
+
                         {/* THE GROUP HEADER ROW */}
                         <tr className="bg-salsa-pink/5 border-b border-gray-100">
                            <td colSpan="7" className="p-4 pl-10 border-y border-salsa-pink/20">
@@ -224,7 +214,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
                         {/* THE TICKETS INSIDE THE GROUP */}
                         {group.tickets.map((ticket) => {
-                           const purchaser = users.find(u => u.id === ticket.userId);
+                           const purchaser = usersById.get(ticket.userId);
                            const ambTag = purchaser?.ambassadorDisplayName;
                            const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
@@ -233,43 +223,38 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                                  <td className="p-6 pl-10 align-middle text-left font-bold text-xs text-slate-400 tracking-widest uppercase border-b border-gray-50">
                                     {new Date(ticket.purchaseDate).toLocaleDateString('en-GB')}
                                  </td>
-                                 
+
                                  <td className="p-6 align-middle border-b border-gray-50">
                                     {ambTag ? <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-widest"><Users size={12} className="text-slate-400" /> {ambTag}</span> : <span className="text-[11px] font-black text-slate-300 uppercase tracking-widest">{t('lblDirect')}</span>}
                                  </td>
-                                 
+
                                  <td className="p-6 align-middle truncate max-w-[300px] xl:max-w-[400px] border-b border-gray-50">
                                     <span title={ticket.userName} className="block text-base font-bold font-montserrat text-slate-700 tracking-wide truncate">{ticket.userName}</span>
                                  </td>
-                                 
+
                                  <td className="p-6 align-middle border-b border-gray-50">
                                     <CustomDropdown
                                        value={ticket.passType} variant="pill"
                                        onChange={(val) => {
                                           const updateData = { passType: val };
-                                          if (displayStatus === 'pending') updateData.price = getPriceAtDate(val);
+                                          if (displayStatus === 'pending') updateData.price = calculateFinalPrice(val, !ticket.ambassadorId);
                                           onStageChange('tickets', ticket.id, updateData);
                                        }}
-                                       options={[
-                                          { label: t('passFull'), value: 'Full Pass', isPill: true, colorClass: getPassStyle('Full Pass') }, 
-                                          { label: t('passParty'), value: 'Party Pass', isPill: true, colorClass: getPassStyle('Party Pass') }, 
-                                          { label: t('passDay'), value: 'Day Pass', isPill: true, colorClass: getPassStyle('Day Pass') }, 
-                                          ...(displayStatus === 'pending' || ticket.passType === 'Free Pass' ? [{ label: t('passFree'), value: 'Free Pass', isPill: true, colorClass: getPassStyle('Free Pass') }] : [])
-                                       ]}
+                                       options={passOptions(t)}
                                     />
                                  </td>
-                                 
+
                                  <td className="p-6 align-middle border-b border-gray-50">
                                     <div className="flex justify-center">
                                        <StatusToggle currentStatus={displayStatus} onChange={(newStat) => onStageChange('tickets', ticket.id, { status: newStat })} t={t} />
                                     </div>
                                  </td>
-                                 
+
                                  <td className="p-6 align-middle text-center font-bold text-base text-slate-700 border-b border-gray-50">€{ticket.price}</td>
-                                 
+
                                  <td className="p-6 pr-10 align-middle text-right border-b border-gray-50">
                                     <div className="flex justify-end gap-2 h-full items-center">
-                                       <button onClick={() => setFullScreenTicket(ticket)} title="View / Support" className="text-gray-400 opacity-40 group-hover/row:opacity-100 hover:!text-salsa-pink hover:bg-pink-50 p-2 rounded-xl transition-all cursor-pointer"><Mail size={18} /></button>
+                                       <button onClick={() => setFullScreenTicket(ticket)} title={t('btnView')} className="text-gray-400 opacity-40 group-hover/row:opacity-100 hover:!text-salsa-pink hover:bg-pink-50 p-2 rounded-xl transition-all cursor-pointer"><Mail size={18} /></button>
                                        <button onClick={() => confirmDelete(ticket)} title={t('btnDeletePass')} className="text-gray-400 opacity-40 group-hover/row:opacity-100 hover:!text-red-500 hover:bg-red-50 p-2 rounded-xl transition-all cursor-pointer"><Trash2 size={18} /></button>
                                     </div>
                                  </td>
@@ -294,7 +279,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
          <div className="lg:hidden flex flex-col gap-10 relative z-10 pb-20">
             {grouped.map((group) => (
                <div key={group.name} className="flex flex-col gap-4">
-                  
+
                   {/* MOBILE GROUP HEADER */}
                   <div className="bg-salsa-pink/10 border border-salsa-pink/20 rounded-3xl p-5 flex flex-col gap-3 shadow-sm">
                      <span className="font-bebas text-3xl text-salsa-pink leading-none tracking-wide">
@@ -308,7 +293,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
                   {/* MOBILE TICKETS */}
                   {group.tickets.map((ticket, index) => {
-                     const purchaser = users.find(u => u.id === ticket.userId);
+                     const purchaser = usersById.get(ticket.userId);
                      const ambTag = purchaser?.ambassadorDisplayName;
                      const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
                      const isExpanded = expandedNameId === ticket.id;
@@ -329,21 +314,14 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                                     value={ticket.passType} variant="pill"
                                     onChange={(val) => {
                                        const updateData = { passType: val };
-                                       if (displayStatus === 'pending') {
-                                          if (val === 'Free Pass') updateData.price = 0; else if (val === 'Full Pass') updateData.price = 150; else if (val === 'Party Pass') updateData.price = 80; else if (val === 'Day Pass') updateData.price = 60;
-                                       }
+                                       if (displayStatus === 'pending') updateData.price = calculateFinalPrice(val, !ticket.ambassadorId);
                                        onStageChange('tickets', ticket.id, updateData);
                                     }}
-                                    options={[
-                                       { label: t('passFull'), value: 'Full Pass', isPill: true, colorClass: getPassStyle('Full Pass') }, 
-                                       { label: t('passParty'), value: 'Party Pass', isPill: true, colorClass: getPassStyle('Party Pass') }, 
-                                       { label: t('passDay'), value: 'Day Pass', isPill: true, colorClass: getPassStyle('Day Pass') }, 
-                                       ...(displayStatus === 'pending' || ticket.passType === 'Free Pass' ? [{ label: t('passFree'), value: 'Free Pass', isPill: true, colorClass: getPassStyle('Free Pass') }] : [])
-                                    ]}
+                                    options={passOptions(t)}
                                  />
                               </div>
                            </div>
-                           
+
                            <div className="flex items-center w-full mt-1">
                               <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 shrink-0">{t('thGuest')}</span>
                               <div className="flex-grow border-b-2 border-dotted border-gray-200 mx-3 relative top-[1px]"></div>
