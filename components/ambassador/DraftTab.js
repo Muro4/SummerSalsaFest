@@ -12,32 +12,11 @@ import { isAttendeeName as validName, isEmail } from "@/lib/validation";
 import { roomError, roomRequest } from "@/lib/room-client";
 import useRooms from "@/lib/useRooms";
 import RoomPicker from "@/components/ambassador/RoomPicker";
-
-// --- Styling Helpers ---
-const getPassBgColor = (type) => {
-  const t = (type || '').toLowerCase();
-  if (t.includes('free')) return 'bg-yellow-400';
-  if (t.includes('performers')) return 'bg-violet-600';
-  return 'bg-salsa-pink';
-};
-
-const getPassTextColor = (type) => {
-  const t = (type || '').toLowerCase();
-  if (t.includes('free')) return 'text-yellow-900';
-  return 'text-white';
-};
-
-const getPassStyle = (type) => `${getPassBgColor(type)} ${getPassTextColor(type)} border-transparent`;
-const euro = value => `€${value.toFixed(2)}`;
+import { getPassStyle, euro, commissionFor } from "@/lib/passes";
 
 // --- Core Logic & Helpers ---
 const newRow = () => ({ id: crypto.randomUUID(), name: "", email: "", type: "Full Pass", accommodation: "None", roomId: null });
 const price = type => type === "Free Full Pass" ? 0 : getPriceAtDate(type);
-const commissionFor = (type) => {
-  if (type === "Full Pass") return 10;
-  if (type === "Performers Pass") return 5;
-  return 0;
-};
 
 export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, submitting = false }) {
   const t = useTranslations("DraftTab");

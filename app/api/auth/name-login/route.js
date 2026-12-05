@@ -7,7 +7,7 @@ import { boundedText } from "@/lib/server-validation";
 export async function POST(req) {
   try {
     // Bootstrap with anonymous Firebase Auth; never expose a profile/email lookup.
-    const actor = await authenticate(req);
+    const actor = await authenticate(req, undefined, { allowAnonymous: true });
     const body = await requestBody(req);
     const name = boundedText(body.name, 150);
     const password = boundedText(body.password, 4096);

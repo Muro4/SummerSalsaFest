@@ -5,6 +5,7 @@ import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { GENDERS, STAY_NIGHTS, ambassadorStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
+import { commissionFor } from "@/lib/passes";
 
 const PUBLIC_PASSES = ["Full Pass", "Party Pass", "Day Pass"];
 const STAFF_PASSES = [...PUBLIC_PASSES, "Performers Pass", "Free Full Pass", "Free Pass"];
@@ -112,10 +113,7 @@ export async function POST(req) {
         const price = calculateFinalPrice(input.passType, !registration);
         const status = price === 0 || registration ? "active" : "pending";
 
-        // Commission rules: 10€ for Full Pass, 5€ for Performers Pass
-        const commission = registration
-          ? (input.passType === "Full Pass" ? 10 : (input.passType === "Performers Pass" ? 5 : 0))
-          : 0;
+        const commission = registration ? commissionFor(input.passType) : 0;
 
         const ticket = {
           userId: actor.uid,

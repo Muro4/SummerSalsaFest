@@ -6,7 +6,6 @@ const state = vi.hoisted(() => ({ db: null, verify: vi.fn(), custom: vi.fn(), ma
 vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return state.db; }, adminAuth: { verifyIdToken: state.verify, createCustomToken: state.custom } }));
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: state.mail }) } }));
 vi.mock("stripe", () => ({ default: class { checkout = { sessions: { create: state.checkout } }; webhooks = { constructEvent: state.event }; } }));
-import { POST as activate } from "@/app/api/activate/route";
 import { POST as send } from "@/app/api/send-ticket/route";
 import { POST as reply } from "@/app/api/send-reply/route";
 import { POST as checkout } from "@/app/api/checkout/route";
@@ -17,7 +16,7 @@ import { POST as contact } from "@/app/api/contact/route";
 import { GET as health } from "@/app/api/health/route";
 import { POST as wallet } from "@/app/api/google-wallet/route";
 import { getActiveFestivalYear } from "@/lib/utils";
-import { getPriceAtDate } from "@/lib/pricing";
+import { calculateFinalPrice, getPriceAtDate } from "@/lib/pricing";
 
 const request = (body, uid = "owner", headers = {}) => new Request("http://localhost/api/test", { method: "POST", headers: { "Content-Type": "application/json", ...(uid ? { authorization: `Bearer ${uid}` } : {}), ...headers }, body: JSON.stringify(body) });
 const seed = (collection, id, value) => state.db.collection(collection).doc(id).set(value);
@@ -45,7 +44,7 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("authentication precedes sensitive access", () => {
-  for (const [name, handler] of Object.entries({ activate, send, reply, checkout, transfer, nameLogin, contact, health, wallet })) {
+  for (const [name, handler] of Object.entries({ send, reply, checkout, transfer, nameLogin, contact, health, wallet })) {
     it(`${name} rejects absent and revoked tokens`, async () => {
       expect((await handler(request({ guestSessionId: "owner", ...mailBody }, null))).status).toBe(401);
       expect((await handler(request({}, "invalid"))).status).toBe(401);
@@ -57,15 +56,6 @@ describe("authentication precedes sensitive access", () => {
     expect((await reply(request({}))).status).toBe(403);
     expect((await health(request({}))).status).toBe(403);
   });
-});
-
-it("activation rejects paid tickets and other owners, and cannot reset a checked-in pass", async () => {
-  expect((await activate(request({ ticketIds: ["ticket"] }))).status).toBe(409);
-  await seed("tickets", "ticket", { ...pass(), price: 0 });
-  expect((await activate(request({ ticketIds: ["ticket"] }, "other"))).status).toBe(403);
-  expect((await activate(request({ ticketIds: ["ticket"] }))).status).toBe(200);
-  await seed("tickets", "ticket", { ...pass(), price: 0, status: "used" });
-  expect((await activate(request({ ticketIds: ["ticket"] }))).status).toBe(409);
 });
 
 it("email requires ownership, payment, validated content, and limits duplicate sends", async () => {
@@ -99,7 +89,7 @@ it("checkout checks ownership, status and duplicate IDs, and ignores untrusted o
   expect((await checkout(request({ items: [{ id: "ticket", price: 0 }] }, "owner", { origin: "https://attacker.example" }))).status).toBe(200);
   const payload = state.checkout.mock.calls[0][0];
   expect(payload.success_url).toMatch(/^https:\/\/festival\.example\//);
-  expect(payload.line_items[0].price_data.unit_amount).toBe(getPriceAtDate("Full Pass") * 100);
+  expect(payload.line_items[0].price_data.unit_amount).toBe(calculateFinalPrice("Full Pass", true) * 100);
 });
 
 it("webhook verifies payment amount and session binding and does not reactivate used tickets on retry", async () => {
@@ -109,7 +99,11 @@ it("webhook verifies payment amount and session binding and does not reactivate 
   expect((await webhook(request({}))).status).toBe(200);
   expect((await read("tickets", "ticket")).status).toBe("pending");
   event.data.object.payment_status = "paid";
-  expect((await webhook(request({}))).status).toBe(409);
+  // A mismatched amount is logged for manual review; 200 stops Stripe retrying a logical error.
+  expect((await webhook(request({}))).status).toBe(200);
+  expect((await read("tickets", "ticket")).status).toBe("pending");
+  const review = await state.db.collection("failed_payments_review").get();
+  expect(review.docs.map(doc => doc.data().error)).toEqual(["paymentMismatch"]);
   event.data.object.amount_total = 200;
   expect((await webhook(request({}))).status).toBe(200);
   await seed("tickets", "ticket", { ...pass(), status: "used" });

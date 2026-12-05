@@ -8,10 +8,6 @@ import { Music, Users, Sun, Star } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import LandingLoader from "@/components/LandingLoader";
 
-// Optional: For the ultimate blur-up loading effect, import your images at the top like this:
-// import photo1 from "@/public/gallery/photo-1.jpg";
-// Then use it in the component: <Image src={photo1} placeholder="blur" ... />
-
 export default function Home() {
   const t = useTranslations('Index');
   const tCommon = useTranslations('Common');
@@ -65,7 +61,6 @@ export default function Home() {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
       if (restartTimeoutRef.current) clearTimeout(restartTimeoutRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleLoaderComplete = () => {
@@ -343,7 +338,7 @@ export default function Home() {
                 <div className="flex gap-1 mb-4 md:mb-6">
                   {[...Array(5)].map((_, s) => <Star key={s} size={14} className="md:w-4 md:h-4 fill-salsa-pink text-salsa-pink" />)}
                 </div>
-                <p className="italic text-slate-600 text-base md:text-lg mb-6 md:mb-8 leading-relaxed font-medium flex-grow">"{review.text}"</p>
+                <p className="italic text-slate-600 text-base md:text-lg mb-6 md:mb-8 leading-relaxed font-medium flex-grow">&ldquo;{review.text}&rdquo;</p>
                 <div className="pt-4 md:pt-6 border-t border-slate-50 mt-auto">
                   <p className="font-black text-slate-900 text-xs md:text-sm uppercase tracking-widest">{review.name}</p>
                   <p className="text-[10px] md:text-[11px] text-salsa-pink font-bold mt-1 md:mt-1.5 uppercase tracking-widest">{review.role}</p>

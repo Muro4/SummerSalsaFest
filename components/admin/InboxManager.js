@@ -412,7 +412,7 @@ export default function InboxManager({ requests = [] }) {
                              </div>
                              <div className="flex-1 truncate pr-6 py-5 flex items-center text-sm">
                                <span className="font-bold text-slate-800">{t('lblPitch')}</span>
-                               <span className="text-slate-400 ml-2 text-xs font-medium">- "{item.pitch}"</span>
+                               <span className="text-slate-400 ml-2 text-xs font-medium">- &ldquo;{item.pitch}&rdquo;</span>
                              </div>
                              <div className="w-32 py-5 flex justify-center items-center">
                                <span className={`text-[10px] px-3 py-1 rounded-md uppercase font-black tracking-wider ${reqStatus === 'approved' ? 'bg-emerald-50 text-emerald-600' : reqStatus === 'declined' ? 'bg-red-50 text-red-500' : 'bg-amber-50 text-amber-600'}`}>
@@ -469,7 +469,7 @@ export default function InboxManager({ requests = [] }) {
                                 <span className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded ${reqStatus === 'approved' ? 'bg-emerald-50 text-emerald-600' : reqStatus === 'declined' ? 'bg-red-50 text-red-500' : 'bg-amber-50 text-amber-600'}`}>{getTranslatedStatus(reqStatus)}</span>
                                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{item.mainStyle}</span>
                              </div>
-                             <div className="text-xs text-slate-500 truncate pr-4 italic">"{item.pitch}"</div>
+                             <div className="text-xs text-slate-500 truncate pr-4 italic">&ldquo;{item.pitch}&rdquo;</div>
                            </div>
                          </div>
                        )
@@ -542,7 +542,7 @@ export default function InboxManager({ requests = [] }) {
                {view === 'questions' ? selectedItem.message : (
                   <div className="bg-slate-50 border border-gray-100 p-6 rounded-2xl">
                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">{t('lblPitch')}</p>
-                     <p className="italic text-slate-600">"{selectedItem.pitch}"</p>
+                     <p className="italic text-slate-600">&ldquo;{selectedItem.pitch}&rdquo;</p>
                   </div>
                )}
             </div>

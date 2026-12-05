@@ -6,8 +6,7 @@ import RoomModal from "@/components/rooms/RoomModal";
 import { BOARD_OPTIONS } from "@/lib/constants";
 import { ambassadorStayPrice, byRoomNumber, remainingTime, roomState, roomType } from "@/lib/rooms";
 import { isAttendeeName } from "@/lib/validation";
-
-const euro = value => `€${value.toFixed(2)}`;
+import { euro } from "@/lib/passes";
 
 // Bed glyphs: taken (pink tint), this attendee's hold (solid pink), free (dashed mint).
 function BedGlyph({ kind }) {

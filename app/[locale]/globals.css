@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-@import "tailwindcss";
-
 @theme {
   /* Brand Colors */
   --color-salsa-pink: #e84b8a;
@@ -17,7 +15,7 @@
   --font-montserrat: var(--font-montserrat);
 }
 
-/* CORRECT */
+/* Bulgarian has no Modak glyphs: fall back to Cyrillic Bebas. */
 .font-modak:lang(bg) {
   font-family: var(--font-bebas) !important;
   letter-spacing: 0.05em !important;

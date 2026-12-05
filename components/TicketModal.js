@@ -7,28 +7,9 @@ import { usePopup } from "@/components/PopupProvider";
 import { Trash2, Search, ArrowLeft, Send, CornerUpLeft, Mail, Loader2, X, CheckSquare, CheckCircle2, XCircle, Phone, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
+import { getPassStyle } from "@/lib/passes";
 
 // --- SHARED PASS STYLING ---
-const getPassBgColor = (type) => {
-   const t = (type || '').toLowerCase();
-   if (t.includes('full')) return 'bg-salsa-pink';
-   if (t.includes('party')) return 'bg-violet-600';
-   if (t.includes('day')) return 'bg-teal-300';
-   if (t.includes('free')) return 'bg-yellow-400';
-   return 'bg-gray-200';
-};
-
-const getPassTextColor = (type) => {
-   const t = (type || '').toLowerCase();
-   if (t.includes('day')) return 'text-teal-950';
-   if (t.includes('free')) return 'text-yellow-900';
-   if (t.includes('full') || t.includes('party')) return 'text-white';
-   return 'text-slate-900';
-};
-
-const getPassStyle = (type) => {
-   return `${getPassBgColor(type)} ${getPassTextColor(type)} border-transparent`;
-};
 
 const formatDate = (isoString) => {
   if (!isoString) return { date: "Valid", time: "Pass" };

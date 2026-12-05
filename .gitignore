@@ -56,3 +56,6 @@ ui-debug.log*
 
 .vercel
 .env*
+
+# Generated code dumps
+repomix-output*.xml

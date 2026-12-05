@@ -54,16 +54,18 @@ class Query {
     return ref;
   }
   where(field, operator, value) {
-    if (operator !== "==") throw new Error("Unsupported query");
-    return new Query(this.db, this.name, [...this.filters, [field, value]], this.maximum, this.cursor);
+    if (!["==", "in"].includes(operator)) throw new Error("Unsupported query");
+    const test = operator === "in" ? actual => value.includes(actual) : actual => actual === value;
+    return new Query(this.db, this.name, [...this.filters, [field, test]], this.maximum, this.cursor);
   }
+  async add(value) { const ref = this.doc(); await ref.set(value); return ref; }
   limit(maximum) { return new Query(this.db, this.name, this.filters, maximum, this.cursor); }
   orderBy() { return this; }
   startAfter(snapshot) { return new Query(this.db, this.name, this.filters, this.maximum, snapshot.id); }
   async get() {
     const docs = [...this.db.records.keys()].filter(path => path.startsWith(this.name + "/"))
       .map(path => this.db.snapshot(this.doc(path.split("/")[1])))
-      .filter(snap => snap.id > this.cursor && this.filters.every(([field, value]) => snap.data()[field] === value))
+      .filter(snap => snap.id > this.cursor && this.filters.every(([field, test]) => test(snap.data()[field])))
       .sort((a, b) => a.id.localeCompare(b.id)).slice(0, this.maximum);
     return { docs, size: docs.length, empty: !docs.length };
   }

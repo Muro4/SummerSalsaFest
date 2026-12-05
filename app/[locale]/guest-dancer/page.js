@@ -14,6 +14,7 @@ import HistoryTab from "@/components/ambassador/HistoryTab";
 import QuickInfo from "@/components/ambassador/QuickInfo";
 import { roomError } from "@/lib/room-client";
 import { getActiveFestivalYear } from "@/lib/utils";
+import { commissionFor } from "@/lib/passes";
 
 export default function AmbassadorDashboard() {
    const t = useTranslations('AmbassadorDashboard');
@@ -83,7 +84,6 @@ export default function AmbassadorDashboard() {
       setSubmitting(true);
       try {
          const ticketsPayload = groupRows.map(person => {
-            const commission = person.type === 'Full Pass' ? 10 : (person.type === 'Performers Pass' ? 5 : 0);
             return {
                userName: person.name,
                passType: person.type,
@@ -91,7 +91,7 @@ export default function AmbassadorDashboard() {
                roomId: person.roomId || null,
                draftId: String(person.id),
                attendeeEmail: (person.email || "").trim(),
-               commission: commission
+               commission: commissionFor(person.type)
             };
          });
 

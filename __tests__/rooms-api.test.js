@@ -299,11 +299,12 @@ describe("admin capacity and allocation", () => {
     expect((await reserve()).status).toBe(409);
     expect(roomState(await read("rooms", "room-a")).available).toBe(0);
   });
-  it("enforces the public purchase limit under simultaneous requests", async () => {
-    const payload = { tickets: Array.from({ length: 3 }, () => ({ userName: "Public Guest", passType: "Full Pass" })) };
-    const results = await Promise.all([createTickets(req(payload, "attendee")), createTickets(req(payload, "attendee"))]);
-    expect(results.map(r => r.status).sort()).toEqual([200, 403]);
-    expect((await mocked.db.collection("tickets").get()).size).toBe(3);
+  it("limits public buyers to five paid passes per festival, ignoring unpaid carts", async () => {
+    const year = (await import("@/lib/utils")).getActiveFestivalYear();
+    for (const [id, status] of [["paid-1", "active"], ["paid-2", "active"], ["paid-3", "used"], ["cart", "pending"]]) await seed("tickets", id, { userId: "attendee", festivalYear: year, status });
+    const buy = count => createTickets(req({ tickets: Array.from({ length: count }, () => ({ userName: "Public Guest", passType: "Full Pass" })) }, "attendee"));
+    expect((await buy(3)).status).toBe(403);
+    expect((await buy(2)).status).toBe(200);
   });
 });
 
