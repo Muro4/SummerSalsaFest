@@ -39,10 +39,11 @@ export async function POST(req) {
         
         const tickets = await tx.getAll(...checkout.ticketIds.map(ticketId => adminDb.collection("tickets").doc(ticketId)));
         for (const ticket of tickets) {
-          // Delete abandoned pending tickets so they don't count towards the user's limit
-          if (ticket.exists && ticket.data().status === "pending") {
-            tx.delete(ticket.ref);
-          }
+          // Delete abandoned tickets, unless the buyer has since started a newer checkout for them.
+          const data = ticket.data();
+          if (!ticket.exists || data.status !== "pending" || data.pendingCheckoutId !== id) continue;
+          tx.delete(ticket.ref);
+          if (data.ticketID) tx.delete(adminDb.collection("ticket_codes").doc(data.ticketID));
         }
         tx.update(ref, { status: "expired", updatedAt: new Date().toISOString() });
       });

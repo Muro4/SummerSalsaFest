@@ -13,7 +13,6 @@ const STAFF_PASSES = [...PUBLIC_PASSES, "Performers Pass", "Free Full Pass", "Fr
 export async function POST(req) {
   try {
     const actor = await authenticate(req);
-    if (actor.anonymous) throw new ApiError("unauthorized", 401);
 
     const { tickets, isAmbassadorRegistration } = await requestBody(req);
     const staff = ["ambassador", "superadmin"].includes(actor.role);
@@ -82,9 +81,7 @@ export async function POST(req) {
           code = generateTicketID();
           if (codes.has(code)) continue;
           const ref = adminDb.collection("ticket_codes").doc(code);
-          const reservation = await tx.get(ref);
-          const legacy = await tx.get(adminDb.collection("tickets").where("ticketID", "==", code).limit(1));
-          if (!reservation.exists && legacy.empty) { unique = true; item.codeRef = ref; }
+          if (!(await tx.get(ref)).exists) { unique = true; item.codeRef = ref; }
         }
         if (!unique) throw new ApiError("serverError", 503);
         item.code = code;

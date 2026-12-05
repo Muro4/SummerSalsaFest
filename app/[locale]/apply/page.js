@@ -2,14 +2,14 @@
 import { useEffect, useState } from "react";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { useRouter, Link } from "@/routing"; // THE FIX: Custom routing
+import { useRouter, Link } from "@/routing";
 import Navbar from "@/components/Navbar";
 import { usePopup } from "@/components/PopupProvider";
-import { 
-  Loader2, ArrowLeft, Send, Phone, 
+import {
+  Loader2, ArrowLeft, Send, Phone,
   MessageSquare, AtSign, Mail
 } from "lucide-react";
-import { useTranslations } from 'next-intl'; // THE FIX: Translations
+import { useTranslations } from 'next-intl';
 
 export default function ApplyPage() {
   const t = useTranslations('Apply');
@@ -34,9 +34,10 @@ export default function ApplyPage() {
 
   useEffect(() => {
     const unsub = auth.onAuthStateChanged(async (currentUser) => {
-      if (currentUser) {
+      // Anonymous sessions are not accounts and cannot apply.
+      if (currentUser && !currentUser.isAnonymous) {
         setUser(currentUser);
-        
+
         // Auto-fill email, but keep it editable
         setFormData(prev => ({ ...prev, email: currentUser.email || "" }));
 
@@ -44,7 +45,7 @@ export default function ApplyPage() {
           // Check if already an approved ambassador
           const userDoc = await getDoc(doc(db, "users", currentUser.uid));
           if (userDoc.exists() && (userDoc.data().role === 'ambassador' || userDoc.data().role === 'superadmin')) {
-             router.push("/account"); 
+             router.push("/account");
              return;
           }
 
@@ -58,7 +59,7 @@ export default function ApplyPage() {
         } catch (err) {
           console.warn("Permission restricted for checking requests, bypassing...", err.message);
         }
-        
+
         setLoading(false);
       } else {
         router.push("/login");
@@ -143,16 +144,17 @@ export default function ApplyPage() {
         status: "pending",
         createdAt: new Date().toISOString()
       });
-      
-      showPopup({ 
-        type: "success", 
-        title: t('popupSuccessTitle'), 
-        message: t('popupSuccessMsg'), 
+
+      showPopup({
+        type: "success",
+        title: t('popupSuccessTitle'),
+        message: t('popupSuccessMsg'),
         confirmText: t('btnBackAccount'),
         onConfirm: () => router.push("/account")
       });
     } catch (err) {
-      showPopup({ type: "error", title: t('popupFailTitle'), message: err.message, confirmText: t('btnClose') });
+      console.error("Application failed:", err);
+      showPopup({ type: "error", title: t('popupFailTitle'), message: t('popupFailMsg'), confirmText: t('btnClose') });
       setSubmitting(false);
     }
   };
@@ -164,7 +166,7 @@ export default function ApplyPage() {
       <Navbar />
 
       <div className="max-w-3xl mx-auto px-6">
-        
+
         {/* Back Button */}
         <Link href="/account" className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-900 transition-colors mb-8">
           <ArrowLeft size={16} /> {t('btnBackAccount')}
@@ -181,17 +183,17 @@ export default function ApplyPage() {
           <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-salsa-pink via-violet-500 to-teal-400"></div>
 
           <div className="space-y-6">
-            
+
             {/* Tag & Phone Row */}
             <div className="grid md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('lblTag')}</label>
                 <div className="relative flex items-center">
                   <AtSign className="absolute left-4 text-slate-400" size={16} />
-                  <input 
+                  <input
                     type="text" name="guestDancerTag" placeholder={t('placeholderTag')}
                     maxLength={20}
-                    value={formData.guestDancerTag} 
+                    value={formData.guestDancerTag}
                     onChange={handleInputChange}
                     onBlur={handleBlur}
                     autoComplete="off"
@@ -207,10 +209,10 @@ export default function ApplyPage() {
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('lblPhone')}</label>
                 <div className="relative flex items-center">
                   <Phone className="absolute left-4 text-slate-400" size={16} />
-                  <input 
+                  <input
                     type="tel" name="phone" placeholder={t('placeholderPhone')}
                     maxLength={20}
-                    value={formData.phone} 
+                    value={formData.phone}
                     onChange={handleInputChange}
                     onBlur={handleBlur}
                     inputMode="tel"
@@ -227,7 +229,7 @@ export default function ApplyPage() {
               <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('lblEmail')}</label>
               <div className="relative flex items-center">
                 <Mail className="absolute left-4 text-slate-400" size={16} />
-                <input 
+                <input
                   type="email" name="email" placeholder={t('placeholderEmail')}
                   maxLength={50}
                   value={formData.email}
@@ -259,8 +261,8 @@ export default function ApplyPage() {
                       setErrors(prev => ({ ...prev, mainStyle: "" }));
                     }}
                     className={`flex-1 py-3.5 px-4 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all duration-300 border cursor-pointer
-                      ${formData.mainStyle === style 
-                        ? 'border-salsa-pink bg-salsa-pink text-white shadow-md' 
+                      ${formData.mainStyle === style
+                        ? 'border-salsa-pink bg-salsa-pink text-white shadow-md'
                         : 'border-gray-200 bg-transparent text-slate-400 hover:border-slate-300 hover:text-slate-600'
                       }`}
                   >
@@ -281,10 +283,10 @@ export default function ApplyPage() {
               </div>
               <div className="relative w-full">
                 <MessageSquare className="absolute left-4 top-4 text-slate-400" size={16} />
-                <textarea 
+                <textarea
                   name="motivation" placeholder={t('placeholderMotivation')}
                   maxLength={300}
-                  value={formData.motivation} 
+                  value={formData.motivation}
                   onChange={handleInputChange}
                   onBlur={handleBlur}
                   inputMode="text"
@@ -296,7 +298,7 @@ export default function ApplyPage() {
             </div>
 
             {/* Submit Button */}
-            <button 
+            <button
               type="submit"
               disabled={submitting}
               className="w-full bg-slate-900 text-white p-5 rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-salsa-pink hover:shadow-lg hover:shadow-salsa-pink/20 transition-all duration-300 cursor-pointer flex items-center justify-center gap-2 mt-4 disabled:opacity-50"

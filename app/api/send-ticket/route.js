@@ -21,7 +21,6 @@ export async function POST(req) {
     const admin = ["admin", "superadmin"].includes(actor.role);
     if (ticket.userId !== actor.uid && !admin) throw new ApiError("forbidden", 403);
     if (!["active", "used"].includes(ticket.status)) throw new ApiError("paymentRequired", 409);
-    if (actor.anonymous && email !== ticket.guestEmail?.toLowerCase()) throw new ApiError("forbidden", 403);
 
     // A transactional lease bounds retries and concurrent sends for a ticket.
     const guard = adminDb.collection("ticket_email_guards").doc(id);

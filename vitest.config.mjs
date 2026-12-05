@@ -16,6 +16,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // next-intl imports "next/navigation" without an extension, which Node's ESM loader rejects.
+    server: { deps: { inline: ['next-intl'] } },
     alias: {
       'server-only': path.resolve(__dirname, './__tests__/helpers/server-only.js'),
       '@': path.resolve(__dirname, './')

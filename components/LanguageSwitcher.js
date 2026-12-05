@@ -27,7 +27,7 @@ export default function LanguageSwitcher({ isTransparent }) {
         {/* EN / UK Flag */}
         <div className="flex-1 flex justify-center items-center">
           <img 
-            src="https://flagcdn.com/gb.svg" 
+            src="/flags/gb.svg" 
             alt="EN" 
             className={`rounded-full object-cover transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
               locale === 'en' 
@@ -40,7 +40,7 @@ export default function LanguageSwitcher({ isTransparent }) {
         {/* BG / Bulgaria Flag */}
         <div className="flex-1 flex justify-center items-center">
           <img 
-            src="https://flagcdn.com/bg.svg" 
+            src="/flags/bg.svg" 
             alt="BG" 
             className={`rounded-full object-cover transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
               locale === 'bg' 

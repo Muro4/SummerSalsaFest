@@ -17,19 +17,8 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
-import { getPassStyle } from "@/lib/passes";
-
-// --- UTILS ---
-
-const formatDate = (isoString) => {
-  if (!isoString) return { date: "Valid", time: "Pass" };
-  const d = new Date(isoString);
-  if (isNaN(d)) return { date: "Valid", time: "Pass" };
-  return {
-    date: d.toLocaleDateString('en-GB'),
-    time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  };
-};
+import { getPassStyle, passLabel, ticketDate } from "@/lib/passes";
+import { getActiveFestivalYear } from "@/lib/utils";
 
 export default function AccountPage() {
   const t = useTranslations('Account');
@@ -47,7 +36,7 @@ export default function AccountPage() {
 
   const [resetCooldown, setResetCooldown] = useState(0);
 
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
+  const [selectedYear, setSelectedYear] = useState(getActiveFestivalYear().toString());
 
   const [ticketSearch, setTicketSearch] = useState("");
   const [passFilter, setPassFilter] = useState("all");
@@ -58,19 +47,9 @@ export default function AccountPage() {
   const router = useRouter();
   const { showPopup } = usePopup();
 
-  // Helper to translate internal DB pass names for the UI
-  const translatePassDisplay = (type) => {
-    const typeLower = (type || '').toLowerCase();
-    if (typeLower.includes('full')) return t('passFull');
-    if (typeLower.includes('party')) return t('passParty');
-    if (typeLower.includes('day')) return t('passDay');
-    if (typeLower.includes('free')) return t('passFree');
-    return type;
-  };
-
   // --- VALIDATION LOGIC ---
-  const isValidNameStr = (str) => /^[a-zA-Z\u00C0-\u024F\s\-']+$/.test(str);
-  const isValidAmbTagStr = (str) => /^[a-zA-Z0-9\u00C0-\u024F\s\-']+$/.test(str);
+  const isValidNameStr = (str) => /^[\p{L}\s\-']+$/u.test(str);
+  const isValidAmbTagStr = (str) => /^[\p{L}\p{N}\s\-']+$/u.test(str);
   const isWithinWordLimit = (str) => str.trim().split(/\s+/).length <= 5;
 
   const isNameInvalid = editNameValue.length > 0 && (!isValidNameStr(editNameValue) || !isWithinWordLimit(editNameValue));
@@ -92,7 +71,7 @@ export default function AccountPage() {
   useEffect(() => {
     let unsubTickets = () => { };
     const unsubAuth = auth.onAuthStateChanged(async (user) => {
-      if (user) {
+      if (user && !user.isAnonymous) {
         const uDoc = await getDoc(doc(db, "users", user.uid));
         if (uDoc.exists()) {
           const profile = uDoc.data();
@@ -108,9 +87,8 @@ export default function AccountPage() {
           console.warn("Could not fetch request status:", err.message);
         }
 
-        // FEATURE FIX: We removed `where("status", "==", "active")` so we get ALL tickets!
         const q = query(collection(db, "tickets"), where("userId", "==", user.uid));
-        
+
         unsubTickets = onSnapshot(q, (snap) => {
           setTickets(snap.docs.map(d => ({ id: d.id, ...d.data() })));
           setLoading(false);
@@ -131,7 +109,7 @@ export default function AccountPage() {
       setUserData(prev => ({ ...prev, displayName: editNameValue.trim() }));
       setIsEditingName(false);
       showPopup({ type: "success", title: t('popSaveTitle'), message: t('popSaveNameMsg'), confirmText: t('popDoneBtn') });
-    } catch (e) { showPopup({ type: "error", title: t('popErrTitle'), message: e.message, confirmText: t('popCloseBtn') }); }
+    } catch { showPopup({ type: "error", title: t('popErrTitle'), message: t('popErrMsg'), confirmText: t('popCloseBtn') }); }
     setLoading(false);
   };
 
@@ -143,16 +121,16 @@ export default function AccountPage() {
       setUserData(prev => ({ ...prev, ambassadorDisplayName: editAmbNameValue.trim() }));
       setIsEditingAmbName(false);
       showPopup({ type: "success", title: t('popSaveTitle'), message: t('popSaveAmbMsg'), confirmText: t('popDoneBtn') });
-    } catch (e) { showPopup({ type: "error", title: t('popErrTitle'), message: e.message, confirmText: t('popCloseBtn') }); }
+    } catch { showPopup({ type: "error", title: t('popErrTitle'), message: t('popErrMsg'), confirmText: t('popCloseBtn') }); }
     setLoading(false);
   };
 
   const handleResetPassword = async () => {
     try {
-      await sendPasswordResetEmail(auth, userData.email);
+      await sendPasswordResetEmail(auth, auth.currentUser.email);
       setResetCooldown(60);
       showPopup({ type: "success", title: t('popResetTitle'), message: t('popResetMsg'), confirmText: t('popGotItBtn') });
-    } catch (e) { showPopup({ type: "error", title: t('popErrTitle'), message: e.message, confirmText: t('popCloseBtn') }); }
+    } catch { showPopup({ type: "error", title: t('popErrTitle'), message: t('popErrMsg'), confirmText: t('popCloseBtn') }); }
   };
 
   const handleSignOut = () => {
@@ -163,6 +141,7 @@ export default function AccountPage() {
   };
 
   const filteredTickets = tickets.filter(ticket =>
+    ticket.status !== "pending" &&
     ticket.festivalYear?.toString() === selectedYear &&
     (passFilter === "all" || ticket.passType === passFilter) &&
     (ticket.userName?.toLowerCase().includes(ticketSearch.toLowerCase()) || ticket.ticketID?.toLowerCase().includes(ticketSearch.toLowerCase()))
@@ -261,7 +240,7 @@ export default function AccountPage() {
                 {filteredTickets.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-4 md:gap-8">
                     {filteredTickets.map(ticket => (
-                      <div key={ticket.id} onClick={() => setFullScreenTicket(ticket)} 
+                      <div key={ticket.id} onClick={() => setFullScreenTicket(ticket)}
                            // VISUAL UPDATE: Apply opacity/grayscale if ticket is not active
                            className={`bg-white rounded-[2rem] md:rounded-[2.5rem] border border-gray-200 flex flex-col sm:flex-row shadow-[0_10px_30px_rgb(0,0,0,0.04)] overflow-hidden hover:border-slate-900 hover:shadow-[0_20px_40px_rgba(0,0,0,0.08)] hover:-translate-y-1 transition-all duration-500 group h-full cursor-pointer relative ${ticket.status !== 'active' ? 'opacity-70 grayscale-[0.5]' : ''}`}>
 
@@ -278,33 +257,30 @@ export default function AccountPage() {
                         {/* RIGHT SIDE: STRICT 70% WIDTH */}
                         <div className="w-full sm:w-[70%] p-5 md:p-8 flex flex-col justify-center relative bg-white min-w-0">
                           <div className="absolute top-0 right-0 w-24 h-24 bg-salsa-mint/5 rounded-full blur-2xl -mr-8 -mt-8 pointer-events-none group-hover:bg-salsa-pink/5 transition-colors"></div>
-                          
+
                           {/* BADGE WRAPPER WITH STATUS */}
                           <div className="mb-2 md:mb-3 relative z-10 flex flex-wrap gap-2 items-center">
                             <span className={`text-[10px] md:text-[11px] font-sans font-black px-4 md:px-5 py-1.5 md:py-2 rounded-full uppercase tracking-widest shadow-sm inline-block ${getPassStyle(ticket.passType)}`}>
-                              {translatePassDisplay(ticket.passType)}
+                              {passLabel(ticket.passType, t)}
                             </span>
-                            
-                            {/* NEW: STATUS LABEL */}
+
                             <span className={`text-[9px] md:text-[10px] font-sans font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-sm border ${
-                                ticket.status === 'active' 
-                                  ? 'bg-emerald-50 text-emerald-600 border-emerald-200' 
-                                  : ticket.status === 'pending'
-                                  ? 'bg-amber-50 text-amber-600 border-amber-200'
+                                ticket.status === 'active'
+                                  ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
                                   : 'bg-gray-100 text-gray-500 border-gray-200'
                             }`}>
-                              {ticket.status === 'active' ? 'Active' : (ticket.status === 'pending' ? 'Pending' : 'Used / Scanned')}
+                              {ticket.status === 'active' ? t('statusActive') : t('statusUsed')}
                             </span>
                           </div>
-                          
+
                           <h3 className="text-xl md:text-3xl font-black text-slate-900 uppercase tracking-tighter leading-[1.1] mb-1 relative z-10 truncate transition-colors">{ticket.userName}</h3>
                           <p className="font-mono text-gray-500 text-xs md:text-sm font-bold tracking-widest uppercase mb-4 md:mb-6 relative z-10">{t('lblId')} {ticket.ticketID}</p>
                           <div className="flex flex-row flex-wrap items-center gap-4 pt-4 border-t border-gray-100 mt-auto relative z-10">
                             <div className="flex items-center gap-1.5 md:gap-2 text-[10px] md:text-[11px] font-bold text-slate-500 uppercase tracking-widest">
-                              <Calendar size={14} className="text-slate-400 transition-colors shrink-0" /> {formatDate(ticket.purchaseDate).date}
+                              <Calendar size={14} className="text-slate-400 transition-colors shrink-0" /> {ticketDate(ticket.purchaseDate).date}
                             </div>
                             <div className="flex items-center gap-1.5 md:gap-2 text-[10px] md:text-[11px] font-bold text-slate-500 uppercase tracking-widest">
-                              <Clock size={14} className="text-slate-400 transition-colors shrink-0" /> {formatDate(ticket.purchaseDate).time}
+                              <Clock size={14} className="text-slate-400 transition-colors shrink-0" /> {ticketDate(ticket.purchaseDate).time}
                             </div>
                           </div>
                         </div>

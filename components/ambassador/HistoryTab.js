@@ -9,7 +9,7 @@ import CustomDropdown from "@/components/CustomDropdown";
 import { generateYearOptions } from "@/lib/constants";
 import { nameChangeCount, nameChangeFees, nameChangePolicy } from "@/lib/name-change";
 import { getNow } from "@/lib/utils";
-import { getPassStyle, euro } from "@/lib/passes";
+import { getPassStyle, passLabel, euro } from "@/lib/passes";
 
 // Spacing, type and radii in this view follow a 4-point scale:
 // spacing 4/8/12/16/24/32, type 12/16/20/24/36, radii 8/12/16/24.
@@ -61,14 +61,6 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedY
       .sort((a, b) => Number(b) - Number(a))
       .map(year => ({ label: `SSF ${year}`, value: year, isPill: true, colorClass: "bg-slate-100 text-slate-600" }));
 
-   const translatePassDisplay = (type) => {
-      const typeLower = (type || "").toLowerCase();
-      if (typeLower.includes("free")) return t("passFree");
-      if (typeLower.includes("performers")) return t("passPerformers");
-      if (typeLower.includes("full")) return t("passFull");
-      return type;
-   };
-
    const search = searchQuery.toLowerCase();
    const filteredHistory = paidTickets.filter(ticket => {
       const matchesYear = String(ticket.festivalYear) === String(selectedYear);
@@ -102,7 +94,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedY
       return (
          <span title={label} className={`inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-xs font-bold uppercase tracking-wider shadow-sm ${getPassStyle(ticket.passType)}`}>
             <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ring-2 ring-white/80 ${STATUS_DOTS[status]}`} />
-            {translatePassDisplay(ticket.passType)}
+            {passLabel(ticket.passType, t)}
             <span className="sr-only">({label})</span>
          </span>
       );

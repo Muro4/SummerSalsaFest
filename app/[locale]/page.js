@@ -1,12 +1,13 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Button from "@/components/Button";
 import Image from "next/image";
-import { Music, Users, Sun, Star } from "lucide-react";
+import { Music, Users, Sun } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import LandingLoader from "@/components/LandingLoader";
+import { getActiveFestivalYear } from "@/lib/utils";
 
 export default function Home() {
   const t = useTranslations('Index');
@@ -21,23 +22,6 @@ export default function Home() {
   const [hoveredFeature, setHoveredFeature] = useState(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
-  // Refs for auto-scrolling
-  const scrollContainerRef = useRef(null);
-  const animationRef = useRef(null);
-  const restartTimeoutRef = useRef(null);
-  const isManuallyScrollingRef = useRef(false);
-  const scrollAccumulator = useRef(0);
-
-  const reviews = [
-    { name: "Maria S.", role: "Professional Dancer", text: "The energy in Varna is unmatched. I've been to festivals in Berlin, but the beach workshops here are unique!" },
-    { name: "Ivan K.", role: "Salsa Enthusiast", text: "Best organization I've seen in years. The group registration made it so easy for our dance school." },
-    { name: "Sofia R.", role: "Student", text: "Sunset parties and high-quality workshops. I learned more in 3 days than in 3 months!" },
-    { name: "Luca M.", role: "Instructor", text: "A top-tier event. The venue is spectacular and the music is 10/10." },
-    { name: "Elena V.", role: "Beginner", text: "I was nervous to start, but the community here is so welcoming. Can't wait for the next one!" },
-    { name: "Alex B.", role: "Advanced Lead", text: "The quality of the leads in Varna is amazing. Great social dancing all night." },
-    { name: "Katarina D.", role: "Follower", text: "V University is a great venue. Easy access and beautiful views." },
-  ];
-
   const features = [
     { title: t('features.artistsTitle'), desc: t('features.artistsDesc'), icon: Music },
     { title: t('features.beachTitle'), desc: t('features.beachDesc'), icon: Sun },
@@ -45,8 +29,7 @@ export default function Home() {
   ];
 
   useEffect(() => {
-    const d = new Date();
-    const calculatedYear = d.getMonth() > 7 ? d.getFullYear() + 1 : d.getFullYear();
+    const calculatedYear = getActiveFestivalYear();
     setFestivalYear(calculatedYear);
     setEditionNumber(calculatedYear - 2011);
     
@@ -54,51 +37,12 @@ export default function Home() {
     if (!hasSeenLoader) {
       setShowLoader(true);
     }
-
-    startAutoScroll();
-
-    return () => {
-      if (animationRef.current) cancelAnimationFrame(animationRef.current);
-      if (restartTimeoutRef.current) clearTimeout(restartTimeoutRef.current);
-    };
   }, []);
 
-  const handleLoaderComplete = () => {
+  const handleLoaderComplete = useCallback(() => {
     setShowLoader(false);
     sessionStorage.setItem("hasSeenSalsaLoader", "true");
-  };
-
-  const startAutoScroll = () => {
-    const scroll = () => {
-      if (scrollContainerRef.current && !isManuallyScrollingRef.current) {
-        const isMobile = window.innerWidth < 768;
-        const speed = isMobile ? 0.4 : 0.15;
-        scrollAccumulator.current += speed;
-
-        if (scrollAccumulator.current >= 1) {
-          scrollContainerRef.current.scrollLeft += Math.floor(scrollAccumulator.current);
-          scrollAccumulator.current -= Math.floor(scrollAccumulator.current);
-        }
-
-        const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
-        if (scrollLeft + clientWidth >= scrollWidth - 1) {
-          scrollContainerRef.current.scrollLeft = 0;
-        }
-      }
-      animationRef.current = requestAnimationFrame(scroll);
-    };
-
-    if (animationRef.current) cancelAnimationFrame(animationRef.current);
-    animationRef.current = requestAnimationFrame(scroll);
-  };
-
-  const stopAutoScrollAndScheduleRestart = () => {
-    isManuallyScrollingRef.current = true;
-    if (restartTimeoutRef.current) clearTimeout(restartTimeoutRef.current);
-    restartTimeoutRef.current = setTimeout(() => {
-      isManuallyScrollingRef.current = false;
-    }, 5000);
-  };
+  }, []);
 
   return (
     <main className="min-h-screen bg-white font-montserrat overflow-x-hidden">
@@ -322,37 +266,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. REVIEWS */}
-      <section className="py-20 md:py-32 bg-slate-50 relative overflow-hidden">
-        <div className="text-center mb-10 md:mb-16 px-6 relative z-10">
-          <span className="text-salsa-pink font-black text-[10px] md:text-[11px] uppercase tracking-[0.4em]">{t('reviews.heading')}</span>
-          <h2 className="font-bebas tracking-wide text-5xl md:text-6xl mt-4 text-slate-900">{t('reviews.subheading')}</h2>
-        </div>
-
-        <div
-          className="relative max-w-[100vw] mx-auto group"
-        >
-          <div ref={scrollContainerRef} className="flex gap-4 md:gap-8 px-4 md:px-[15vw] overflow-x-auto hide-scrollbar py-6 md:py-10 pb-10 md:pb-14">
-            {[...reviews, ...reviews, ...reviews].map((review, i) => (
-              <div key={i} className="shrink-0 w-[280px] sm:w-[350px] md:w-[400px] bg-white p-6 md:p-10 rounded-[2rem] md:rounded-[2.5rem] border border-slate-100 shadow-xl shadow-slate-200/50 flex flex-col cursor-pointer transition-transform hover:-translate-y-2 duration-300">
-                <div className="flex gap-1 mb-4 md:mb-6">
-                  {[...Array(5)].map((_, s) => <Star key={s} size={14} className="md:w-4 md:h-4 fill-salsa-pink text-salsa-pink" />)}
-                </div>
-                <p className="italic text-slate-600 text-base md:text-lg mb-6 md:mb-8 leading-relaxed font-medium flex-grow">&ldquo;{review.text}&rdquo;</p>
-                <div className="pt-4 md:pt-6 border-t border-slate-50 mt-auto">
-                  <p className="font-black text-slate-900 text-xs md:text-sm uppercase tracking-widest">{review.name}</p>
-                  <p className="text-[10px] md:text-[11px] text-salsa-pink font-bold mt-1 md:mt-1.5 uppercase tracking-widest">{review.role}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="absolute top-0 left-0 w-[10vw] h-full bg-gradient-to-r from-slate-50 to-transparent z-10 pointer-events-none hidden md:block"></div>
-          <div className="absolute top-0 right-0 w-[10vw] h-full bg-gradient-to-l from-slate-50 to-transparent z-10 pointer-events-none hidden md:block"></div>
-        </div>
-      </section>
-
-      {/* 5. CALL TO ACTION */}
+      {/* 4. CALL TO ACTION */}
       <section className="py-24 md:py-32 px-4 md:px-6 text-center bg-salsa-mint/50 text-slate-900">
         <h2 className="font-bebas tracking-wide text-6xl md:text-8xl mb-6 md:mb-8 leading-none">{t('cta.title')}</h2>
         <p className="max-w-xl mx-auto mb-10 md:mb-12 text-lg md:text-xl font-medium opacity-80 leading-relaxed text-slate-700 px-4">

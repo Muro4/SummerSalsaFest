@@ -1,13 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Modak } from "next/font/google";
-
-const modak = Modak({ 
-  weight: "400", 
-  subsets: ["latin"],
-  display: "swap" 
-});
 
 const words = ["SUMMER", "SALSA", "FEST"];
 
@@ -27,9 +20,9 @@ export default function LandingLoader({ onComplete }) {
         setWordIndex(i);
 
         const wordLength = words[i].length;
-        const staggerTotalTime = (wordLength - 1) * 50; 
-        const animationDuration = 200; 
-        const pauseTime = 300; 
+        const staggerTotalTime = (wordLength - 1) * 50;
+        const animationDuration = 200;
+        const pauseTime = 300;
 
         const totalWait = staggerTotalTime + animationDuration + pauseTime;
 
@@ -72,15 +65,15 @@ export default function LandingLoader({ onComplete }) {
     <>
       <div
         className={`fixed inset-0 z-[9999] flex items-center justify-center transition-all duration-[800ms] ease-[cubic-bezier(0.7,0,0.3,1)] ${
-          isRevealed 
-            ? "scale-[1.5] opacity-0 pointer-events-none" 
+          isRevealed
+            ? "scale-[1.5] opacity-0 pointer-events-none"
             : "scale-100 opacity-100"
         }`}
         style={{ backgroundColor: "#e84b8a" }} /* Salsa Pink Background */
       >
         <h1
           key={wordIndex}
-          className={`${modak.className} text-white text-[7vw] leading-none uppercase text-center flex justify-center overflow-hidden py-4 tracking-wide`}
+          className={`font-modak text-white text-[7vw] leading-none uppercase text-center flex justify-center overflow-hidden py-4 tracking-wide`}
         >
           {currentWord.split("").map((char, index) => (
             <span

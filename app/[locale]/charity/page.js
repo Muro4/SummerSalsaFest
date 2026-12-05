@@ -1,7 +1,10 @@
+import { pageMetadata } from "@/lib/metadata";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useTranslations } from 'next-intl';
 import { Heart, ExternalLink, CreditCard, Info, PartyPopper } from "lucide-react";
+
+export const generateMetadata = pageMetadata("charity");
 
 export default function CharityPage() {
   const t = useTranslations('Charity');
@@ -10,20 +13,20 @@ export default function CharityPage() {
   return (
     <main className="min-h-screen flex flex-col bg-salsa-white font-montserrat">
       <Navbar />
-      
+
       <div className="flex-grow max-w-7xl mx-auto px-4 md:px-6 w-full pt-32 md:pt-40 pb-24">
-        
+
         {/* Featured Event Banner */}
         {/* Featured Event Banner */}
 <div className="flex justify-center mb-16 animate-in zoom-in duration-700">
-  <a 
-    href="https://fb.me/e/a1P1mLeae" 
-    target="_blank" 
+  <a
+    href="https://fb.me/e/a1P1mLeae"
+    target="_blank"
     rel="noopener noreferrer"
     className="group relative overflow-hidden flex items-center gap-3 bg-slate-900 text-white px-8 py-4 md:px-10 md:py-5 rounded-full shadow-[0_10px_40px_rgba(0,0,0,0.15)] hover:shadow-[0_0_40px_rgba(244,114,182,0.4)] hover:-translate-y-1 transition-all duration-300 border-2 border-transparent hover:border-salsa-pink/50"
   >
     <div className="absolute inset-0 bg-gradient-to-r from-salsa-pink via-violet-500 to-salsa-pink opacity-20 group-hover:opacity-100 transition-opacity duration-500 blur-xl"></div>
-    
+
     <div className="relative z-10 flex items-center gap-3">
       <PartyPopper size={24} className="text-salsa-pink group-hover:animate-bounce" />
       <span className="font-bebas text-xl md:text-2xl tracking-widest uppercase mt-1">
@@ -45,7 +48,7 @@ export default function CharityPage() {
           <p className="text-salsa-pink text-sm md:text-base font-black uppercase tracking-[0.2em] mb-8">
             {t('subtitle')}
           </p>
-          
+
           <div className="max-w-3xl space-y-6 text-slate-600 font-medium text-sm md:text-base leading-relaxed">
             <p className="text-lg md:text-xl font-bold text-slate-900">{t('p1')}</p>
             <p>{t('p2')}</p>
@@ -61,7 +64,7 @@ export default function CharityPage() {
               <h3 className="font-bebas text-2xl md:text-3xl tracking-wide text-slate-900 uppercase mb-4 line-clamp-2">
                 {cause.name}
               </h3>
-              
+
               <div className="flex-grow">
                 {cause.details && (
                   <div className="flex items-start gap-3 mt-2 text-slate-600 bg-gray-50 p-4 rounded-xl text-xs md:text-sm font-semibold break-all">
@@ -72,9 +75,9 @@ export default function CharityPage() {
               </div>
 
               {cause.link && (
-                <a 
-                  href={cause.link} 
-                  target="_blank" 
+                <a
+                  href={cause.link}
+                  target="_blank"
                   rel="noopener noreferrer"
                   className="mt-6 flex items-center justify-center gap-2 w-full py-3.5 bg-slate-900 text-white font-black text-[10px] md:text-[11px] uppercase tracking-widest rounded-xl hover:bg-salsa-pink transition-colors"
                 >
@@ -83,7 +86,7 @@ export default function CharityPage() {
               )}
             </div>
           ))}
-          
+
           {/* And Many Others Placeholder Card */}
           <div className="bg-salsa-mint/5 p-6 md:p-8 rounded-[2rem] border-2 border-dashed border-salsa-mint/30 flex flex-col items-center justify-center text-center h-full min-h-[220px]">
              <Heart size={32} className="text-salsa-mint mb-4 opacity-50" />

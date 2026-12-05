@@ -3,15 +3,14 @@
 import { useState, useEffect } from "react";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
-import { collection, query, where, getDocs, doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { useRouter } from "@/routing";
 import Navbar from "@/components/Navbar";
 import AuthModal from "@/components/AuthModal";
 import { usePopup } from "@/components/PopupProvider";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from 'next-intl';
-import { getPriceAtDate, pricingTable, isSalesOpen } from "@/lib/pricing";
-import { getActiveFestivalYear } from "@/lib/utils";
+import { ON_SITE_FULL_PASS, getPriceAtDate, pricingTable, isSalesOpen } from "@/lib/pricing";
 
 export default function TicketPage() {
   const t = useTranslations('Tickets');
@@ -67,71 +66,39 @@ export default function TicketPage() {
     return () => unsub();
   }, []);
 
-  /* Check limits and submit the ticket payload */
+  /* Submit the pass; the server checks sales status and the 5-pass limit. */
+  const showLimitPopup = () => showPopup({
+    type: "info",
+    title: t('limitTitle'),
+    message: t('limitMsgUser'),
+    confirmText: t('applyBtn'),
+    cancelText: t('cancelBtn'),
+    onConfirm: () => router.push("/apply")
+  });
+
   const executeCheckout = async () => {
     setLoading(true);
     try {
-      // 1. Check purchase limits for authenticated users
-      if (auth.currentUser) {
-        // PHASE 3 FIX: Removed hardcoded year. Also removed ambassador bypass logic.
-        // We only count 'active' or 'used' tickets towards the limit.
-        const q = query(
-          collection(db, "tickets"),
-          where("userId", "==", auth.currentUser.uid),
-          where("festivalYear", "==", getActiveFestivalYear()),
-          where("status", "in", ["active", "used"]) 
-        );
-        const snap = await getDocs(q);
-
-        if (snap.size >= 5) {
-          setLoading(false);
-          showPopup({
-            type: "info",
-            title: t('limitTitle'),
-            message: t('limitMsgUser'),
-            confirmText: t('applyBtn'),
-            cancelText: t('cancelBtn'),
-            onConfirm: () => router.push("/apply")
-          });
-          return;
-        }
-      }
-
-      // 2. Build request and submit
-      const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-
       const res = await fetch('/api/tickets/create', {
         method: 'POST',
-        headers,
-        body: JSON.stringify({
-          tickets: [{
-            userName: realName,
-            passType: 'Full Pass'
-          }]
-        })
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
+        body: JSON.stringify({ tickets: [{ userName: realName, passType: 'Full Pass' }] })
       });
-
-      const contentType = res.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        throw new Error("Server experienced an unexpected crash. Please check server logs.");
-      }
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add ticket");
-
-      router.push("/cart");
-    } catch (e) {
-      showPopup({ type: "error", title: "Error", message: e.message, confirmText: "Close" });
+      if (res.ok) return router.push("/cart");
+      const { error } = await res.json().catch(() => ({}));
+      if (error === "purchaseLimit") return showLimitPopup();
+      const message = error === "salesPaused" ? t('salesPausedMsg') : t('errGeneric');
+      showPopup({ type: "error", title: t('errTitle'), message, confirmText: t('closeBtn') });
+    } catch {
+      showPopup({ type: "error", title: t('errTitle'), message: t('errGeneric'), confirmText: t('closeBtn') });
     } finally {
-      setLoading(false); 
+      setLoading(false);
     }
   };
 
   /* Checkout Entry Point */
   const handleAddToCart = async () => {
-    if (!auth.currentUser) {
+    if (!auth.currentUser || auth.currentUser.isAnonymous) {
       setShowModal(true);
       return;
     }
@@ -159,11 +126,11 @@ export default function TicketPage() {
               <table className="w-full text-center text-sm">
                 <thead className="bg-slate-50 text-slate-500 font-black uppercase tracking-widest text-[10px] sm:text-xs">
                   <tr>
-                    <th className="py-4 px-2 border-b border-gray-200">Until 31.03</th>
-                    <th className="py-4 px-2 border-b border-gray-200 border-l">Until 31.05</th>
-                    <th className="py-4 px-2 border-b border-gray-200 border-l">Until 29.07</th>
-                    <th className="py-4 px-2 border-b border-gray-200 border-l">On spot</th>
-                    <th className="py-4 px-2 border-b border-gray-200 border-l">From your promoter</th>
+                    <th className="py-4 px-2 border-b border-gray-200">{t('colUntil', { date: "31.03" })}</th>
+                    <th className="py-4 px-2 border-b border-gray-200 border-l">{t('colUntil', { date: "31.05" })}</th>
+                    <th className="py-4 px-2 border-b border-gray-200 border-l">{t('colUntil', { date: "29.07" })}</th>
+                    <th className="py-4 px-2 border-b border-gray-200 border-l">{t('colOnSpot')}</th>
+                    <th className="py-4 px-2 border-b border-gray-200 border-l">{t('colPromoter')}</th>
                   </tr>
                 </thead>
                 <tbody className="text-slate-900 font-bold text-lg sm:text-xl">
@@ -171,7 +138,7 @@ export default function TicketPage() {
                     <td className="py-5 px-2 border-r border-gray-100">{pricingTable['Full Pass'][0] + 5} €</td>
                     <td className="py-5 px-2 border-r border-gray-100">{pricingTable['Full Pass'][1] + 5} €</td>
                     <td className="py-5 px-2 border-r border-gray-100">{pricingTable['Full Pass'][2] + 5} €</td>
-                    <td className="py-5 px-2 border-r border-gray-100">150 €</td>
+                    <td className="py-5 px-2 border-r border-gray-100">{ON_SITE_FULL_PASS} €</td>
                     <td className="py-5 px-2">
                       <div className="flex items-center justify-center gap-2">
                         <span className="text-sm sm:text-base text-slate-400 line-through font-semibold">

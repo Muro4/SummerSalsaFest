@@ -2,40 +2,29 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { apiError } from "@/lib/room-server";
 
+const STALE_MS = 2 * 60 * 60 * 1000;
+const BATCH_WRITES = 400; // Firestore allows 500 writes per batch; each ticket takes two.
+
+// Cron: delete unpaid tickets older than two hours, with their reserved codes.
+// A ticket whose checkout started within the window is still being paid for and is kept.
 export async function GET(req) {
   try {
-    // Only allow sweeping via cron or authorized request
-    const authHeader = req.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const cutoff = new Date(Date.now() - STALE_MS).toISOString();
+    const snapshot = await adminDb.collection("tickets").where("status", "==", "pending").where("purchaseDate", "<", cutoff).get();
+    const stale = snapshot.docs.filter(doc => !(doc.data().pendingCheckoutAt > cutoff));
 
-    // Calculate time 2 hours ago
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-
-    // Find pending tickets older than 2 hours
-    const staleTicketsSnap = await adminDb.collection("tickets")
-      .where("status", "==", "pending")
-      .where("purchaseDate", "<", twoHoursAgo)
-      .get();
-
-    if (staleTicketsSnap.empty) {
-      return NextResponse.json({ success: true, deleted: 0, message: "No stale tickets found." });
+    for (let start = 0; start < stale.length; start += BATCH_WRITES / 2) {
+      const batch = adminDb.batch();
+      for (const doc of stale.slice(start, start + BATCH_WRITES / 2)) {
+        batch.delete(doc.ref);
+        if (doc.data().ticketID) batch.delete(adminDb.collection("ticket_codes").doc(doc.data().ticketID));
+      }
+      await batch.commit();
     }
-
-    const batch = adminDb.batch();
-    staleTicketsSnap.docs.forEach((doc) => {
-      batch.delete(doc.ref);
-    });
-
-    await batch.commit();
-
-    return NextResponse.json({ 
-      success: true, 
-      deleted: staleTicketsSnap.size,
-      message: `Cleaned up ${staleTicketsSnap.size} stale pending tickets.` 
-    });
-
+    return NextResponse.json({ success: true, deleted: stale.length });
   } catch (error) {
     return apiError(error);
   }

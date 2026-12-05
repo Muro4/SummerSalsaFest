@@ -4,6 +4,15 @@ export class MemoryFirestore {
   constructor() { this.reset(); }
   reset() { this.records = new Map(); this.versions = new Map(); this.serial = 0; this.conflicts = 0; this.beforeCommit = null; }
   collection(name) { return new Query(this, name); }
+  batch() {
+    const writes = [];
+    return {
+      set: (ref, value) => writes.push([ref, value, "set"]),
+      update: (ref, value) => writes.push([ref, value, "update"]),
+      delete: ref => writes.push([ref, null, "delete"]),
+      commit: async () => { for (const [ref, value, mode] of writes) this.write(ref, value, mode); },
+    };
+  }
   snapshot(ref) {
     const value = this.records.get(ref.path);
     return { id: ref.id, ref, exists: value !== undefined, data: () => value === undefined ? undefined : structuredClone(value) };
@@ -54,8 +63,9 @@ class Query {
     return ref;
   }
   where(field, operator, value) {
-    if (!["==", "in"].includes(operator)) throw new Error("Unsupported query");
-    const test = operator === "in" ? actual => value.includes(actual) : actual => actual === value;
+    const tests = { "==": actual => actual === value, in: actual => value.includes(actual), "<": actual => actual < value };
+    const test = tests[operator];
+    if (!test) throw new Error("Unsupported query");
     return new Query(this.db, this.name, [...this.filters, [field, test]], this.maximum, this.cursor);
   }
   async add(value) { const ref = this.doc(); await ref.set(value); return ref; }

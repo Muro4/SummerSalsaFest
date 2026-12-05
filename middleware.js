@@ -1,15 +1,9 @@
-import createMiddleware from 'next-intl/middleware';
+import createMiddleware from "next-intl/middleware";
+import { routing } from "./i18n-config";
 
-export default createMiddleware({
-  // A list of all locales that are supported
-  locales: ['en', 'bg'],
-
-  // Used when no locale matches
-  defaultLocale: 'en'
-});
+export default createMiddleware(routing);
 
 export const config = {
-  // Match only internationalized pathnames.
-  // CRITICAL: This regex explicitly ignores the /api/ folder, _next internals, and static files (.svg, .png, .jpg)
-  matcher: ['/((?!api|_next|_vercel|.*\\..*).*)']
+  // Localised pages only: skip /api, Next internals and any path with a file extension.
+  matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
 };

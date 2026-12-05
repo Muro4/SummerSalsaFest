@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
 
-// Replace this with your actual Google Analytics Measurement ID
-const GA_MEASUREMENT_ID = "G-XXXXXXXXXX"; 
+// Set NEXT_PUBLIC_GA_MEASUREMENT_ID (e.g. G-ABC123) to enable Google Analytics after cookie consent.
+const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
 export default function Analytics() {
   const [consentGranted, setConsentGranted] = useState(false);
@@ -32,7 +32,7 @@ export default function Analytics() {
       if (searchParams && searchParams.toString()) {
         url += `?${searchParams.toString()}`;
       }
-      
+
       // Manually push the new page view to GA
       window.gtag('config', GA_MEASUREMENT_ID, {
         page_path: url,
@@ -40,8 +40,7 @@ export default function Analytics() {
     }
   }, [pathname, searchParams, consentGranted]);
 
-  // Don't render the scripts at all if consent is not granted
-  if (!consentGranted) return null;
+  if (!GA_MEASUREMENT_ID || !consentGranted) return null;
 
   return (
     <>
@@ -54,10 +53,10 @@ export default function Analytics() {
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
-          
+
           // Note: Initial page view is handled by the useEffect hook above
           gtag('config', '${GA_MEASUREMENT_ID}', {
-            send_page_view: false 
+            send_page_view: false
           });
         `}
       </Script>

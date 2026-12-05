@@ -2,10 +2,7 @@
 import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { auth } from "@/lib/firebase";
-import { signInAnonymously } from "firebase/auth";
-import { roomRequest } from "@/lib/room-client";
-import { Mail, Phone, Send, CheckCircle, Loader2, ShieldCheck, Facebook, Instagram, Youtube, Calendar, ArrowUpRight } from "lucide-react";
+import { Mail, Phone, Send, CheckCircle, Loader2, ShieldCheck, Facebook, Instagram, Youtube, ArrowUpRight } from "lucide-react";
 import { useTranslations } from 'next-intl';
 
 export default function ContactPage() {
@@ -14,10 +11,10 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSent, setIsSent] = useState(false);
   const [error, setError] = useState(null);
-  
+
   const [cooldown, setCooldown] = useState(0);
   const [emailError, setEmailError] = useState("");
-  
+
   const [captchaAuth, setCaptchaAuth] = useState({ num1: 0, num2: 0 });
   const [userCaptcha, setUserCaptcha] = useState("");
   const [captchaError, setCaptchaError] = useState("");
@@ -28,7 +25,7 @@ export default function ContactPage() {
     category: "Tickets",
     message: ""
   });
-  
+
   const [customSubject, setCustomSubject] = useState("");
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -45,11 +42,6 @@ export default function ContactPage() {
     { name: "+359 877 377 294", sub: t('subCall'), icon: Phone, url: "tel:+359877377294" }
   ];
 
-  const festivalEvents = [
-    { title: t('eventPreParty'), date: t('datePreParty'), icon: Calendar, url: "#" },
-    { title: t('eventBeachFiesta'), date: t('dateBeachFiesta'), icon: Calendar, url: "#" },
-    { title: t('eventGoodbyeParty'), date: t('dateGoodbyeParty'), icon: Calendar, url: "#" }
-  ];
 
   const mainSocials = [
     { name: "Facebook", icon: Facebook, url: "https://www.facebook.com/SummerSalsaFestVarna/", baseBg: "bg-blue-50", baseColor: "text-blue-500", hoverClass: "hover:bg-blue-500 hover:text-white hover:shadow-blue-500/30" },
@@ -60,7 +52,7 @@ export default function ContactPage() {
   const generateCaptcha = () => {
     setCaptchaAuth({
       num1: Math.floor(Math.random() * 10) + 1,
-      num2: Math.floor(Math.random() * 10) + 1 
+      num2: Math.floor(Math.random() * 10) + 1
     });
     setUserCaptcha("");
   };
@@ -95,29 +87,33 @@ export default function ContactPage() {
     if (!emailRegex.test(formData.email.trim())) return setEmailError(t('errEmail'));
     if (parseInt(userCaptcha) !== captchaAuth.num1 + captchaAuth.num2) {
       setCaptchaError(t('errCaptcha'));
-      return generateCaptcha(); 
+      return generateCaptcha();
     }
 
     setIsSubmitting(true);
     setError(null);
     setEmailError("");
     setCaptchaError("");
-    
+
     try {
       const finalSubject = formData.category === "Other" ? customSubject.trim() : formData.category;
-      if (!auth.currentUser) await signInAnonymously(auth);
-      await roomRequest("/api/contact", {
-        name: formData.name.trim(),
-        email: formData.email.trim(),
-        category: formData.category,
-        subject: finalSubject,
-        message: formData.message.trim(),
-        status: "unread", 
-        createdAt: new Date().toISOString()
+      // Public endpoint: no login needed, throttled per visitor on the server.
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          category: formData.category,
+          subject: finalSubject,
+          message: formData.message.trim(),
+        }),
       });
-      
+      if (response.status === 429) { setError(t('errRateLimited')); return; }
+      if (!response.ok) throw new Error(`contact ${response.status}`);
+
       setIsSent(true);
-      setCooldown(60); 
+      setCooldown(60);
       setFormData({ name: "", email: "", category: "Tickets", message: "" });
       setCustomSubject("");
       generateCaptcha();
@@ -135,10 +131,10 @@ export default function ContactPage() {
 
       <section className="relative z-20 pt-32 sm:pt-40 pb-16 sm:pb-24 px-4 sm:px-6 max-w-7xl mx-auto flex-1 w-full flex flex-col">
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 lg:items-start">
-          
+
           {/* LEFT COLUMN: Title & Info Card */}
           <div className="lg:w-5/12 flex flex-col">
-            
+
             {/* Title and Description moved here so the right column can shift up */}
             <div className="w-full mb-8 sm:mb-12">
               <h1 className="font-bebas text-6xl sm:text-7xl lg:text-8xl text-slate-900 uppercase leading-none drop-shadow-sm">
@@ -154,10 +150,10 @@ export default function ContactPage() {
               <div className="flex flex-col h-full">
                 <div className="flex flex-col gap-2">
                   {contactLinks.map((link, i) => (
-                    <a 
-                      key={i} 
-                      href={link.url} 
-                      target="_blank" 
+                    <a
+                      key={i}
+                      href={link.url}
+                      target="_blank"
                       rel="noopener noreferrer"
                       className="group flex items-center gap-5 py-4 border-b border-gray-50 hover:border-slate-200 transition-colors duration-300 cursor-pointer"
                     >
@@ -173,13 +169,13 @@ export default function ContactPage() {
                   ))}
                 </div>
 
-                
+
               </div>
 
               <div className="flex justify-center gap-6 mt-10 pt-8 border-t border-gray-100">
                 {mainSocials.map((social, i) => (
-                  <a 
-                    key={`social-${i}`} 
+                  <a
+                    key={`social-${i}`}
                     href={social.url}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -195,12 +191,12 @@ export default function ContactPage() {
 
           {/* RIGHT COLUMN: Image & Form */}
           <div className="lg:w-7/12 flex flex-col relative">
-            
+
             {/* Organizers Image Placeholder */}
             <div className="w-full flex justify-center -mb-8 sm:-mb-10 lg:-mt-4 relative z-10 pointer-events-none">
-              <img 
-                src="/images/organizers.png" 
-                alt="Organizers placeholder" 
+              <img
+                src="/images/organizers.png"
+                alt="Organizers placeholder"
                 className="h-64 sm:h-80 lg:h-[26rem] w-auto object-contain drop-shadow-xl"
               />
             </div>
@@ -214,7 +210,7 @@ export default function ContactPage() {
                   </div>
                   <h3 className="font-bebas tracking-wide text-4xl sm:text-5xl text-slate-900">{t('successTitle')}</h3>
                   <p className="text-xs sm:text-sm text-slate-600 mt-2 font-medium px-4">{t('successDesc')}</p>
-                  <button 
+                  <button
                     onClick={() => setIsSent(false)}
                     className="mt-8 bg-slate-900 text-white font-black text-[10px] sm:text-[11px] uppercase tracking-widest px-6 py-3 rounded-xl hover:bg-salsa-pink transition-colors"
                   >
@@ -223,7 +219,7 @@ export default function ContactPage() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
-                  
+
                   {error && (
                     <div className="p-3 sm:p-4 bg-red-50 text-red-600 rounded-xl text-[10px] sm:text-xs font-bold uppercase tracking-widest text-center border border-red-100">
                       {error}
@@ -233,10 +229,10 @@ export default function ContactPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
                     <div className="space-y-2">
                       <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('nameLabel')}</label>
-                      <input 
-                        required 
-                        name="name" 
-                        type="text" 
+                      <input
+                        required
+                        name="name"
+                        type="text"
                         maxLength={50}
                         autoComplete="name"
                         autoCapitalize="words"
@@ -244,16 +240,16 @@ export default function ContactPage() {
                         value={formData.name}
                         onChange={handleInputChange}
                         placeholder={t('namePlaceholder')}
-                        className="w-full bg-transparent border border-gray-200 text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none focus:border-slate-900 transition-colors text-sm" 
+                        className="w-full bg-transparent border border-gray-200 text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none focus:border-slate-900 transition-colors text-sm"
                       />
                     </div>
-                    
+
                     <div className="space-y-2">
                       <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('emailLabel')}</label>
-                      <input 
-                        required 
-                        name="email" 
-                        type="email" 
+                      <input
+                        required
+                        name="email"
+                        type="email"
                         inputMode="email"
                         autoComplete="email"
                         autoCapitalize="none"
@@ -262,7 +258,7 @@ export default function ContactPage() {
                         onChange={handleInputChange}
                         onBlur={handleEmailBlur}
                         placeholder={t('emailPlaceholder')}
-                        className={`w-full bg-transparent border ${emailError ? 'border-red-500 focus:border-red-600' : 'border-gray-200 focus:border-slate-900'} text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none transition-colors text-sm`} 
+                        className={`w-full bg-transparent border ${emailError ? 'border-red-500 focus:border-red-600' : 'border-gray-200 focus:border-slate-900'} text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none transition-colors text-sm`}
                       />
                       {emailError && (
                         <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest ml-1 animate-in fade-in slide-in-from-top-1">
@@ -281,8 +277,8 @@ export default function ContactPage() {
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, category: cat.id }))}
                           className={`flex-1 py-3 sm:py-3.5 px-2 rounded-xl sm:rounded-2xl text-[10px] sm:text-[11px] font-black uppercase tracking-widest transition-all duration-300 border cursor-pointer
-                            ${formData.category === cat.id 
-                              ? 'border-salsa-pink bg-salsa-pink text-white shadow-md' 
+                            ${formData.category === cat.id
+                              ? 'border-salsa-pink bg-salsa-pink text-white shadow-md'
                               : 'border-gray-200 bg-transparent text-slate-400 hover:border-gray-300 hover:text-slate-600'
                             }`}
                         >
@@ -295,15 +291,15 @@ export default function ContactPage() {
                   {formData.category === "Other" && (
                     <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
                       <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('subLabel')}</label>
-                      <input 
-                        required 
-                        type="text" 
+                      <input
+                        required
+                        type="text"
                         maxLength={50}
                         autoCapitalize="sentences"
                         value={customSubject}
                         onChange={(e) => setCustomSubject(e.target.value)}
                         placeholder={t('subPlaceholder')}
-                        className="w-full bg-slate-50 border border-gray-200 text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none focus:border-slate-900 focus:bg-white transition-colors text-sm" 
+                        className="w-full bg-slate-50 border border-gray-200 text-slate-900 font-medium rounded-xl sm:rounded-2xl px-4 py-3 sm:py-4 outline-none focus:border-slate-900 focus:bg-white transition-colors text-sm"
                       />
                     </div>
                   )}
@@ -315,10 +311,10 @@ export default function ContactPage() {
                         {formData.message.length} / 500
                       </span>
                     </div>
-                    <textarea 
-                      required 
-                      name="message" 
-                      rows="4" 
+                    <textarea
+                      required
+                      name="message"
+                      rows="4"
                       maxLength={500}
                       inputMode="text"
                       autoCapitalize="sentences"
@@ -362,7 +358,7 @@ export default function ContactPage() {
                     </div>
                   </div>
 
-                  <button 
+                  <button
                     type="submit"
                     disabled={isSubmitting || emailError || cooldown > 0}
                     className="w-full bg-slate-900 text-white p-4 sm:p-5 rounded-xl sm:rounded-2xl font-black text-[10px] sm:text-[11px] uppercase tracking-widest hover:bg-salsa-pink hover:shadow-lg transition-all duration-300 cursor-pointer flex items-center justify-center gap-2 mt-2 sm:mt-4 disabled:opacity-50 disabled:hover:bg-slate-900 disabled:cursor-not-allowed"
@@ -378,9 +374,9 @@ export default function ContactPage() {
                 </form>
               )}
             </div>
-            
+
           </div>
-          
+
         </div>
       </section>
 

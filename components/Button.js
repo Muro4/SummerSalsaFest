@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/routing";
 import { Loader2 } from "lucide-react";
 
 export default function Button({
@@ -40,22 +40,20 @@ export default function Button({
 
   const combinedClasses = `${baseStyles} ${sizes[size]} ${variants[variant]} ${className}`;
 
-  const InnerContent = () => (
+  const iconSize = size === "subSliderTab" ? 14 : 16;
+  const content = (
     <>
-      {isLoading && <Loader2 size={size === 'subSliderTab' ? 14 : 16} className="animate-spin" />}
-      {!isLoading && Icon && iconPosition === "left" && <Icon size={size === 'subSliderTab' ? 14 : 16} />}
-      
-      {/* THE FIX: Removed the <span> wrapper around children so flexbox works perfectly again */}
+      {isLoading && <Loader2 size={iconSize} className="animate-spin" />}
+      {!isLoading && Icon && iconPosition === "left" && <Icon size={iconSize} />}
       {children}
-      
-      {!isLoading && Icon && iconPosition === "right" && <Icon size={size === 'subSliderTab' ? 14 : 16} />}
+      {!isLoading && Icon && iconPosition === "right" && <Icon size={iconSize} />}
     </>
   );
 
   if (href) {
     return (
       <Link href={href} className={combinedClasses} title={title} {...rest}>
-        <InnerContent />
+        {content}
       </Link>
     );
   }
@@ -69,7 +67,7 @@ export default function Button({
       title={title}
       {...rest}
     >
-      <InnerContent />
+      {content}
     </button>
   );
 }

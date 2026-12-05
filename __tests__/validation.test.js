@@ -1,27 +1,39 @@
 import { describe, it, expect } from 'vitest';
-import { isValidTicketName } from '../lib/validation';
+import { isAttendeeName, isEmail, isOptionalEmail } from '../lib/validation';
 
-describe('Ticket Name Validation', () => {
-  it('should accept a standard valid name', () => {
-    expect(isValidTicketName('John Doe')).toBe(true);
+describe('Attendee name validation', () => {
+  it('accepts names in any alphabet, with accents, hyphens and apostrophes', () => {
+    expect(isAttendeeName('John Doe')).toBe(true);
+    expect(isAttendeeName('Jean-Luc Picard')).toBe(true);
+    expect(isAttendeeName('José María')).toBe(true);
+    expect(isAttendeeName("O'Brien")).toBe(true);
+    expect(isAttendeeName('Иван Георгиев')).toBe(true);
   });
 
-  it('should accept names with accents and hyphens', () => {
-    expect(isValidTicketName('Jean-Luc Picard')).toBe(true);
-    expect(isValidTicketName('José María')).toBe(true);
+  it('rejects numbers, symbols and over-long names', () => {
+    expect(isAttendeeName('John Doe 123')).toBe(false);
+    expect(isAttendeeName('Jane@Doe')).toBe(false);
+    expect(isAttendeeName('A'.repeat(151))).toBe(false);
   });
 
-  it('should reject names that are too long (over 5 words)', () => {
-    expect(isValidTicketName('This is way too many words for a name')).toBe(false);
+  it('rejects empty, blank and one-letter names', () => {
+    expect(isAttendeeName('')).toBe(false);
+    expect(isAttendeeName('   ')).toBe(false);
+    expect(isAttendeeName('A')).toBe(false);
+    expect(isAttendeeName(null)).toBe(false);
+  });
+});
+
+describe('Email validation', () => {
+  it('requires a well-formed address for isEmail', () => {
+    expect(isEmail('dancer@example.com')).toBe(true);
+    expect(isEmail('')).toBe(false);
+    expect(isEmail('not-an-email')).toBe(false);
   });
 
-  it('should reject names with numbers or special characters', () => {
-    expect(isValidTicketName('John Doe 123')).toBe(false);
-    expect(isValidTicketName('Jane@Doe')).toBe(false);
-  });
-
-  it('should reject empty or blank names', () => {
-    expect(isValidTicketName('')).toBe(false);
-    expect(isValidTicketName('   ')).toBe(false);
+  it('allows an empty value for isOptionalEmail', () => {
+    expect(isOptionalEmail(undefined)).toBe(true);
+    expect(isOptionalEmail('')).toBe(true);
+    expect(isOptionalEmail('bad@')).toBe(false);
   });
 });

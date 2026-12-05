@@ -1,10 +1,7 @@
-import { createNavigation } from 'next-intl/navigation';
-import { defineRouting } from 'next-intl/routing';
+import { createNavigation } from "next-intl/navigation";
+import { routing } from "./i18n-config";
 
-export const routing = defineRouting({
-  locales: ['en', 'bg'],
-  defaultLocale: 'en'
-});
+export { routing };
 
-// This creates localized versions of Next.js navigation components
+// Locale-aware versions of Next.js navigation helpers.
 export const { Link, redirect, usePathname, useRouter } = createNavigation(routing);

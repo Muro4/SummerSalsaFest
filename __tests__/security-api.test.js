@@ -10,8 +10,7 @@ import { POST as send } from "@/app/api/send-ticket/route";
 import { POST as reply } from "@/app/api/send-reply/route";
 import { POST as checkout } from "@/app/api/checkout/route";
 import { POST as webhook } from "@/app/api/webhooks/stripe/route";
-import { POST as transfer } from "@/app/api/tickets/transfer/route";
-import { POST as nameLogin } from "@/app/api/auth/name-login/route";
+import { GET as sweepTickets } from "@/app/api/tickets/sweep/route";
 import { POST as contact } from "@/app/api/contact/route";
 import { GET as health } from "@/app/api/health/route";
 import { POST as wallet } from "@/app/api/google-wallet/route";
@@ -44,7 +43,7 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("authentication precedes sensitive access", () => {
-  for (const [name, handler] of Object.entries({ send, reply, checkout, transfer, nameLogin, contact, health, wallet })) {
+  for (const [name, handler] of Object.entries({ send, reply, checkout, health, wallet })) {
     it(`${name} rejects absent and revoked tokens`, async () => {
       expect((await handler(request({ guestSessionId: "owner", ...mailBody }, null))).status).toBe(401);
       expect((await handler(request({}, "invalid"))).status).toBe(401);
@@ -113,27 +112,43 @@ it("webhook verifies payment amount and session binding and does not reactivate 
   expect((await webhook(request({}))).status).toBe(400);
 });
 
-it("transfers guests only with proof of both identities", async () => {
-  await seed("tickets", "guest-pass", { ...pass(), userId: "guest", isGuest: true });
-  expect((await transfer(request({ guestToken: "other" }))).status).toBe(403);
-  expect((await transfer(request({ guestToken: "invalid" }))).status).toBe(401);
-  expect((await transfer(request({ guestToken: "guest" }))).status).toBe(200);
-  expect((await read("tickets", "guest-pass")).userId).toBe("owner");
+it("an expired checkout leaves tickets that a newer checkout is paying for", async () => {
+  await seed("ticket_codes", "ABC123", { ticketId: "ticket" });
+  const start = async () => { expect((await checkout(request({ items: [{ id: "ticket" }] }))).status).toBe(200); return (await read("tickets", "ticket")).pendingCheckoutId; };
+  const first = await start();
+  const second = await start();
+  expect(second).not.toBe(first);
+  const expire = id => { state.event.mockReturnValue({ id: "evt_" + id, type: "checkout.session.expired", data: { object: { id: "cs_test", metadata: { checkoutSessionId: id } } } }); return webhook(request({})); };
+  expect((await expire(first)).status).toBe(200);
+  expect(await read("tickets", "ticket")).toBeDefined();
+  expect((await expire(second)).status).toBe(200);
+  expect(await read("tickets", "ticket")).toBeUndefined();
+  expect(await read("ticket_codes", "ABC123")).toBeUndefined();
 });
 
-it("name login returns no account data until Firebase has verified the password", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })));
-  const payload = { name: "Name owner", password: "invalid-password" };
-  expect((await nameLogin(request(payload, "guest"))).status).toBe(401);
-  expect(state.custom).not.toHaveBeenCalled();
-  fetch.mockResolvedValue({ ok: true, json: async () => ({ idToken: "owner" }) });
-  const response = await nameLogin(request(payload, "guest"));
-  expect(await response.json()).toEqual({ token: "custom-token" });
+it("the sweep removes stale unpaid tickets and their codes, but not ones being paid for", async () => {
+  const hoursAgo = hours => new Date(Date.now() - hours * 3600000).toISOString();
+  await seed("tickets", "stale", { ...pass(), ticketID: "OLD111", purchaseDate: hoursAgo(5) });
+  await seed("ticket_codes", "OLD111", { ticketId: "stale" });
+  await seed("tickets", "paying", { ...pass(), ticketID: "PAY222", purchaseDate: hoursAgo(5), pendingCheckoutAt: hoursAgo(0.5) });
+  await seed("tickets", "fresh", { ...pass(), ticketID: "NEW333", purchaseDate: hoursAgo(1) });
+  vi.stubEnv("CRON_SECRET", "cron");
+  const run = auth => sweepTickets(new Request("http://localhost/api/tickets/sweep", { headers: auth ? { authorization: auth } : {} }));
+  expect((await run()).status).toBe(401);
+  expect(await (await run("Bearer cron")).json()).toEqual({ success: true, deleted: 1 });
+  expect(await read("tickets", "stale")).toBeUndefined();
+  expect(await read("ticket_codes", "OLD111")).toBeUndefined();
+  expect(await read("tickets", "paying")).toBeDefined();
+  expect(await read("tickets", "fresh")).toBeDefined();
 });
 
-it("contact submissions are authenticated, bounded and throttled", async () => {
+it("contact accepts logged-out visitors, validates input and throttles per address", async () => {
   const body = { name: "User", email: "user@example.com", category: "Tickets", subject: "Question", message: "A question" };
-  expect((await contact(request({ ...body, message: "x".repeat(10001) }))).status).toBe(400);
-  expect((await contact(request(body))).status).toBe(200);
-  expect((await contact(request(body))).status).toBe(429);
+  const from = (ip, payload = body) => contact(request(payload, null, { "x-forwarded-for": `${ip}, 10.0.0.1` }));
+  expect((await from("1.1.1.1", { ...body, message: "x".repeat(10001) })).status).toBe(400);
+  expect((await from("1.1.1.1", { ...body, email: "a@b.c,d@e.f" })).status).toBe(400);
+  for (let sent = 0; sent < 5; sent++) expect((await from("1.1.1.1")).status).toBe(200);
+  expect((await from("1.1.1.1")).status).toBe(429);
+  expect((await from("2.2.2.2")).status).toBe(200);
+  expect((await state.db.collection("contact_messages").get()).size).toBe(6);
 });

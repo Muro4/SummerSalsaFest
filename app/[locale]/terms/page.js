@@ -1,8 +1,9 @@
-"use client";
-
+import { pageMetadata } from "@/lib/metadata";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useTranslations } from "next-intl";
+
+export const generateMetadata = pageMetadata("terms");
 
 export default function TermsPage() {
   const t = useTranslations("Terms");
@@ -21,7 +22,7 @@ export default function TermsPage() {
       {/* DOCUMENT SECTION */}
       <section className="px-4 sm:px-6 max-w-4xl mx-auto mb-24">
         <div className="bg-white p-8 sm:p-12 md:p-16 rounded-2xl shadow-sm border border-gray-200 text-slate-700 leading-relaxed space-y-12">
-          
+
           {/* 1. Acceptance of Terms */}
           <div>
             <h2 className="font-bebas tracking-wide text-2xl sm:text-3xl text-slate-900 uppercase mb-4">

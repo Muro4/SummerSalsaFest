@@ -1,22 +1,24 @@
 import { Modak, Montserrat } from "next/font/google";
-import localFont from "next/font/local"; // <--- 1. Import localFont
+import localFont from "next/font/local";
 import "./globals.css";
-import { PopupProvider } from '@/components/PopupProvider'; 
+import { PopupProvider } from '@/components/PopupProvider';
 import CookieBanner from "@/components/CookieBanner";
 import Analytics from "@/components/Analytics";
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages } from 'next-intl/server';
+import { getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { routing } from '@/i18n-config';
 
-// 2. Load your custom Cyrillic Bebas font
+// Bebas with Cyrillic glyphs, bundled locally.
 const bebas = localFont({
-  src: '../fonts/BebasNeueCyrillic.ttf', // Make sure this path matches your file!
+  src: '../fonts/BebasNeueCyrillic.ttf',
   variable: '--font-bebas',
   display: 'swap',
 });
 
-const montserrat = Montserrat({ 
-  subsets: ["latin", "cyrillic"], 
+const montserrat = Montserrat({
+  subsets: ["latin", "cyrillic"],
   variable: '--font-montserrat',
   display: 'swap',
 });
@@ -28,22 +30,26 @@ const modak = Modak({
   display: 'swap',
 });
 
-export const metadata = {
-  title: "Summer Salsa Fest Varna",
-
-};
+export async function generateMetadata({ params }) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Meta" });
+  const siteName = t("siteName");
+  return {
+    title: { default: siteName, template: `%s | ${siteName}` },
+    description: t("description"),
+    openGraph: { siteName, title: siteName, description: t("description"), locale, type: "website" },
+  };
+}
 
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default async function RootLayout({ children, params }) {
   const { locale } = await params;
 
-  if (!['en', 'bg'].includes(locale)) {
+  if (!routing.locales.includes(locale)) {
     notFound();
   }
 
@@ -51,14 +57,13 @@ export default async function RootLayout({ children, params }) {
 
   return (
     <html lang={locale} className="scroll-smooth">
-      {/* 3. Inject the local Bebas variable into the body */}
       <body className={`${modak.variable} ${bebas.variable} ${montserrat.variable} antialiased`}>
         <NextIntlClientProvider messages={messages}>
           <PopupProvider>
             {children}
           </PopupProvider>
           <CookieBanner />
-          <Analytics />
+          <Suspense fallback={null}><Analytics /></Suspense>
         </NextIntlClientProvider>
       </body>
     </html>

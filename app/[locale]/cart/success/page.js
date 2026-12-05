@@ -10,27 +10,12 @@ import Footer from "@/components/Footer";
 import { CheckCircle, Loader2, Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
-import { getPassStyle } from "@/lib/passes";
-
-/* --- SHARED TICKET STYLING UTILS --- */
-
-const formatDate = (isoString) => {
-  if (!isoString) return { date: "Valid", time: "Pass" };
-  const d = new Date(isoString);
-  if (isNaN(d)) return { date: "Valid", time: "Pass" };
-  return { date: d.toLocaleDateString('en-GB'), time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) };
-};
-
-const getTicketNameSize = (name) => {
-  if (!name) return "text-2xl md:text-4xl";
-  if (name.length > 25) return "text-lg md:text-2xl";
-  if (name.length > 15) return "text-xl md:text-3xl";
-  return "text-2xl md:text-4xl";
-};
+import { getPassStyle, passLabel, ticketDate, ticketNameSize } from "@/lib/passes";
 
 function SuccessContent() {
   const t = useTranslations('Success');
   const searchParams = useSearchParams();
+  const router = useRouter();
   
   // Look specifically for the Firebase checkout ID we just set in the route
   const checkoutId = searchParams.get("checkout");
@@ -38,15 +23,6 @@ function SuccessContent() {
   const [loading, setLoading] = useState(true);
   const [tickets, setTickets] = useState([]);
   const [downloadingId, setDownloadingId] = useState(null);
-
-  const translatePassDisplay = (type) => {
-    const typeLower = (type || '').toLowerCase();
-    if (typeLower.includes('full')) return t('passFull');
-    if (typeLower.includes('party')) return t('passParty');
-    if (typeLower.includes('day')) return t('passDay');
-    if (typeLower.includes('free')) return t('passFree');
-    return type;
-  };
 
   useEffect(() => {
     let unsubscribeSnapshot = null;
@@ -64,12 +40,14 @@ function SuccessContent() {
 
       // STRICT FILTER: Only fetch tickets that were stamped with this exact checkout session ID
       if (checkoutId) {
+        // The owner filter is what lets Firestore rules allow this query.
         const q = query(
           collection(db, "tickets"),
+          where("userId", "==", currentUser.uid),
           where("checkoutSessionId", "==", checkoutId)
         );
 
-        unsubscribeSnapshot = onSnapshot(q, (snap) => {
+        unsubscribeSnapshot = onSnapshot(q, snap => {
           const fetchedTickets = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
           setTickets(fetchedTickets);
           
@@ -93,7 +71,7 @@ function SuccessContent() {
       if (fallbackTimeout) clearTimeout(fallbackTimeout);
       unsubscribeAuth();
     };
-  }, [checkoutId]);
+  }, [checkoutId, router]);
 
   const handleDownloadPDF = async (ticket) => {
     if (ticket.status !== 'active') return;
@@ -151,7 +129,7 @@ function SuccessContent() {
               <div className="p-8 flex flex-col flex-1 bg-white">
                   <div className="mb-4">
                       <span className={`inline-flex items-center justify-center px-6 py-2 rounded-full text-[11px] font-black uppercase tracking-widest ${getPassStyle(ticketObj.passType)}`}>
-                          {translatePassDisplay(ticketObj.passType)}
+                          {passLabel(ticketObj.passType, t)}
                       </span>
                   </div>
                   <h2 className="text-3xl font-black text-slate-900 uppercase leading-tight mb-2 break-words">{ticketObj.userName}</h2>
@@ -169,11 +147,11 @@ function SuccessContent() {
                       <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 col-span-2 flex justify-between items-center">
                           <div>
                               <span className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblDate')}</span>
-                              <span className="block text-sm font-bold text-slate-900">{formatDate(ticketObj.purchaseDate).date}</span>
+                              <span className="block text-sm font-bold text-slate-900">{ticketDate(ticketObj.purchaseDate).date}</span>
                           </div>
                           <div className="text-right">
                               <span className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblTime')}</span>
-                              <span className="block text-sm font-bold text-slate-900">{formatDate(ticketObj.purchaseDate).time}</span>
+                              <span className="block text-sm font-bold text-slate-900">{ticketDate(ticketObj.purchaseDate).time}</span>
                           </div>
                       </div>
                   </div>
@@ -185,14 +163,14 @@ function SuccessContent() {
       <div className="flex flex-col items-center justify-center min-h-[80vh] px-6 py-20">
         <div className="w-full max-w-4xl animate-in zoom-in duration-500 flex flex-col items-center">
             
-            {loading ? (
+            {loading || !tickets.length ? (
                <div className="w-full flex flex-col items-center animate-in fade-in duration-500 bg-white p-16 rounded-[4rem] shadow-2xl border border-gray-100">
                   <CheckCircle className="text-slate-300 mb-6" size={80} />
                   <h1 className="font-bebas tracking-wide text-5xl text-gray-900 uppercase text-center mb-4">
-                    Payment Received
+                    {t('pendingTitle')}
                   </h1>
                   <p className="font-medium text-slate-500 text-sm text-center mb-8 max-w-md">
-                    Your payment was successful, but we are still generating your digital passes. They will appear in your account dashboard shortly.
+                    {t('pendingDesc')}
                   </p>
                   <Button href="/account" variant="primary" className="shadow-salsa-pink/20 !px-10 !py-4">
                     {t('btnAccount')}
@@ -225,12 +203,12 @@ function SuccessContent() {
                           <div className="px-6 py-5 md:p-10 flex flex-col justify-start md:justify-center flex-1 relative bg-white w-full overflow-hidden">
                             <div className="mb-2 relative z-10 shrink-0">
                               <span className={`inline-flex items-center justify-center px-6 py-2 rounded-full text-xs md:text-[11px] font-black uppercase tracking-widest shadow-sm ${getPassStyle(ticket.passType)}`}>
-                                {translatePassDisplay(ticket.passType)}
+                                {passLabel(ticket.passType, t)}
                               </span>
                             </div>
                             
                             <h2 
-                              className={`${getTicketNameSize(ticket.userName)} font-black text-slate-900 uppercase leading-tight mb-1 pr-10 relative z-10 w-full transition-all duration-300 shrink-0`}
+                              className={`${ticketNameSize(ticket.userName)} font-black text-slate-900 uppercase leading-tight mb-1 pr-10 relative z-10 w-full transition-all duration-300 shrink-0`}
                               style={{ wordBreak: 'normal', overflowWrap: 'break-word', hyphens: 'none' }}
                             >
                               {ticket.userName}
@@ -252,11 +230,11 @@ function SuccessContent() {
                               <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 col-span-2 flex justify-between items-center">
                                 <div>
                                   <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblDate')}</span>
-                                  <span className="block text-xs md:text-sm font-bold text-slate-900">{formatDate(ticket.purchaseDate).date}</span>
+                                  <span className="block text-xs md:text-sm font-bold text-slate-900">{ticketDate(ticket.purchaseDate).date}</span>
                                 </div>
                                 <div className="text-right">
                                   <span className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('lblTime')}</span>
-                                  <span className="block text-xs md:text-sm font-bold text-slate-900">{formatDate(ticket.purchaseDate).time}</span>
+                                  <span className="block text-xs md:text-sm font-bold text-slate-900">{ticketDate(ticket.purchaseDate).time}</span>
                                 </div>
                               </div>
                             </div>

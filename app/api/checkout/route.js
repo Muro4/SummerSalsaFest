@@ -8,7 +8,6 @@ import { getActiveFestivalYear } from "@/lib/utils";
 export async function POST(req) {
   try {
     const actor = await authenticate(req);
-    if (actor.anonymous) throw new ApiError("unauthorized", 401);
 
     const { items } = await requestBody(req);
     if (!Array.isArray(items) || !items.length || items.length > 100) throw new ApiError("invalidInput");
@@ -49,18 +48,12 @@ export async function POST(req) {
       const amountTotal = records.reduce((sum, ticket) => sum + Math.round(ticket.price * 100), 0);
       if (amountTotal <= 0) throw new ApiError("invalidInput");
       
-      // PHASE 2 FIX: Save the locked prices into the session document
       const lockedPrices = records.map(t => ({ id: t.id, price: t.price }));
 
-      tx.set(sessionRef, { 
-        userId: actor.uid, 
-        ticketIds: ids, 
-        lockedPrices, // <-- Storing this so the webhook can apply it
-        amountTotal, 
-        currency: "eur", 
-        status: "pending", 
-        createdAt: new Date().toISOString() 
-      });
+      const createdAt = new Date().toISOString();
+      tx.set(sessionRef, { userId: actor.uid, ticketIds: ids, lockedPrices, amountTotal, currency: "eur", status: "pending", createdAt });
+      // A retried checkout supersedes the earlier session, so only the latest one may expire these tickets.
+      for (const snapshot of snapshots) tx.update(snapshot.ref, { pendingCheckoutId: sessionRef.id, pendingCheckoutAt: createdAt });
       
       return records;
     });

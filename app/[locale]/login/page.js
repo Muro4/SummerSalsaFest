@@ -1,28 +1,21 @@
 "use client";
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { auth, googleProvider, db } from "@/lib/firebase";
-import { 
-  signInWithEmailAndPassword, signInWithCustomToken, signInAnonymously, 
-  signInWithPopup, 
-  createUserWithEmailAndPassword,
-  updateProfile,
-  sendPasswordResetEmail
-} from "firebase/auth";
+import { signInWithEmailAndPassword, signInWithPopup, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useSearchParams } from "next/navigation";
-import { useRouter } from "@/routing"; 
+import { useRouter } from "@/routing";
 import Button from "@/components/Button";
 import { Eye, EyeOff, Lock, Mail, User as UserIcon, CheckCircle2, Circle, ArrowLeft, Loader2, Key } from "lucide-react";
 import { useTranslations } from 'next-intl';
-import { roomRequest } from "@/lib/room-client";
-import Cookies from 'js-cookie'; // <-- IMPORT COOKIES
 
 // --- DYNAMIC PASSWORD ACCORDION ---
 function PasswordAccordion({ passReqs, isFocused, passwordLength, t }) {
   const showAccordion = isFocused || passwordLength > 0;
-  
+
   const reqs = [
     { label: t('reqLength'), met: passReqs.length },
+    { label: t('reqLower'), met: passReqs.lower },
     { label: t('reqUpper'), met: passReqs.upper },
     { label: t('reqNum'), met: passReqs.number },
     { label: t('reqSpec'), met: passReqs.special },
@@ -35,7 +28,7 @@ function PasswordAccordion({ passReqs, isFocused, passwordLength, t }) {
           <div className="mb-1">
             <p className="text-[11px] font-black uppercase text-slate-500 tracking-widest">{t('passReqsLabel')}</p>
           </div>
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {reqs.map((req, idx) => (
               <div key={idx} className={`flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-wider transition-colors duration-300 ${req.met ? 'text-emerald-600' : 'text-red-500'}`}>
@@ -55,39 +48,36 @@ function LoginContent() {
   const t = useTranslations('Auth');
   const router = useRouter();
   const searchParams = useSearchParams();
-  
+
   const urlMode = searchParams.get('mode');
 
   // Default to Login, unless the URL says 'signup' or they are a guest
   const [isLogin, setIsLogin] = useState(urlMode !== 'signup');
   const [isResetMode, setIsResetMode] = useState(false);
-  
+
   const [showPassword, setShowPassword] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
-  
+
   // Form State
-  const [name, setName] = useState(""); 
-  const [identifier, setIdentifier] = useState(""); 
-  const [email, setEmail] = useState(""); 
-  const [password, setPassword] = useState(""); 
-  
+  const [name, setName] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
   // Status State
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
-  
+
   // Real-time onBlur Validation States
   const [nameError, setNameError] = useState("");
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  
+
   const [loading, setLoading] = useState(false);
   const [resetCooldown, setResetCooldown] = useState(0);
 
-  // --- AUTO-DETECT GUESTS ---
   useEffect(() => {
-    if (sessionStorage.getItem("guestSessionID") || urlMode === 'signup') {
-      setIsLogin(false);
-    }
+    if (urlMode === 'signup') setIsLogin(false);
   }, [urlMode]);
 
   // Handle Cooldown Timer
@@ -101,18 +91,18 @@ function LoginContent() {
 
   // --- REGEX & VALIDATION ---
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  
+
   const getPasswordReqs = (pass) => ({
     length: pass.length >= 8,
     lower: /[a-z]/.test(pass),
     upper: /[A-Z]/.test(pass),
     number: /[0-9]/.test(pass),
-    special: /[^A-Za-z0-9]/.test(pass), 
+    special: /[^A-Za-z0-9]/.test(pass),
   });
-  
+
   const passReqs = getPasswordReqs(password);
   const passwordScore = Object.values(passReqs).filter(Boolean).length;
-  
+
   // STRICT: All 5 requirements must be met!
   const isPasswordValid = passwordScore === 5;
 
@@ -148,63 +138,32 @@ function LoginContent() {
     }
   }, [isPasswordValid, passwordError]);
 
-  // --- FIRESTORE SYNC & COOKIE STAMPING ---
-  const syncUserToFirestore = async (user, displayName) => {
+  // First sign-in creates the profile; later ones leave it (and its role) untouched.
+  const ensureProfile = async (user, displayName) => {
     const userRef = doc(db, "users", user.uid);
-    const snap = await getDoc(userRef);
-    
-    if (!snap.exists()) {
-      await setDoc(userRef, {
-        uid: user.uid,
-        displayName: displayName || user.displayName || "Dancer",
-        email: user.email,
-        role: "user", // Default new users to basic role
-        createdAt: new Date().toISOString(),
-      });
-      return "user"; // Return the default role
-    }
-    
-    return snap.data().role || "user"; // Return the existing role
+    if ((await getDoc(userRef)).exists()) return;
+    await setDoc(userRef, {
+      uid: user.uid,
+      displayName: displayName || user.displayName || "Dancer",
+      email: user.email,
+      role: "user",
+      createdAt: new Date().toISOString(),
+    });
   };
 
-  const guestProof = useRef(null);
-  const rememberGuest = async () => {
-    guestProof.current = auth.currentUser?.isAnonymous ? await auth.currentUser.getIdToken() : null;
-  };
-  const transferGuestTickets = async () => {
-    if (!guestProof.current) return false;
-    try {
-      const result = await roomRequest("/api/tickets/transfer", { guestToken: guestProof.current });
-      guestProof.current = null;
-      sessionStorage.removeItem("guestSessionID");
-      return result.count > 0;
-    } catch (error) {
-      console.error("Guest transfer failed", error.message);
-      return false;
-    }
+  const finishLogin = async (user, displayName) => {
+    await ensureProfile(user, displayName);
+    router.push("/");
   };
 
   // --- AUTH METHODS ---
   const handleGoogleAuth = async () => {
     setError("");
     try {
-      await rememberGuest();
       const result = await signInWithPopup(auth, googleProvider);
-      
-      // 1. Sync DB and get their role
-      const role = await syncUserToFirestore(result.user);
-      console.log("FIREBASE SUCCESS. The role is:", role);
-      // 2. STAMP THE COOKIE (Valid for 7 days)
-      Cookies.set('userRole', role, { expires: 7, path: '/' });
-      
-      const transferred = await transferGuestTickets(result.user.uid);
-      if (transferred) {
-        router.push("/account");
-      } else {
-        router.push("/"); 
-      }
+      await finishLogin(result.user);
     } catch (err) {
-      if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return; 
+      if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
       console.error(err);
       setError(t('errGoogleFail'));
     }
@@ -213,40 +172,17 @@ function LoginContent() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
+    const loginEmail = identifier.trim();
+    if (!emailRegex.test(loginEmail)) {
+      setError(t('errEmailInvalid'));
+      return;
+    }
     setLoading(true);
-    
     try {
-      let loginEmail = identifier.trim();
-
-      await rememberGuest();
-      let result;
-      if (emailRegex.test(loginEmail)) {
-        result = await signInWithEmailAndPassword(auth, loginEmail, password);
-      } else {
-        if (!auth.currentUser) await signInAnonymously(auth);
-        const response = await roomRequest("/api/auth/name-login", { name: loginEmail, password });
-        result = await signInWithCustomToken(auth, response.token);
-      }
-
-      // 1. Sync DB and get their role (catches existing admins logging in)
-      const role = await syncUserToFirestore(result.user);
-      console.log("FIREBASE SUCCESS. The role is:", role);
-      // 2. STAMP THE COOKIE
-      Cookies.set('userRole', role, { expires: 7, path: '/' });
-      
-      const transferred = await transferGuestTickets(result.user.uid);
-      if (transferred) {
-        router.push("/account");
-      } else {
-        router.push("/"); 
-      }
-      
+      const result = await signInWithEmailAndPassword(auth, loginEmail, password);
+      await finishLogin(result.user);
     } catch (err) {
-      if (err.code === "permission-denied" || err.message.includes("Missing or insufficient permissions")) {
-        setError(t('errDbBlocked'));
-      } else {
-        setError(err.message.includes("No account found") ? err.message : t('errInvalidCreds'));
-      }
+      setError(err.code === "auth/too-many-requests" ? t('errTooMany') : t('errInvalidCreds'));
     } finally {
       setLoading(false);
     }
@@ -258,7 +194,7 @@ function LoginContent() {
     setEmailError("");
     setNameError("");
     setPasswordError("");
-    
+
     if (name.trim().length < 2) {
       setNameError(t('errNameLen'));
       return;
@@ -274,22 +210,9 @@ function LoginContent() {
 
     setLoading(true);
     try {
-      await rememberGuest();
-      const res = await createUserWithEmailAndPassword(auth, email, password);
+      const res = await createUserWithEmailAndPassword(auth, email.trim(), password);
       await updateProfile(res.user, { displayName: name.trim() });
-      
-      // 1. Sync DB and get their role (will be 'user' for new accounts)
-      const role = await syncUserToFirestore(res.user, name.trim());
-      console.log("FIREBASE SUCCESS. The role is:", role);
-      // 2. STAMP THE COOKIE
-      Cookies.set('userRole', role, { expires: 7, path: '/' });
-      
-      const transferred = await transferGuestTickets(res.user.uid);
-      if (transferred) {
-        router.push("/account");
-      } else {
-        router.push("/"); 
-      }
+      await finishLogin(res.user, name.trim());
     } catch (err) {
       setError(err.message.includes("email-already-in-use") ? t('errEmailInUse') : t('errCreateFail'));
     } finally {
@@ -338,48 +261,48 @@ function LoginContent() {
 
   return (
     <div className="relative w-full max-w-4xl min-h-[750px] md:min-h-[600px] md:h-[clamp(600px,90vh,700px)] bg-white rounded-[3rem] shadow-2xl border border-gray-100 overflow-hidden flex flex-col md:flex-row mt-16 md:mt-0">
-      
+
       {/* =========================================
          LOGIN / RESET FORM
       ========================================= */}
       <div className={`${isLogin ? 'flex' : 'hidden'} md:flex flex-col justify-center w-full md:w-1/2 p-8 lg:p-12 absolute top-0 md:left-0 h-full z-10 bg-white md:bg-transparent`}>
-        
+
         {!isResetMode ? (
           <div className="animate-in fade-in zoom-in-95 duration-300">
             <h1 className="font-bebas tracking-wide text-5xl md:text-6xl text-slate-900 mb-6 uppercase text-center tracking-wide">{t('loginTitle')}</h1>
-            
+
             <form onSubmit={handleLogin} className="space-y-5 relative z-10">
               <div className="space-y-1">
-                <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmailName')}</label>
+                <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
                 <div className="relative flex items-center">
-                  <input 
-                    required 
-                    type="text" 
-                    maxLength={30} 
-                    value={identifier} 
-                    onChange={e => setIdentifier(e.target.value)} 
+                  <input
+                    required
+                    type="email"
+                    maxLength={254}
+                    value={identifier}
+                    onChange={e => setIdentifier(e.target.value)}
                     autoCapitalize="none"
                     autoCorrect="off"
                     autoComplete="username"
-                    className="input-standard pl-12 !normal-case" 
+                    className="input-standard pl-12 !normal-case"
                   />
                   <UserIcon className="absolute left-4 text-gray-500" size={18} />
                 </div>
               </div>
-              
+
               <div className="space-y-1">
                 <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblPassword')}</label>
                 <div className="relative flex items-center">
-                  <input 
-                    required 
-                    type={showPassword ? "text" : "password"} 
-                    maxLength={50} 
-                    value={password} 
-                    onChange={e => setPassword(e.target.value)} 
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    maxLength={128}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
                     autoComplete="current-password"
                     autoCapitalize="none"
                     autoCorrect="off"
-                    className="input-standard pl-12 pr-12 !normal-case" 
+                    className="input-standard pl-12 pr-12 !normal-case"
                   />
                   <Lock className="absolute left-4 text-gray-500" size={18} />
                   <div className="absolute right-1 top-1 bottom-1 w-10 bg-white flex items-center justify-center rounded-xl z-10">
@@ -396,7 +319,7 @@ function LoginContent() {
               </div>
 
               {error && <p className="text-red-500 text-[11px] font-black tracking-widest uppercase text-center bg-red-50 p-3 rounded-xl border border-red-100">{error}</p>}
-              
+
               <Button type="submit" variant="primary" className="w-full mt-4 !py-4" disabled={loading} isLoading={loading}>
                 {loading ? t('btnAuthenticating') : t('btnLogin')}
               </Button>
@@ -410,7 +333,7 @@ function LoginContent() {
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-4 mr-1 bg-white rounded-full" alt="google" />
                 {t('btnGoogle')}
               </Button>
-              
+
               <div className="mt-8 text-center text-[11px] font-bold text-slate-600 uppercase tracking-widest md:hidden">
                 {t('newHere')}
                 <button type="button" onClick={toggleMode} className="cursor-pointer text-salsa-pink font-black ml-1 hover:underline transition-colors">
@@ -431,18 +354,18 @@ function LoginContent() {
               <div className="space-y-1">
                 <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
                 <div className="relative flex items-center">
-                  <input 
-                    required 
-                    type="email" 
-                    maxLength={50} 
-                    value={identifier} 
-                    onChange={e => setIdentifier(e.target.value)} 
+                  <input
+                    required
+                    type="email"
+                    maxLength={254}
+                    value={identifier}
+                    onChange={e => setIdentifier(e.target.value)}
                     placeholder={t('placeholderEmail')}
                     inputMode="email"
                     autoComplete="email"
                     autoCapitalize="none"
                     autoCorrect="off"
-                    className="input-standard pl-12 !normal-case" 
+                    className="input-standard pl-12 !normal-case"
                   />
                   <Mail className="absolute left-4 text-gray-500" size={18} />
                 </div>
@@ -451,9 +374,9 @@ function LoginContent() {
               {error && <p className="text-red-500 text-[11px] font-black tracking-widest uppercase text-center bg-red-50 p-3 rounded-xl border border-red-100">{error}</p>}
               {successMsg && <p className="text-emerald-600 text-[11px] font-black tracking-widest uppercase text-center bg-emerald-50 p-3 rounded-xl border border-emerald-100 flex items-center justify-center gap-2"><CheckCircle2 size={16}/> {successMsg}</p>}
 
-              <button 
-                type="submit" 
-                disabled={loading || resetCooldown > 0} 
+              <button
+                type="submit"
+                disabled={loading || resetCooldown > 0}
                 className="w-full bg-slate-900 text-white p-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-salsa-pink transition-all duration-300 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-md"
               >
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <Key size={16} />}
@@ -465,32 +388,32 @@ function LoginContent() {
       </div>
 
       {/* =========================================
-         SIGN UP FORM 
+         SIGN UP FORM
       ========================================= */}
       <div className={`${!isLogin ? 'flex' : 'hidden'} md:flex flex-col justify-center w-full md:w-1/2 p-8 lg:p-10 absolute top-0 md:right-0 h-full z-10 bg-white md:bg-transparent`}>
         <h1 className="font-bebas tracking-wide text-5xl md:text-6xl text-slate-900 mb-6 uppercase text-center tracking-wide leading-none">{t('signUpTitle')}</h1>
-        
+
         <form onSubmit={handleSignUp} className="space-y-3 relative z-10">
-          
+
           {/* Name Field */}
           <div className="space-y-1">
             <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblName')}</label>
             <div className="relative flex items-center">
-              <input 
-                required 
-                type="text" 
-                maxLength={30} 
-                value={name} 
+              <input
+                required
+                type="text"
+                maxLength={30}
+                value={name}
                 onChange={(e) => {
                   const val = e.target.value;
                   setName(val);
                   if (nameError && val.trim().length >= 2) setNameError("");
-                }} 
+                }}
                 onBlur={handleNameBlur}
                 autoComplete="name"
                 autoCapitalize="words"
                 autoCorrect="off"
-                className={`input-standard pl-12 !py-3.5 !normal-case ${nameError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`} 
+                className={`input-standard pl-12 !py-3.5 !normal-case ${nameError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
               />
               <UserIcon className={`absolute left-4 ${nameError ? 'text-red-400' : 'text-gray-500'}`} size={18} />
             </div>
@@ -505,24 +428,24 @@ function LoginContent() {
           <div className="space-y-1">
             <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblEmail')}</label>
             <div className="relative flex items-center">
-              <input 
-                required 
-                type="email" 
-                maxLength={50} 
-                value={email} 
+              <input
+                required
+                type="email"
+                maxLength={254}
+                value={email}
                 onChange={(e) => {
                   const val = e.target.value;
                   setEmail(val);
                   if (emailError && (emailRegex.test(val.trim()) || val === "")) {
                     setEmailError("");
                   }
-                }} 
+                }}
                 onBlur={handleEmailBlur}
                 inputMode="email"
                 autoComplete="email"
                 autoCapitalize="none"
                 autoCorrect="off"
-                className={`input-standard pl-12 !py-3.5 !normal-case ${emailError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`} 
+                className={`input-standard pl-12 !py-3.5 !normal-case ${emailError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
               />
               <Mail className={`absolute left-4 ${emailError ? 'text-red-400' : 'text-gray-500'}`} size={18} />
             </div>
@@ -532,23 +455,23 @@ function LoginContent() {
               </p>
             )}
           </div>
-          
+
           {/* Password Field */}
           <div className="space-y-1">
             <label className="text-[11px] font-black uppercase tracking-widest text-slate-800 ml-2">{t('lblCreatePass')}</label>
             <div className="relative flex items-center">
-              <input 
-                required 
-                type={showPassword ? "text" : "password"} 
-                maxLength={50} 
-                value={password} 
-                onChange={e => setPassword(e.target.value)} 
+              <input
+                required
+                type={showPassword ? "text" : "password"}
+                maxLength={128}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
                 onFocus={() => setPasswordFocused(true)}
                 onBlur={handlePasswordBlur}
                 autoComplete="new-password"
                 autoCapitalize="none"
                 autoCorrect="off"
-                className={`input-standard pl-12 pr-12 !normal-case !py-3.5 ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`} 
+                className={`input-standard pl-12 pr-12 !normal-case !py-3.5 ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'}`}
               />
               <Lock className={`absolute left-4 ${passwordError ? 'text-red-400' : 'text-gray-500'}`} size={18} />
               <div className="absolute right-1 top-1 bottom-1 w-10 bg-white flex items-center justify-center rounded-xl z-10">
@@ -557,7 +480,7 @@ function LoginContent() {
                 </button>
               </div>
             </div>
-            
+
             {passwordError && (
               <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest ml-2 mt-1 animate-in fade-in slide-in-from-top-1">
                 {passwordError}
@@ -568,7 +491,7 @@ function LoginContent() {
           </div>
 
           {error && !isLogin && <p className="text-red-500 text-[11px] font-black tracking-widest uppercase text-center bg-red-50 p-3 rounded-xl border border-red-100 mt-4">{error}</p>}
-          
+
           <Button type="submit" variant="primary" className="w-full mt-2 !py-4" disabled={loading || !isPasswordValid || !!emailError || !!nameError} isLoading={loading}>
             {loading ? t('btnCreating') : t('btnSignUp')}
           </Button>
@@ -589,7 +512,7 @@ function LoginContent() {
               </div>
             </div>
           </div>
-          
+
           <div className={`mt-4 text-center text-[11px] font-bold text-slate-600 uppercase tracking-widest md:hidden transition-opacity duration-300 ${hideSocials ? 'opacity-0' : 'opacity-100'}`}>
             {t('alreadyHaveAcc')}
             <button type="button" onClick={toggleMode} className="cursor-pointer text-salsa-pink font-black ml-1 hover:underline transition-colors">
@@ -606,7 +529,7 @@ function LoginContent() {
         <div className="absolute inset-0 bg-gradient-to-br from-teal-100 to-salsa-mint shadow-2xl">
           <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, #0a0024 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
         </div>
-        
+
         <div className="relative w-full h-full flex flex-col items-center justify-center text-center p-8 lg:p-12">
           <div className={`absolute inset-0 flex flex-col items-center justify-center px-12 transition-all duration-700 ${isLogin ? 'opacity-100 translate-x-0 delay-300 pointer-events-auto' : 'opacity-0 -translate-x-10 pointer-events-none'}`}>
             <h2 className="font-bebas tracking-wide text-6xl mb-4 text-slate-900 leading-none">{t('deskLoginTitle')}</h2>
@@ -639,10 +562,10 @@ export default function LoginPage() {
   const t = useTranslations('Auth');
   return (
     <main className="min-h-screen bg-salsa-white flex items-center justify-center p-4 font-montserrat relative">
-      <Button 
-        href="/" 
-        variant="ghost" 
-        icon={ArrowLeft} 
+      <Button
+        href="/"
+        variant="ghost"
+        icon={ArrowLeft}
         className="absolute top-8 left-4 md:left-8 z-50 text-slate-800 hover:text-salsa-pink border-none"
       >
         {t('btnHome')}
