@@ -28,12 +28,16 @@ export default function CustomDropdown({
   const variants = {
     filter: "p-5 px-6 bg-white border border-gray-200 rounded-2xl font-bold text-xs uppercase shadow-sm text-slate-900 hover:border-slate-900",
     compact: "p-2.5 px-6 bg-white border border-gray-200 rounded-xl text-xs font-black uppercase shadow-sm text-slate-900 hover:border-slate-900",
+    toolbar: "h-12 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:border-slate-400 focus-visible:border-slate-900 focus-visible:ring-4 focus-visible:ring-slate-900/5",
+    quiet: "px-3 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-900 hover:bg-white focus-visible:ring-2 focus-visible:ring-slate-900",
     pill: `w-44 px-5 py-3 rounded-full text-xs font-black uppercase tracking-widest shadow-sm border border-transparent justify-center`
   };
 
   // Determine width based on variant safely
   let widthClass = "w-full md:w-max";
   if (variant === 'pill') widthClass = "w-44";
+  if (variant === 'quiet') widthClass = "w-auto";
+  if (variant === 'toolbar') widthClass = "w-full";
   if (variant === 'filter') widthClass = "w-full md:w-56";
 
   return (
@@ -42,7 +46,7 @@ export default function CustomDropdown({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center justify-between outline-none transition-all duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02] active:scale-95 w-full ${variants[variant]} ${variant === 'pill' ? selectedOption.colorClass : ''}`}
+        className={`flex items-center justify-between outline-none transition-all duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variant === 'quiet' || variant === 'toolbar' ? '' : 'hover:scale-[1.02] active:scale-95'} w-full ${variants[variant]} ${variant === 'pill' ? selectedOption.colorClass : ''}`}
       >
         <div className="flex items-center gap-2 truncate justify-center w-full">
           {Icon && <Icon size={14} className="opacity-50 shrink-0" />}

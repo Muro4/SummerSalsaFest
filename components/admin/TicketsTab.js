@@ -1,12 +1,39 @@
 "use client";
-import { useState, useMemo } from "react";
-import { Search, Filter, Ticket, Users, Trash2, CheckCircle2, AlertTriangle, XCircle, Mail } from "lucide-react";
+import { useState, useMemo, cloneElement, isValidElement } from "react";
+import { Search, Filter, Ticket, Users, Trash2, CheckCircle2, AlertTriangle, XCircle, Mail, UserPen } from "lucide-react";
+import NameChangeDialog from "@/components/ambassador/NameChangeDialog";
 import CustomDropdown from "@/components/CustomDropdown";
 import { usePopup } from "@/components/PopupProvider";
 import { useTranslations } from 'next-intl';
 import { calculateFinalPrice } from "@/lib/pricing";
 import TicketModal from "@/components/TicketModal";
-import { getPassStyle, passOptions } from "@/lib/passes";
+import { getPassStyle, passOptions, euro } from "@/lib/passes";
+import { accommodationPrice, hasAccommodation, isPaid, ticketTotals } from "@/lib/ticket-totals";
+import { nameChangeCount } from "@/lib/name-change";
+
+// A group's money, the same sums the guest dancer sees in their history (paid passes only):
+// passes + accommodation + name-change fees − commission = amount owed.
+function GroupSummary({ stats, direct, t, th, className = "" }) {
+   const items = [
+      { label: th('registered'), value: stats.count, caption: stats.pending > 0 ? t('pendingCount', { count: stats.pending }) : null },
+      { label: th('sumPasses'), value: euro(stats.pass) },
+      !direct && { label: th('sumAccommodation'), value: euro(stats.stay), caption: th('stayCount', { count: stats.stays }) },
+      (stats.fees > 0 || !direct) && { label: th('sumNameChanges'), value: euro(stats.fees), caption: th('nameChangeCount', { count: stats.changes }) },
+      !direct && { label: th('commission'), value: `−${euro(stats.commission)}`, tone: "text-emerald-600" },
+      { label: direct ? t('lblTotal') : th('amountOwed'), value: euro(stats.owed), strong: true },
+   ].filter(Boolean);
+   return (
+      <dl className={`normal-case ${className}`}>
+         {items.map(item => (
+            <div key={item.label} className="flex flex-col">
+               <dt className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{item.label}</dt>
+               <dd className={`tabular-nums ${item.strong ? 'text-lg font-black text-slate-900' : `text-sm font-bold ${item.tone || 'text-slate-800'}`}`}>{item.value}</dd>
+               {item.caption && <dd className="text-[11px] font-medium text-slate-400">{item.caption}</dd>}
+            </div>
+         ))}
+      </dl>
+   );
+}
 
 // Shared styling helpers for pass types
 
@@ -40,6 +67,7 @@ function StatusToggle({ currentStatus, onChange, t }) {
 // Tickets arrive already limited to one festival year; yearPicker switches it.
 export default function TicketsTab({ tickets = [], users = [], onStageChange, historyStagedData, yearPicker }) {
    const t = useTranslations('AdminTicketsTab');
+   const th = useTranslations('HistoryTab');
 
    const [searchTerm, setSearchTerm] = useState("");
    const [statusFilter, setStatusFilter] = useState("all");
@@ -47,6 +75,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
    const [expandedNameId, setExpandedNameId] = useState(null);
    const [fullScreenTicket, setFullScreenTicket] = useState(null);
+   const [renaming, setRenaming] = useState(null);
    const { showPopup } = usePopup();
 
    const safeTickets = useMemo(() => Array.isArray(tickets) ? tickets : [], [tickets]);
@@ -62,7 +91,8 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
         const matchesSearch = ticket.userName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                               ticket.ticketID?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                              ambTag.toLowerCase().includes(searchTerm.toLowerCase());
+                              ambTag.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                              (ticket.guestEmail ?? ticket.email ?? "").toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus = statusFilter === "all" || displayStatus === statusFilter;
         const matchesPass = passFilter === "all" || ticket.passType === passFilter;
@@ -80,14 +110,24 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
            groupsObj[ambTag] = {
               name: ambTag,
               tickets: [],
-              stats: { total: 0, revenue: 0 }
+              stats: { count: 0, pending: 0, pass: 0, stay: 0, stays: 0, fees: 0, changes: 0, commission: 0, owed: 0 }
            };
         }
         groupsObj[ambTag].tickets.push(ticket);
 
-        // Update Summary Stats
-        groupsObj[ambTag].stats.total += 1;
-        groupsObj[ambTag].stats.revenue += (ticket.price || 0);
+        // Update Summary Stats: money counts paid passes only, like the guest dancer's history
+        const stats = groupsObj[ambTag].stats;
+        const status = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
+        stats.count += 1;
+        if (!isPaid({ status })) { stats.pending += 1; return; }
+        const row = ticketTotals(ticket);
+        stats.pass += row.pass;
+        stats.stay += row.stay;
+        stats.stays += hasAccommodation(ticket) ? 1 : 0;
+        stats.fees += row.fees;
+        stats.changes += nameChangeCount(ticket);
+        stats.commission += row.commission;
+        stats.owed += row.final;
      });
 
      // 3. Sort Groups (Alphabetical, but put "Direct" at the bottom)
@@ -112,6 +152,44 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
      setSearchTerm(e.target.value);
    };
 
+   // Hotel and stay price on the first line, the guest dancer's commission under it.
+   const hasStayOrCommission = ticket => hasAccommodation(ticket) || (ticket.commission || 0) > 0;
+   const stayCell = ticket => hasStayOrCommission(ticket) ? (
+      <span className="flex flex-col gap-1 normal-case">
+         {hasAccommodation(ticket)
+            ? <span className="truncate text-xs font-bold uppercase tracking-wide text-slate-700">{ticket.accommodation} <span className="font-medium tabular-nums text-slate-500">· {euro(accommodationPrice(ticket))}</span></span>
+            : <span className="text-xs text-slate-400">{t('lblNoStay')}</span>}
+         {(ticket.commission || 0) > 0 && (
+            <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-emerald-600">{t('lblCommission')} −{euro(ticket.commission)}</span>
+         )}
+      </span>
+   ) : <span className="text-xs text-slate-300">—</span>;
+
+   const renamedBadge = ticket => {
+      const count = nameChangeCount(ticket);
+      return count > 0 && (
+         <span className="inline-flex h-5 items-center rounded-full bg-amber-50 px-2 text-[11px] font-bold normal-case tracking-normal text-amber-700">{th('renamedBadge', { count })}</span>
+      );
+   };
+   const emailOf = ticket => ticket.guestEmail ?? ticket.email;
+   // Admins rename any active pass, free of charge. Saved straight away (not staged); the live list picks it up.
+   const canRename = ticket => ticket.status === 'active';
+   const renameButton = (ticket, className) => canRename(ticket) && (
+      <button type="button" onClick={() => setRenaming(ticket)} aria-label={th('renameFor', { name: ticket.userName })} title={th('rename')}
+         className={`inline-flex shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors cursor-pointer hover:text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${className}`}>
+         <UserPen size={16} aria-hidden="true" />
+      </button>
+   );
+   const finalCell = ticket => {
+      const { fees, final } = ticketTotals(ticket);
+      return (
+         <>
+            <span className="block text-base font-bold tabular-nums text-slate-900">{euro(final)}</span>
+            {fees > 0 && <span className="mt-1 block whitespace-nowrap text-[11px] font-medium normal-case text-amber-700">{th('inclFee', { amount: euro(fees) })}</span>}
+         </>
+      );
+   };
+
    const confirmDelete = (ticket) => {
       showPopup({
          type: "info", title: t('delTitle'), message: t('delMsg', { name: ticket.userName }), confirmText: t('btnDelYes'), cancelText: t('btnCancel'),
@@ -132,26 +210,28 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
             />
          )}
 
-         {/* Search and Filters Section */}
-         <div className="flex flex-col xl:flex-row gap-4 mb-8 w-full relative z-40 px-0">
-            <div className="relative flex-grow group w-full lg:min-w-[400px]">
-               <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-800 group-focus-within:text-salsa-pink transition-colors" size={16} />
-               <input type="text" maxLength={50} value={searchTerm} placeholder={t('searchPlaceholder')} className="w-full p-5 pl-14 bg-white border border-gray-200 rounded-2xl font-bold text-xs uppercase outline-none focus:border-slate-900 transition-all font-montserrat text-slate-900 shadow-sm" onChange={handleSearch} />
+         {/* FILTERS: one quiet toolbar row */}
+         <div className="relative z-40 mb-8 flex w-full flex-col gap-3 lg:flex-row">
+            <div className="relative flex-grow">
+               <label htmlFor="admin-pass-search" className="sr-only">{t('searchPlaceholder')}</label>
+               <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+               <input id="admin-pass-search" type="search" maxLength={50} value={searchTerm} placeholder={t('searchPlaceholder')} onChange={handleSearch}
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] focus:border-slate-900 focus:ring-4 focus:ring-slate-900/5" />
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto shrink-0">
-               <div className="relative w-full sm:w-auto z-40">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:flex lg:shrink-0">
+               <div className="relative z-40 lg:w-44">
                   <CustomDropdown
                      icon={Ticket} value={passFilter}
                      onChange={setPassFilter}
                      options={[
                         { label: t('filterAll'), value: 'all', isPill: true, colorClass: 'bg-slate-100 text-slate-600' },
                         ...passOptions(t)
-                     ]} variant="filter"
+                     ]} variant="toolbar"
                   />
                </div>
 
-               <div className="relative w-full sm:w-auto z-30">
+               <div className="relative z-30 lg:w-44">
                   <CustomDropdown
                      icon={Filter} value={statusFilter}
                      onChange={setStatusFilter}
@@ -160,13 +240,15 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                         { label: t('statusActive'), value: 'active', textColor: 'text-emerald-500' },
                         { label: t('statusUsed'), value: 'used', textColor: 'text-orange-500' },
                         { label: t('statusPending'), value: 'pending', textColor: 'text-amber-500' }
-                     ]} variant="filter"
+                     ]} variant="toolbar"
                   />
                </div>
 
-               <div className="relative w-full sm:w-auto z-20">
-                  {yearPicker}
-               </div>
+               {isValidElement(yearPicker) && (
+                  <div className="relative z-20 col-span-2 sm:col-span-1 lg:w-36">
+                     {cloneElement(yearPicker, { variant: 'toolbar' })}
+                  </div>
+               )}
             </div>
          </div>
 
@@ -178,13 +260,15 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                <table className="w-full text-left border-separate border-spacing-0 font-montserrat relative">
                   <thead className="bg-white text-[11px] font-bold uppercase text-slate-400 tracking-widest relative z-10">
                      <tr>
-                        <th className="p-6 pl-10 font-bold text-left w-32 border-b border-gray-100">{t('thDate')}</th>
-                        <th className="p-6 font-bold w-48 border-b border-gray-100">{t('thGuest')}</th>
-                        <th className="p-6 font-bold w-1/3 border-b border-gray-100">{t('thName')}</th>
-                        <th className="p-6 font-bold w-48 border-b border-gray-100">{t('thPassType')}</th>
-                        <th className="p-6 font-bold text-center w-40 border-b border-gray-100">{t('thStatus')}</th>
-                        <th className="p-6 font-bold text-center w-32 border-b border-gray-100">{t('thPrice')}</th>
-                        <th className="p-6 pr-10 text-right font-bold w-32 border-b border-gray-100">{t('thAction')}</th>
+                        <th className="px-4 py-5 pl-8 font-bold text-left w-32 border-b border-gray-100">{t('thDate')}</th>
+                        <th className="px-4 py-5 font-bold w-48 border-b border-gray-100">{t('thGuest')}</th>
+                        <th className="px-4 py-5 font-bold w-1/3 border-b border-gray-100">{t('thName')}</th>
+                        <th className="px-4 py-5 font-bold w-48 border-b border-gray-100">{t('thPassType')}</th>
+                        <th className="px-4 py-5 font-bold text-center w-40 border-b border-gray-100">{t('thStatus')}</th>
+                        <th className="px-4 py-5 font-bold text-center w-32 border-b border-gray-100">{t('thPrice')}</th>
+                        <th className="px-4 py-5 font-bold w-52 border-b border-gray-100">{t('thStayCommission')}</th>
+                        <th className="px-4 py-5 font-bold text-right w-32 border-b border-gray-100">{th('thFinal')}</th>
+                        <th className="px-4 py-5 pr-8 text-right font-bold w-32 border-b border-gray-100">{t('thAction')}</th>
                      </tr>
                   </thead>
 
@@ -193,21 +277,12 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
                         {/* THE GROUP HEADER ROW */}
                         <tr className="bg-salsa-pink/5 border-b border-gray-100">
-                           <td colSpan="7" className="p-4 pl-10 border-y border-salsa-pink/20">
-                              <div className="flex justify-between items-center pr-4">
-                                 <div className="flex items-center gap-3">
-                                    <span className="font-bebas text-2xl text-salsa-pink tracking-wide translate-y-0.5">
-                                       {group.name === 'Direct' ? t('lblDirect') : group.name}
-                                    </span>
-                                 </div>
-                                 <div className="flex gap-4 font-black text-[10px] text-slate-500 tracking-widest uppercase">
-                                    <span className="bg-white px-3 py-1.5 rounded-full shadow-sm border border-gray-100">
-                                       {group.stats.total} TIX
-                                    </span>
-                                    <span className="bg-white px-3 py-1.5 rounded-full shadow-sm border border-gray-100 text-slate-700">
-                                       €{group.stats.revenue} REV
-                                    </span>
-                                 </div>
+                           <td colSpan="9" className="py-4 pl-8 pr-8 border-y border-salsa-pink/20">
+                              <div className="flex flex-wrap items-center gap-x-12 gap-y-3">
+                                 <span className="font-bebas text-2xl text-salsa-pink tracking-wide translate-y-0.5">
+                                    {group.name === 'Direct' ? t('lblDirect') : group.name}
+                                 </span>
+                                 <GroupSummary stats={group.stats} direct={group.name === 'Direct'} t={t} th={th} className="flex flex-wrap items-start gap-x-8 gap-y-2" />
                               </div>
                            </td>
                         </tr>
@@ -220,19 +295,27 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
                            return (
                               <tr key={ticket.id} className="hover:bg-slate-50/50 transition-colors group/row">
-                                 <td className="p-6 pl-10 align-middle text-left font-bold text-xs text-slate-400 tracking-widest uppercase border-b border-gray-50">
+                                 <td className="px-4 py-5 pl-8 align-middle text-left font-bold text-xs text-slate-400 tracking-widest uppercase border-b border-gray-50">
                                     {new Date(ticket.purchaseDate).toLocaleDateString('en-GB')}
                                  </td>
 
-                                 <td className="p-6 align-middle border-b border-gray-50">
+                                 <td className="px-4 py-5 align-middle border-b border-gray-50">
                                     {ambTag ? <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-widest"><Users size={12} className="text-slate-400" /> {ambTag}</span> : <span className="text-[11px] font-black text-slate-300 uppercase tracking-widest">{t('lblDirect')}</span>}
                                  </td>
 
-                                 <td className="p-6 align-middle truncate max-w-[300px] xl:max-w-[400px] border-b border-gray-50">
-                                    <span title={ticket.userName} className="block text-base font-bold font-montserrat text-slate-700 tracking-wide truncate">{ticket.userName}</span>
+                                 <td className="px-4 py-5 align-middle max-w-[300px] xl:max-w-[400px] border-b border-gray-50">
+                                    <span className="flex min-w-0 items-center gap-1">
+                                       <span title={ticket.userName} className="block min-w-0 text-base font-bold font-montserrat text-slate-700 tracking-wide truncate">{ticket.userName}</span>
+                                       {renameButton(ticket, 'h-8 w-8 hover:bg-slate-100')}
+                                    </span>
+                                    <span className="mt-1 flex flex-wrap items-center gap-2">
+                                       <span className="font-mono text-xs text-slate-400">{ticket.ticketID}</span>
+                                       {renamedBadge(ticket)}
+                                    </span>
+                                    {emailOf(ticket) && <span title={emailOf(ticket)} className="mt-0.5 block truncate text-xs font-medium normal-case tracking-normal text-slate-500">{emailOf(ticket)}</span>}
                                  </td>
 
-                                 <td className="p-6 align-middle border-b border-gray-50">
+                                 <td className="px-4 py-5 align-middle border-b border-gray-50">
                                     <CustomDropdown
                                        value={ticket.passType} variant="pill"
                                        onChange={(val) => {
@@ -244,18 +327,22 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                                     />
                                  </td>
 
-                                 <td className="p-6 align-middle border-b border-gray-50">
+                                 <td className="px-4 py-5 align-middle border-b border-gray-50">
                                     <div className="flex justify-center">
                                        <StatusToggle currentStatus={displayStatus} onChange={(newStat) => onStageChange('tickets', ticket.id, { status: newStat })} t={t} />
                                     </div>
                                  </td>
 
-                                 <td className="p-6 align-middle text-center font-bold text-base text-slate-700 border-b border-gray-50">€{ticket.price}</td>
+                                 <td className="px-4 py-5 align-middle text-center font-bold text-base text-slate-700 border-b border-gray-50">€{ticket.price}</td>
 
-                                 <td className="p-6 pr-10 align-middle text-right border-b border-gray-50">
+                                 <td className="px-4 py-5 align-middle max-w-[13rem] border-b border-gray-50">{stayCell(ticket)}</td>
+
+                                 <td className="px-4 py-5 align-middle text-right border-b border-gray-50">{finalCell(ticket)}</td>
+
+                                 <td className="px-4 py-5 pr-8 align-middle text-right border-b border-gray-50">
                                     <div className="flex justify-end gap-2 h-full items-center">
-                                       <button onClick={() => setFullScreenTicket(ticket)} title={t('btnView')} className="text-gray-400 opacity-40 group-hover/row:opacity-100 hover:!text-salsa-pink hover:bg-pink-50 p-2 rounded-xl transition-all cursor-pointer"><Mail size={18} /></button>
-                                       <button onClick={() => confirmDelete(ticket)} title={t('btnDeletePass')} className="text-gray-400 opacity-40 group-hover/row:opacity-100 hover:!text-red-500 hover:bg-red-50 p-2 rounded-xl transition-all cursor-pointer"><Trash2 size={18} /></button>
+                                       <button type="button" onClick={() => setFullScreenTicket(ticket)} title={t('btnView')} aria-label={t('btnView')} className="text-gray-400 opacity-40 group-hover/row:opacity-100 hover:!text-salsa-pink hover:bg-pink-50 p-2 rounded-xl transition-all cursor-pointer"><Mail size={18} /></button>
+                                       <button type="button" onClick={() => confirmDelete(ticket)} title={t('btnDeletePass')} aria-label={t('btnDeletePass')} className="text-gray-400 opacity-40 group-hover/row:opacity-100 hover:!text-red-500 hover:bg-red-50 p-2 rounded-xl transition-all cursor-pointer"><Trash2 size={18} /></button>
                                     </div>
                                  </td>
                               </tr>
@@ -266,7 +353,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
 
                   {grouped.length === 0 && (
                      <tbody>
-                        <tr><td colSpan="7" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border-b border-gray-50">{t('emptyMsg')}</td></tr>
+                        <tr><td colSpan="9" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border-b border-gray-50">{t('emptyMsg')}</td></tr>
                      </tbody>
                   )}
                </table>
@@ -285,10 +372,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                      <span className="font-bebas text-3xl text-salsa-pink leading-none tracking-wide">
                         {group.name === 'Direct' ? t('lblDirect') : group.name}
                      </span>
-                     <div className="flex gap-2 font-black text-[10px] text-slate-600 tracking-widest uppercase">
-                        <span className="bg-white px-3 py-1.5 rounded-full shadow-sm">TIX: {group.stats.total}</span>
-                        <span className="bg-white px-3 py-1.5 rounded-full shadow-sm text-slate-700">REV: €{group.stats.revenue}</span>
-                     </div>
+                     <GroupSummary stats={group.stats} direct={group.name === 'Direct'} t={t} th={th} className="grid grid-cols-2 gap-x-4 gap-y-3" />
                   </div>
 
                   {/* MOBILE TICKETS */}
@@ -305,9 +389,11 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                                  <span title={ticket.userName} className={`block text-lg font-black font-montserrat text-slate-900 uppercase leading-tight tracking-widest transition-all duration-200 ${isExpanded ? 'whitespace-normal break-words' : 'truncate'}`}>
                                     {ticket.userName}
                                  </span>
-                                 <span className="block text-sm font-bold text-slate-500 mt-1.5 uppercase tracking-widest font-mono truncate">
-                                    {t('lblId')}: {ticket.ticketID}
+                                 <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-bold text-slate-500 uppercase tracking-widest font-mono truncate">{t('lblId')}: {ticket.ticketID}</span>
+                                    {renamedBadge(ticket)}
                                  </span>
+                                 {emailOf(ticket) && <span className="mt-1 block truncate text-xs font-medium text-slate-500">{emailOf(ticket)}</span>}
                               </div>
                               <div className="shrink-0 relative z-20 scale-[0.80] sm:scale-100 origin-top-right -mt-1 sm:mt-0">
                                  <CustomDropdown
@@ -331,16 +417,25 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                               </span>
                            </div>
 
+                           {hasStayOrCommission(ticket) && (
+                              <div className="flex items-start w-full">
+                                 <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 shrink-0">{t('thStayCommission')}</span>
+                                 <div className="flex-grow border-b-2 border-dotted border-gray-200 mx-3 relative top-2"></div>
+                                 <span className="min-w-0 text-right">{stayCell(ticket)}</span>
+                              </div>
+                           )}
+
                            <div className="flex items-center justify-between pt-4 border-t border-gray-50 mt-1 w-full relative z-10">
                               <div className="flex items-center gap-2">
-                                 <button onClick={() => setFullScreenTicket(ticket)} className="text-slate-400 hover:text-salsa-pink bg-gray-50 hover:bg-pink-50 p-2.5 rounded-xl transition-all cursor-pointer">
+                                 <button type="button" onClick={() => setFullScreenTicket(ticket)} aria-label={t('btnView')} className="text-slate-400 hover:text-salsa-pink bg-gray-50 hover:bg-pink-50 p-2.5 rounded-xl transition-all cursor-pointer">
                                     <Mail size={16} />
                                  </button>
-                                 <button onClick={() => confirmDelete(ticket)} className="text-gray-400 hover:text-red-500 bg-gray-50 hover:bg-red-50 p-2.5 rounded-xl transition-all cursor-pointer">
+                                 <button type="button" onClick={() => confirmDelete(ticket)} aria-label={t('btnDeletePass')} className="text-gray-400 hover:text-red-500 bg-gray-50 hover:bg-red-50 p-2.5 rounded-xl transition-all cursor-pointer">
                                     <Trash2 size={16} />
                                  </button>
+                                 {renameButton(ticket, 'w-9 h-9 bg-gray-50 hover:bg-slate-100')}
                                  <div className="flex flex-col ml-1">
-                                    {displayStatus === 'pending' && <span className="font-black text-slate-700 text-sm">€{ticket.price}</span>}
+                                    {finalCell(ticket)}
                                     <span className="text-[10px] font-bold text-slate-400 tracking-widest">{new Date(ticket.purchaseDate).toLocaleDateString('en-GB')}</span>
                                  </div>
                               </div>
@@ -360,6 +455,8 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                </div>
             )}
          </div>
+
+         {renaming && <NameChangeDialog asAdmin ticket={renaming} onClose={() => setRenaming(null)} />}
       </div>
    );
 }

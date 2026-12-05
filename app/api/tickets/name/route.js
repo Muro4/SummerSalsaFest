@@ -10,6 +10,8 @@ const holdsTicket = (occupant, ticketId) => !!occupant && typeof occupant === "o
 // from the server clock, and accumulated on the ticket so the ambassador's amount owed
 // includes it. The client sends the fee it displayed; a mismatch is refused so nobody
 // is charged an amount they did not confirm (e.g. when a request crosses 7 July).
+// Admins (superadmin) are not charged and are not bound by the July dates: they fix names
+// for the organisers, including at the check-in desk during the festival.
 export async function POST(req) {
   try {
     const actor = await authenticate(req, ["ambassador", "superadmin"]);
@@ -32,7 +34,8 @@ export async function POST(req) {
       if (name === ticket.userName) throw new ApiError("nameUnchanged");
       const history = Array.isArray(ticket.nameChanges) ? ticket.nameChanges : [];
       if (history.length >= NAME_CHANGE_LIMIT) throw new ApiError("nameChangeLimit", 409);
-      const policy = nameChangePolicy(ticket.festivalYear, now);
+      const byAdmin = actor.role === "superadmin";
+      const policy = byAdmin ? { allowed: true, fee: 0 } : nameChangePolicy(ticket.festivalYear, now);
       if (!policy.allowed) throw new ApiError("nameChangeClosed", 403);
       if (policy.fee !== body.expectedFee) throw new ApiError("nameChangeFeeChanged", 409);
 
@@ -40,7 +43,7 @@ export async function POST(req) {
       const roomRef = ticket.roomId ? adminDb.collection("rooms").doc(String(ticket.roomId)) : null;
       const room = roomRef ? await tx.get(roomRef) : null;
 
-      const entry = { from: ticket.userName || "", to: name, fee: policy.fee, changedAt: new Date(now).toISOString(), changedBy: actor.uid };
+      const entry = { from: ticket.userName || "", to: name, fee: policy.fee, changedAt: new Date(now).toISOString(), changedBy: actor.uid, ...(byAdmin ? { byAdmin: true } : {}) };
       const update = { userName: name, nameChangeFees: nameChangeFees(ticket) + policy.fee, nameChanges: [...history, entry] };
       tx.update(ref, update);
 

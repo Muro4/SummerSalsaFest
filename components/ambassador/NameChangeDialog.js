@@ -13,11 +13,13 @@ const POLICY_STYLES = {
   free: "border-emerald-200 bg-emerald-50 text-emerald-700",
   fee: "border-amber-200 bg-amber-50 text-amber-700",
   closed: "border-rose-200 bg-rose-50 text-rose-700",
+  admin: "border-slate-200 bg-slate-50 text-slate-700",
 };
 
 // Changes the pass owner of one ticket. The fee shown here is sent as expectedFee;
 // the server recomputes it and refuses the change if the two differ.
-export default function NameChangeDialog({ ticket, onClose, onSaved }) {
+// asAdmin: an admin renames without a fee and outside the July dates (the server checks the role).
+export default function NameChangeDialog({ ticket, onClose, onSaved, asAdmin = false }) {
   const t = useTranslations("HistoryTab");
   const r = useTranslations("RoomSystem");
   const { showPopup } = usePopup();
@@ -29,7 +31,7 @@ export default function NameChangeDialog({ ticket, onClose, onSaved }) {
   const hintId = useId();
 
   const now = getNow();
-  const policy = nameChangePolicy(ticket.festivalYear, now);
+  const policy = asAdmin ? { status: "admin", allowed: true, fee: 0 } : nameChangePolicy(ticket.festivalYear, now);
   const trimmed = name.trim();
   const invalid = !!name && !isAttendeeName(name);
   const unchanged = trimmed.toUpperCase() === (ticket.userName || "");

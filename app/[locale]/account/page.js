@@ -29,9 +29,6 @@ export default function AccountPage() {
 
   const [selectedYear, setSelectedYear] = useState(getActiveFestivalYear().toString());
 
-  const [ticketSearch, setTicketSearch] = useState("");
-  const [passFilter, setPassFilter] = useState("all");
-
   const [fullScreenTicket, setFullScreenTicket] = useState(null);
   const [hasApplied, setHasApplied] = useState(false);
 
@@ -129,9 +126,7 @@ export default function AccountPage() {
 
   const filteredTickets = tickets.filter(ticket =>
     ticket.status !== "pending" &&
-    ticket.festivalYear?.toString() === selectedYear &&
-    (passFilter === "all" || ticket.passType === passFilter) &&
-    (ticket.userName?.toLowerCase().includes(ticketSearch.toLowerCase()) || ticket.ticketID?.toLowerCase().includes(ticketSearch.toLowerCase()))
+    ticket.festivalYear?.toString() === selectedYear
   ).sort((a, b) => new Date(b.purchaseDate) - new Date(a.purchaseDate));
 
   useEffect(() => {
@@ -163,9 +158,6 @@ export default function AccountPage() {
         hasApplied={hasApplied}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        setTicketSearch={setTicketSearch}
-        passFilter={passFilter}
-        setPassFilter={setPassFilter}
         selectedYear={selectedYear}
         setSelectedYear={setSelectedYear}
         onOpenTicket={setFullScreenTicket}

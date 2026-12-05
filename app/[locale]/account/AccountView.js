@@ -1,5 +1,5 @@
 "use client";
-import { Ticket, Settings, Search, Calendar, Clock, ShoppingBag, User as UserIcon, Mail, LogOut, Key, Pencil, Check, Users, Filter, Sparkles, Shield, Expand } from "lucide-react";
+import { Ticket, Settings, Calendar, Clock, ShoppingBag, User as UserIcon, Mail, LogOut, Key, Pencil, Check, Users, Sparkles, Shield, Expand } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
 import Navbar from "@/components/Navbar";
@@ -9,7 +9,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import TabNavigation from "@/components/TabNavigation";
 import CustomDropdown from "@/components/CustomDropdown";
 import { generateYearOptions } from "@/lib/constants";
-import { getPassStyle, passLabel, passOptions, ticketDate } from "@/lib/passes";
+import { getPassStyle, passLabel, ticketDate } from "@/lib/passes";
 
 const PANEL_ID = "account-panel";
 const CARD = "rounded-3xl bg-white ring-1 ring-slate-900/5 shadow-[0_12px_32px_-20px_rgba(15,23,42,0.3)]";
@@ -120,7 +120,7 @@ function EditableName({ id, label, editing, setEditing, value, setValue, invalid
 export default function AccountView({
   userData, tickets, hasApplied,
   activeTab, setActiveTab,
-  setTicketSearch, passFilter, setPassFilter, selectedYear, setSelectedYear,
+  selectedYear, setSelectedYear,
   onOpenTicket, name, ambName,
   resetCooldown, onResetPassword, onSignOut,
 }) {
@@ -136,9 +136,16 @@ export default function AccountView({
       <Navbar />
 
       <PageHeader align="left" title={t('title')} lede={t('subtitle')}>
-        {/* the account's own sliding switcher */}
-        <div className="w-full md:w-[400px]">
-          <TabNavigation tabs={tabs} activeTab={activeTab} setActiveTab={setActiveTab} />
+        {/* the account's own sliding switcher; on the passes tab the year switch shares its row */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="w-full md:w-[400px]">
+            <TabNavigation tabs={tabs} activeTab={activeTab} setActiveTab={setActiveTab} />
+          </div>
+          {activeTab === "tickets" && (
+            <div className="ml-auto">
+              <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={generateYearOptions()} variant="quiet" />
+            </div>
+          )}
         </div>
       </PageHeader>
 
@@ -150,33 +157,6 @@ export default function AccountView({
 
           {activeTab === "tickets" && (
             <>
-              {/* FILTERS */}
-              <div className="mb-6 md:mb-8 flex flex-col md:flex-row gap-3 md:gap-4">
-                <div className="relative flex-grow">
-                  <label htmlFor="pass-search" className="sr-only">{t('searchPlaceholder')}</label>
-                  <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="pass-search"
-                    type="search"
-                    placeholder={t('searchPlaceholder')}
-                    onChange={e => setTicketSearch(e.target.value)}
-                    className="w-full h-14 rounded-2xl border border-slate-200 bg-white pl-12 pr-4 text-base sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] focus:border-slate-900 focus:ring-4 focus:ring-slate-900/5"
-                  />
-                </div>
-                <div className="relative z-20 flex flex-col sm:flex-row gap-3 md:gap-4 w-full md:w-auto">
-                  {userData?.role !== 'user' && (
-                    <CustomDropdown
-                      icon={Filter}
-                      value={passFilter}
-                      onChange={setPassFilter}
-                      options={[{ label: t('filterAll'), value: 'all', isPill: true, colorClass: 'bg-slate-100 text-slate-600' }, ...passOptions(t)]}
-                      variant="filter"
-                    />
-                  )}
-                  <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={generateYearOptions()} variant="filter" />
-                </div>
-              </div>
-
               {tickets.length > 0 ? (
                 <ul className="grid lg:grid-cols-2 gap-5 md:gap-6">
                   {tickets.map(ticket => <PassCard key={ticket.id} ticket={ticket} onOpen={onOpenTicket} t={t} />)}
