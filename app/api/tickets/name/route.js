@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
-import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib/room-server";
+import { ApiError, apiError, authenticate, documentId, requestBody, requestTime } from "@/lib/room-server";
 import { isAttendeeName } from "@/lib/validation";
 import { NAME_CHANGE_LIMIT, nameChangeFees, nameChangePolicy } from "@/lib/name-change";
 
@@ -9,9 +9,10 @@ const holdsTicket = (occupant, ticketId) => !!occupant && typeof occupant === "o
 // Changes the attendee (pass owner) on an active ticket. The fee is decided here,
 // from the server clock, and accumulated on the ticket so the ambassador's amount owed
 // includes it. The client sends the fee it displayed; a mismatch is refused so nobody
-// is charged an amount they did not confirm (e.g. when a request crosses 7 July).
-// Admins (superadmin) are not charged and are not bound by the July dates: they fix names
-// for the organisers, including at the check-in desk during the festival.
+// is charged an amount they did not confirm (e.g. when a request crosses 8 July).
+// An admin change (superadmin, sent from the admin panel with asAdmin) is not charged and is
+// not bound by the July dates: admins fix names for the organisers, including at the check-in
+// desk. A superadmin using the guest dancer dashboard is charged like any guest dancer.
 export async function POST(req) {
   try {
     const actor = await authenticate(req, ["ambassador", "superadmin"]);
@@ -20,21 +21,18 @@ export async function POST(req) {
     if (!isAttendeeName(body.name) || !Number.isFinite(body.expectedFee)) throw new ApiError("invalidInput");
     const name = body.name.trim().toUpperCase();
     const ref = adminDb.collection("tickets").doc(ticketId);
-    // The dev panel's time machine only moves the browser clock. In development the
-    // client sends that date so fees can be tested; production always uses the server clock.
-    const devNow = process.env.NODE_ENV === "development" && typeof body.devNow === "string" ? Date.parse(body.devNow) : NaN;
-    const now = Number.isFinite(devNow) ? devNow : Date.now();
+    const now = requestTime(body);
+    const byAdmin = actor.role === "superadmin" && body.asAdmin === true;
 
     const result = await adminDb.runTransaction(async tx => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) throw new ApiError("ticketMissing", 404);
       const ticket = snapshot.data();
-      if (actor.role !== "superadmin" && ticket.userId !== actor.uid) throw new ApiError("forbidden", 403);
+      if (!byAdmin && ticket.userId !== actor.uid) throw new ApiError("forbidden", 403);
       if (ticket.status !== "active") throw new ApiError("nameChangeInactive", 409);
       if (name === ticket.userName) throw new ApiError("nameUnchanged");
       const history = Array.isArray(ticket.nameChanges) ? ticket.nameChanges : [];
       if (history.length >= NAME_CHANGE_LIMIT) throw new ApiError("nameChangeLimit", 409);
-      const byAdmin = actor.role === "superadmin";
       const policy = byAdmin ? { allowed: true, fee: 0 } : nameChangePolicy(ticket.festivalYear, now);
       if (!policy.allowed) throw new ApiError("nameChangeClosed", 403);
       if (policy.fee !== body.expectedFee) throw new ApiError("nameChangeFeeChanged", 409);

@@ -343,13 +343,25 @@ describe("two prices: hotel rate and ambassador rate", () => {
     const { roomId } = await response.json();
     expect(await read("rooms", roomId)).toMatchObject({ pricePerPersonPerNight: 55, ambassadorRate: 75, isBlocked: false });
   });
-  it("keeps the sold nightly price when nights change, and reprices a move to another hotel", async () => {
+  it("reprices active passes in the hotel when the ambassador price changes, but not checked-in ones", async () => {
+    await setRates([{ hotelId: "Detelina", ambassadorRate: 70 }]);
+    await seed("tickets", "checked-in", { accommodation: "Detelina", status: "used", days: 3, accommodationPrice: 210 });
+    await seed("tickets", "elsewhere", { accommodation: "Kabakum", status: "active", days: 3, accommodationPrice: 120 });
+    await reserve(); await finalize();
+    const issued = (await mocked.db.collection("tickets").get()).docs.find(doc => doc.data().ticketID);
+    expect(issued.data().accommodationPrice).toBe(210);
+    expect((await setRates([{ hotelId: "Detelina", ambassadorRate: 90 }])).status).toBe(200);
+    expect((await read("tickets", issued.id)).accommodationPrice).toBe(270);
+    expect((await read("tickets", "checked-in")).accommodationPrice).toBe(210);
+    expect((await read("tickets", "elsewhere")).accommodationPrice).toBe(120);
+  });
+  it("keeps the current nightly price when nights change, and reprices a move to another hotel", async () => {
     await setRates([{ hotelId: "Detelina", ambassadorRate: 70 }]);
     await reserve(); await finalize();
     const issued = (await mocked.db.collection("tickets").get()).docs[0];
     await setRates([{ hotelId: "Detelina", ambassadorRate: 90 }]);
     expect((await manage(req({ action: "days", ticketId: issued.id, days: 4 }, "admin"))).status).toBe(200);
-    expect(await read("tickets", issued.id)).toMatchObject({ days: 4, accommodationPrice: 280 });
+    expect(await read("tickets", issued.id)).toMatchObject({ days: 4, accommodationPrice: 360 });
     await seed("rooms", "room-k", { hotelId: "Kabakum", roomNumber: "1", capacity: 2, pricePerPersonPerNight: 40, ambassadorRate: 55, occupants: [], locks: [] });
     expect((await manage(req({ action: "assign", ticketId: issued.id, roomId: "room-k", days: 2 }, "admin"))).status).toBe(200);
     expect(await read("tickets", issued.id)).toMatchObject({ accommodation: "Kabakum", days: 2, accommodationPrice: 110 });

@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { NextIntlClientProvider } from "next-intl";
 import english from "@/messages/en.json";
 
-const mocks = vi.hoisted(() => ({ popup: vi.fn(), capture: vi.fn(async () => "data:image/png;base64,image"), request: vi.fn() }));
+const mocks = vi.hoisted(() => ({ popup: vi.fn(), capture: vi.fn(async () => "data:image/png;base64,image"), request: vi.fn(), rooms: [] }));
+vi.mock("@/lib/useRooms", () => ({ default: () => ({ rooms: mocks.rooms, loading: false, error: false, now: Date.now(), retry: vi.fn() }) }));
 vi.mock("@/lib/room-client", () => ({ roomRequest: mocks.request, roomError: (t, error) => t(`errors.${error.message}`) }));
 vi.mock("@/lib/firebase", () => ({ auth: { currentUser: { getIdToken: async () => "token" } } }));
 vi.mock("@/components/PopupProvider", () => ({ usePopup: () => ({ showPopup: mocks.popup }) }));
@@ -14,9 +15,9 @@ import HistoryTab from "@/components/ambassador/HistoryTab";
 import SendTicketButton from "@/components/ambassador/SendTicketButton";
 import EditableEmail from "@/components/ambassador/EditableEmail";
 
-const ticket = { id: "ticket-a", ticketID: "ABC123", userName: "TEST DANCER", passType: "Full Pass", festivalYear: 2027, status: "active", guestEmail: "dancer@example.com" };
+const ticket = { id: "ticket-a", ticketID: "ABC123", userName: "TEST DANCER", passType: "Full Pass", festivalYear: 2027, status: "active", guestEmail: "dancer@example.com", ambassadorId: "amb-a" };
 const wrap = children => render(<NextIntlClientProvider locale="en" messages={english}>{children}</NextIntlClientProvider>);
-beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true }))); });
+beforeEach(() => { vi.clearAllMocks(); mocks.rooms = []; vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true }))); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("shows next festival year records with Send instead of View, including disabled empty-email actions", () => {
@@ -148,13 +149,13 @@ describe("history totals and name changes", () => {
     expect(renamed.getByText("Renamed")).toBeTruthy();
   });
 
-  it("changes the pass owner for free before 7 July without opening the ticket", async () => {
+  it("changes the pass owner for free until 7 July without opening the ticket", async () => {
     mocks.request.mockResolvedValue({ userName: "MARIA PETROVA", nameChangeFees: 0, nameChanges: [{ fee: 0 }], fee: 0 });
     const updated = vi.fn();
     const open = vi.fn();
     history([ticket], { updated, open });
     const dialog = openRename();
-    expect(dialog.getByText("Free of charge until 6 July.")).toBeTruthy();
+    expect(dialog.getByText("Free of charge until 7 July.")).toBeTruthy();
     const save = dialog.getByRole("button", { name: "Change name" });
     expect(save.disabled).toBe(true);
     fireEvent.change(dialog.getByLabelText("New attendee name"), { target: { value: "maria petrova" } });
@@ -166,7 +167,7 @@ describe("history totals and name changes", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it("shows and confirms the €25 fee between 7 and 26 July", async () => {
+  it("shows and confirms the €25 fee between 8 and 26 July", async () => {
     vi.setSystemTime(new Date("2027-07-10T10:00:00+03:00"));
     mocks.request.mockResolvedValue({ userName: "MARIA PETROVA", nameChangeFees: 25, nameChanges: [{ fee: 25 }], fee: 25 });
     history([ticket], { updated: vi.fn() });
@@ -211,12 +212,115 @@ describe("history totals and name changes", () => {
       { ...ticket, id: "ticket-b", status: "used", passType: "Performers Pass", price: 85, commission: 5 },
     ]);
     const table = within(screen.getByRole("table"));
-    expect(table.getByRole("columnheader", { name: "Commission" })).toBeTruthy();
+    expect(table.queryByRole("columnheader", { name: "Commission" })).toBeNull();
     const [active, used] = table.getAllByRole("row").slice(1).map(row => within(row));
-    expect(active.getByText("€10.00")).toBeTruthy();
-    expect(used.getByText("€5.00")).toBeTruthy();
+    expect(active.getByText("€10.00 deducted")).toBeTruthy();
+    expect(used.getByText("€5.00 deducted")).toBeTruthy();
     expect(active.getByTitle("Active")).toBeTruthy();
     expect(used.getByTitle("Checked in")).toBeTruthy();
     expect(used.queryByRole("button", { name: /Change name/ })).toBeNull();
+  });
+});
+
+describe("editing pass type and accommodation", () => {
+  const room = { id: "room-1", hotelId: "Detelina", roomNumber: "101", capacity: 2, pricePerPersonPerNight: 60, ambassadorRate: 70, occupants: [{ id: "ticket-a", ticketId: "ticket-a" }], locks: [] };
+  const other = { id: "room-2", hotelId: "Kabakum", roomNumber: "7", capacity: 2, pricePerPersonPerNight: 40, ambassadorRate: 50, occupants: [], locks: [] };
+  const stayed = { ...ticket, price: 140, commission: 10, accommodation: "Detelina", roomId: "room-1", days: 3, accommodationPrice: 210 };
+  const history = (tickets, updated = vi.fn()) => wrap(<HistoryTab paidTickets={tickets} selectedYear="2027" setSelectedYear={vi.fn()} setFullScreenTicket={vi.fn()} onTicketUpdated={updated} />);
+  const table = () => within(screen.getByRole("table"));
+  const confirmPopup = () => mocks.popup.mock.calls.at(-1)[0].onConfirm();
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-07-10T10:00:00+03:00")); mocks.rooms = [room, other]; });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("shows the room number next to the hotel", () => {
+    history([stayed]);
+    expect(table().getByRole("button", { name: "Change room for TEST DANCER (now room 101)" })).toBeTruthy();
+    expect(table().getByText("€210.00")).toBeTruthy();
+  });
+
+  it("changes the pass type at today's price after confirming the price and commission", async () => {
+    mocks.request.mockResolvedValue({ ticket: { passType: "Performers Pass", price: 85, commission: 5 } });
+    const updated = vi.fn();
+    history([stayed], updated);
+    fireEvent.change(table().getByLabelText("Change pass type for TEST DANCER"), { target: { value: "Performers Pass" } });
+    expect(mocks.popup).toHaveBeenCalledWith(expect.objectContaining({ message: "TEST DANCER will have a Performers Pass. New pass price: €85.00. Your commission: €5.00. Your amount owed updates automatically." }));
+    expect(mocks.request).not.toHaveBeenCalled();
+    confirmPopup();
+    await waitFor(() => expect(updated).toHaveBeenCalledWith("ticket-a", { passType: "Performers Pass", price: 85, commission: 5 }));
+    expect(mocks.request).toHaveBeenCalledWith("/api/tickets/edit", { ticketId: "ticket-a", action: "passType", passType: "Performers Pass" });
+  });
+
+  it("moves the guest to a room in another hotel at that room's stay price", async () => {
+    mocks.request.mockResolvedValue({ ticket: { roomId: "room-2", accommodation: "Kabakum", days: 3, accommodationPrice: 150 } });
+    const updated = vi.fn();
+    history([stayed], updated);
+    fireEvent.change(table().getByLabelText("Change accommodation for TEST DANCER"), { target: { value: "Kabakum" } });
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("€150.00")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Assign bed" }));
+    await waitFor(() => expect(updated).toHaveBeenCalledWith("ticket-a", expect.objectContaining({ roomId: "room-2", accommodationPrice: 150 })));
+    expect(mocks.request).toHaveBeenCalledWith("/api/tickets/edit", { ticketId: "ticket-a", action: "room", roomId: "room-2" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("adds accommodation to a pass that had none", async () => {
+    mocks.rooms = [{ ...room, occupants: [] }];
+    mocks.request.mockResolvedValue({ ticket: { roomId: "room-1", accommodation: "Detelina", days: 3, accommodationPrice: 210 } });
+    history([{ ...ticket, price: 140, commission: 10, accommodation: "None", roomId: null }]);
+    fireEvent.change(table().getByLabelText("Change accommodation for TEST DANCER"), { target: { value: "Detelina" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Assign bed" }));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/api/tickets/edit", { ticketId: "ticket-a", action: "room", roomId: "room-1" }));
+  });
+
+  it("keeps the room picker open with the reason when the bed is gone", async () => {
+    mocks.request.mockRejectedValue(new Error("roomFull"));
+    history([stayed]);
+    fireEvent.change(table().getByLabelText("Change accommodation for TEST DANCER"), { target: { value: "Kabakum" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Assign bed" }));
+    await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toBe(english.RoomSystem.errors.roomFull));
+  });
+
+  it("removes accommodation after confirmation", async () => {
+    mocks.request.mockResolvedValue({ ticket: { roomId: null, accommodation: "None", days: 0, accommodationPrice: 0 } });
+    history([stayed]);
+    fireEvent.change(table().getByLabelText("Change accommodation for TEST DANCER"), { target: { value: "None" } });
+    expect(mocks.popup).toHaveBeenCalledWith(expect.objectContaining({ message: "TEST DANCER will no longer stay at Detelina. €210.00 is taken off your amount owed." }));
+    confirmPopup();
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/api/tickets/edit", { ticketId: "ticket-a", action: "room", roomId: null }));
+  });
+
+  it("allows changes until 18 July 23:59 and then shows them read-only, room number included", () => {
+    vi.setSystemTime(new Date("2027-07-18T23:59:59+03:00"));
+    history([stayed]);
+    expect(table().getByLabelText("Change pass type for TEST DANCER")).toBeTruthy();
+    expect(screen.getByText("Pass & accommodation changes until 18 July, 23:59")).toBeTruthy();
+    cleanup();
+    vi.setSystemTime(new Date("2027-07-19T00:00:00+03:00"));
+    history([stayed]);
+    expect(table().queryByLabelText("Change pass type for TEST DANCER")).toBeNull();
+    expect(table().queryByLabelText("Change accommodation for TEST DANCER")).toBeNull();
+    expect(table().getByText("Room 101")).toBeTruthy();
+    expect(screen.getByText("Pass & accommodation changes closed")).toBeTruthy();
+  });
+
+  it("leaves out passes bought on the website, which were paid by card", () => {
+    history([stayed, { ...ticket, id: "ticket-web", userName: "WEB BUYER", ambassadorId: null, price: 145 }]);
+    expect(table().queryByText("WEB BUYER")).toBeNull();
+    expect(screen.getAllByText("Passes").find(node => node.tagName === "DT").nextElementSibling.textContent).toBe("€140.00");
+  });
+
+  it("shows when a name was changed", () => {
+    history([{ ...ticket, nameChanges: [{ from: "ANNA IVANOVA", to: "TEST DANCER", fee: 0, changedAt: "2027-07-12T11:05:00.000Z" }] }]);
+    const badge = table().getByTitle("ANNA IVANOVA → TEST DANCER · 12.07.2027 14:05");
+    expect(badge.textContent).toContain("Renamed");
+    expect(badge.textContent).toContain("12.07.2027");
+  });
+
+  it("keeps rows compact: no ticket ID, and a quiet add-accommodation control when there is none", () => {
+    history([{ ...ticket, price: 140, commission: 10 }]);
+    // The send button keeps an off-screen copy of the ticket for the PDF; the visible cells hold no ID.
+    const visible = [...screen.getByRole("table").querySelectorAll("td")].filter(cell => !cell.querySelector("[aria-hidden='true'].fixed"));
+    expect(visible.map(cell => cell.textContent).join(" ")).not.toContain("ABC123");
+    expect(within(table().getByLabelText("Change accommodation for TEST DANCER")).getByRole("option", { name: "+ Accommodation" })).toBeTruthy();
   });
 });

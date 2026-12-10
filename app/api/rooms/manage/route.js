@@ -55,16 +55,22 @@ async function saveFinancials(body) {
 }
 
 // Saves what ambassadors pay per person per night and mirrors it onto every room of the hotel.
-// Tickets already sold keep their stored accommodationPrice.
+// Active passes staying there are repriced, so guest dancers always owe the current price;
+// checked-in passes keep the price they had.
 async function saveAmbassadorRates(body) {
   const hotels = hotelList(body.hotels, hotel => isPrice(hotel.ambassadorRate));
   await adminDb.runTransaction(async tx => {
     const financials = await tx.get(settingsDoc("hotel_financials"));
     const roomPages = await Promise.all(hotels.map(hotel => tx.get(adminDb.collection("rooms").where("hotelId", "==", hotel.hotelId))));
+    const ticketPages = await Promise.all(hotels.map(hotel => tx.get(adminDb.collection("tickets").where("accommodation", "==", hotel.hotelId).where("status", "==", "active"))));
     const next = { ...financials.data() };
     hotels.forEach(({ hotelId, ambassadorRate: rate }, index) => {
       next[hotelId] = { ...next[hotelId], ambassadorRate: rate };
       for (const room of roomPages[index].docs) tx.update(room.ref, { ambassadorRate: rate });
+      for (const ticket of ticketPages[index].docs) {
+        const days = ticket.data().days > 0 ? ticket.data().days : STAY_NIGHTS;
+        tx.update(ticket.ref, { accommodationPrice: days * rate });
+      }
     });
     tx.set(settingsDoc("hotel_financials"), next);
   });

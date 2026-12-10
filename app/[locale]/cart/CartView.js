@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { Link } from "@/routing";
 import { Trash2, ShoppingBag, Lock, Loader2, ShieldCheck, Plus, CalendarDays, MapPin } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import Button from "@/components/Button";
@@ -10,6 +12,7 @@ const SHADOW = "[filter:drop-shadow(0_18px_24px_rgba(15,23,42,0.10))_drop-shadow
 export default function CartView({ items, loading, priceOf, total, isPaying, onCheckout, onRemove, onClear }) {
   const t = useTranslations('Cart');
   const tIndex = useTranslations('Index');
+  const [agreed, setAgreed] = useState(false);
 
   if (loading) {
     return (
@@ -126,7 +129,22 @@ export default function CartView({ items, loading, priceOf, total, isPaying, onC
             <span className="font-bebas text-5xl sm:text-6xl leading-none tracking-wide tabular-nums text-slate-900">{total} €</span>
           </div>
 
-          <Button onClick={onCheckout} isLoading={isPaying} disabled={isPaying} variant="primary" size="lg" icon={Lock} className="mt-7 w-full">
+          <label className="mt-6 flex items-start gap-3 cursor-pointer text-sm text-slate-600">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5 w-5 h-5 shrink-0 cursor-pointer accent-salsa-pink"
+            />
+            <span>
+              {t.rich('agreeTerms', {
+                terms: (chunks) => <Link href="/terms" target="_blank" className="font-semibold text-slate-900 underline underline-offset-2 hover:text-salsa-pink-deep">{chunks}</Link>,
+                privacy: (chunks) => <Link href="/privacy" target="_blank" className="font-semibold text-slate-900 underline underline-offset-2 hover:text-salsa-pink-deep">{chunks}</Link>,
+              })}
+            </span>
+          </label>
+
+          <Button onClick={onCheckout} isLoading={isPaying} disabled={isPaying || !agreed} variant="primary" size="lg" icon={Lock} className="mt-5 w-full">
             {t('proceedBtn')}
           </Button>
           <p className="mt-4 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500">

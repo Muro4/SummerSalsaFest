@@ -1,16 +1,14 @@
 "use client";
 import { CalendarClock, CircleDollarSign, Tag } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { pricingTable } from "@/lib/pricing";
-import { nameChangePolicy } from "@/lib/name-change";
+import { ON_SITE_FULL_PASS, pricingTable } from "@/lib/pricing";
+import { NAME_CHANGE_FEE, nameChangePolicy } from "@/lib/name-change";
+import { COMMISSIONS } from "@/lib/passes";
 import { getActiveFestivalYear, getNow } from "@/lib/utils";
 
 // Compact reference strip for ambassadors: prices, name-change rules and commission.
 // Each section highlights the phase that applies today, so the strip answers
 // "what applies right now" at a glance instead of listing every rule in full.
-
-const ON_SPOT_PRICE = 150;
-const PERFORMERS_PRICE = 90;
 
 function festivalYearFor(now) {
   // Mirrors getPriceAtDate: after August the next festival's deadlines apply.
@@ -51,23 +49,25 @@ export default function QuickInfo() {
   const year = festivalYearFor(now);
   const currentPrice = pricePhase(now, year);
   const nameStatus = nameChangePolicy(year, now).status;
+  // The Performers Pass follows the same phases (index 3, at the door, keeps the late price).
+  const performersPrice = pricingTable["Performers Pass"][Math.min(currentPrice, 2)];
 
   const prices = [
-    { label: t("deadline1"), value: pricingTable["Full Pass"][0] + 5 },
-    { label: t("deadline2"), value: pricingTable["Full Pass"][1] + 5 },
-    { label: t("deadline3"), value: pricingTable["Full Pass"][2] + 5 },
-    { label: t("onSpot"), value: ON_SPOT_PRICE },
+    { label: t("deadline1"), value: pricingTable["Full Pass"][0] },
+    { label: t("deadline2"), value: pricingTable["Full Pass"][1] },
+    { label: t("deadline3"), value: pricingTable["Full Pass"][2] },
+    { label: t("onSpot"), value: ON_SITE_FULL_PASS },
   ];
 
   const nameSteps = [
     { status: "free", value: t("nameFree"), when: t("nameFreeWhen"), full: t("transferFree"), bar: "bg-emerald-400", text: "text-emerald-600" },
-    { status: "fee", value: "25 €", when: t("nameFeeWhen"), full: t("transferFee"), bar: "bg-amber-400", text: "text-amber-600" },
+    { status: "fee", value: `${NAME_CHANGE_FEE} €`, when: t("nameFeeWhen"), full: t("transferFee"), bar: "bg-amber-400", text: "text-amber-600" },
     { status: "closed", value: t("nameClosed"), when: t("nameClosedWhen"), full: t("transferClosed"), bar: "bg-rose-400", text: "text-rose-600" },
   ];
 
   const commissions = [
-    { label: t("passFull"), value: 10, tone: "text-emerald-500" },
-    { label: t("passPerformers"), value: 5, tone: "text-emerald-500" },
+    { label: t("passFull"), value: COMMISSIONS["Full Pass"], tone: "text-emerald-500" },
+    { label: t("passPerformers"), value: COMMISSIONS["Performers Pass"], tone: "text-emerald-500" },
     { label: t("passFree"), value: 0, tone: "text-slate-300" },
   ];
 
@@ -78,7 +78,7 @@ export default function QuickInfo() {
       <div className="p-5 md:p-6">
         <SectionTitle icon={Tag} aside={
           <span className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-violet-700">
-            {t("passPerformers")} <span className="font-bebas text-lg leading-none tracking-wide">{PERFORMERS_PRICE} €</span>
+            {t("passPerformers")} <span className="font-bebas text-lg leading-none tracking-wide">{performersPrice} €</span>
           </span>
         }>
           {t("pricingSubtitle")}

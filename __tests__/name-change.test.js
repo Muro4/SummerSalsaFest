@@ -14,12 +14,12 @@ const at = iso => vi.setSystemTime(new Date(iso));
 const pass = { userId: "amb-a", userName: "ANNA IVANOVA", status: "active", festivalYear: 2027, passType: "Full Pass", price: 140, commission: 10, roomId: null };
 
 describe("name-change policy (festival-local dates)", () => {
-  it("is free until the end of 6 July in Sofia", () => {
+  it("is free until the end of 7 July in Sofia", () => {
     expect(nameChangePolicy(2027, new Date("2027-01-15T12:00:00Z"))).toEqual({ status: "free", allowed: true, fee: 0 });
-    expect(nameChangePolicy(2027, new Date("2027-07-06T23:59:59+03:00")).fee).toBe(0);
+    expect(nameChangePolicy(2027, new Date("2027-07-07T23:59:59+03:00")).fee).toBe(0);
   });
-  it("charges the fee from 7 July through 26 July", () => {
-    expect(nameChangePolicy(2027, new Date("2027-07-07T00:00:00+03:00"))).toEqual({ status: "fee", allowed: true, fee: NAME_CHANGE_FEE });
+  it("charges the fee from 8 July through 26 July", () => {
+    expect(nameChangePolicy(2027, new Date("2027-07-08T00:00:00+03:00"))).toEqual({ status: "fee", allowed: true, fee: NAME_CHANGE_FEE });
     expect(nameChangePolicy(2027, new Date("2027-07-26T23:59:59+03:00")).fee).toBe(25);
   });
   it("is closed from 27 July and for unknown years", () => {
@@ -41,7 +41,7 @@ describe("POST /api/tickets/name", () => {
   });
   afterEach(() => { vi.useRealTimers(); });
 
-  it("renames for free before 7 July and records the change", async () => {
+  it("renames for free until 7 July and records the change", async () => {
     const response = await rename(req({ ticketId: "ticket-a", name: " maria petrova ", expectedFee: 0 }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ success: true, userName: "MARIA PETROVA", nameChangeFees: 0, fee: 0 });
@@ -50,7 +50,7 @@ describe("POST /api/tickets/name", () => {
     expect(ticket.nameChanges).toEqual([{ from: "ANNA IVANOVA", to: "MARIA PETROVA", fee: 0, changedAt: "2027-03-01T12:00:00.000Z", changedBy: "amb-a" }]);
   });
 
-  it("charges €25 per change between 7 and 26 July and accumulates it on the ticket", async () => {
+  it("charges €25 per change between 8 and 26 July and accumulates it on the ticket", async () => {
     at("2027-07-10T10:00:00+03:00");
     expect((await rename(req({ ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 25 }))).status).toBe(200);
     expect((await rename(req({ ticketId: "ticket-a", name: "ELENA GEORGIEVA", expectedFee: 25 }))).status).toBe(200);
@@ -60,7 +60,7 @@ describe("POST /api/tickets/name", () => {
   });
 
   it("refuses a fee the ambassador did not confirm", async () => {
-    at("2027-07-07T00:00:01+03:00");
+    at("2027-07-08T00:00:01+03:00");
     const response = await rename(req({ ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 0 }));
     expect(response.status).toBe(409);
     expect((await response.json()).error).toBe("nameChangeFeeChanged");
@@ -95,10 +95,24 @@ describe("POST /api/tickets/name", () => {
     expect((await read("tickets", "ticket-a")).userName).toBe("ANNA IVANOVA");
   });
 
-  it("lets a superadmin rename any ticket and caps the change history", async () => {
-    expect((await rename(req({ ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 0 }, "admin"))).status).toBe(200);
+  it("lets a superadmin rename any ticket from the admin panel and caps the change history", async () => {
+    at("2027-07-10T10:00:00+03:00");
+    expect((await rename(req({ ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 0, asAdmin: true }, "admin"))).status).toBe(200);
+    expect((await read("tickets", "ticket-a")).nameChangeFees).toBe(0);
+    // Without the admin panel flag a superadmin may only rename their own passes.
+    expect((await rename(req({ ticketId: "ticket-a", name: "ELENA GEORGIEVA", expectedFee: 25 }, "admin"))).status).toBe(403);
+    expect((await rename(req({ ticketId: "ticket-a", name: "ELENA GEORGIEVA", expectedFee: 0, asAdmin: true }, "amb-a"))).status).toBe(409);
+    at("2027-03-01T12:00:00Z");
     await seed("tickets", "ticket-a", { ...pass, nameChanges: Array.from({ length: NAME_CHANGE_LIMIT }, () => ({})) });
     expect((await rename(req({ ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 0 }))).status).toBe(409);
+  });
+
+  it("charges a superadmin the fee on their own guest dancer passes, as the dashboard shows", async () => {
+    await seed("tickets", "ticket-own", { ...pass, userId: "admin" });
+    at("2027-07-10T10:00:00+03:00");
+    const response = await rename(req({ ticketId: "ticket-own", name: "MARIA PETROVA", expectedFee: 25 }, "admin"));
+    expect(response.status).toBe(200);
+    expect((await read("tickets", "ticket-own")).nameChangeFees).toBe(25);
   });
 
   it("uses the dev time machine date only in development", async () => {

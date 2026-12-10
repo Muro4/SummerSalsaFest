@@ -13,7 +13,6 @@ import DraftTab from "@/components/ambassador/DraftTab";
 import HistoryTab from "@/components/ambassador/HistoryTab";
 import QuickInfo from "@/components/ambassador/QuickInfo";
 import { roomError } from "@/lib/room-client";
-import { getActiveFestivalYear } from "@/lib/utils";
 import { commissionFor } from "@/lib/passes";
 
 export default function AmbassadorDashboard() {
@@ -27,7 +26,6 @@ export default function AmbassadorDashboard() {
 
    const [groupRows, setGroupRows] = useState([]);
    const [paidTickets, setPaidTickets] = useState([]);
-   const [selectedYear, setSelectedYear] = useState(() => String(getActiveFestivalYear()));
 
    const [showInfoModal, setShowInfoModal] = useState(false);
    const [fullScreenTicket, setFullScreenTicket] = useState(null);
@@ -113,7 +111,6 @@ export default function AmbassadorDashboard() {
          if (!res.ok) throw new Error(data.error || "Failed to generate tickets");
 
          setPaidTickets(previous => [...new Map([...previous, ...data.tickets].map(ticket => [ticket.id, ticket])).values()]);
-         setSelectedYear(String(data.tickets[0].festivalYear));
          setActiveTab("history");
          saveRoster([{ id: crypto.randomUUID(), name: "", email: "", type: "Full Pass", accommodation: "None" }]);
          
@@ -191,7 +188,7 @@ export default function AmbassadorDashboard() {
 
             {/* TAB RENDERING */}
             {activeTab === "draft" && <DraftTab groupRows={groupRows} saveRoster={saveRoster} submitGroupToCart={activateDrafts} submitting={submitting} />}
-            {activeTab === "history" && <HistoryTab onTicketUpdated={(id, patch) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, ...patch } : ticket))} onEmailSaved={(id, email) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, guestEmail: email } : ticket))} paidTickets={paidTickets} setFullScreenTicket={setFullScreenTicket} selectedYear={selectedYear} setSelectedYear={setSelectedYear} />}
+            {activeTab === "history" && <HistoryTab onTicketUpdated={(id, patch) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, ...patch } : ticket))} onEmailSaved={(id, email) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, guestEmail: email } : ticket))} paidTickets={paidTickets} setFullScreenTicket={setFullScreenTicket} />}
             
          </div>
       </main>

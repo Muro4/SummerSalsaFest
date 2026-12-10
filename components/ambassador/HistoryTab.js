@@ -1,16 +1,21 @@
 "use client";
-import { useState } from "react";
-import { Search, Ticket, Calendar, CalendarClock, UserPen } from "lucide-react";
+import { useRef, useState } from "react";
+import { Bed, CalendarClock, ChevronDown, PencilLine, Search, Ticket, UserPen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import EditableEmail from "@/components/ambassador/EditableEmail";
 import NameChangeDialog from "@/components/ambassador/NameChangeDialog";
+import RoomPicker from "@/components/ambassador/RoomPicker";
 import SendTicketButton from "@/components/ambassador/SendTicketButton";
 import CustomDropdown from "@/components/CustomDropdown";
-import { generateYearOptions } from "@/lib/constants";
-import { nameChangeCount, nameChangePolicy } from "@/lib/name-change";
-import { getNow } from "@/lib/utils";
-import { getPassStyle, passLabel, euro } from "@/lib/passes";
+import { usePopup } from "@/components/PopupProvider";
+import { formatChangeDate, nameChangeCount, nameChangePolicy } from "@/lib/name-change";
+import { PASS_TYPES, commissionFor, euro, getPassStyle, passLabel } from "@/lib/passes";
+import { roomError, roomRequest } from "@/lib/room-client";
+import { HOTELS, STAY_NIGHTS } from "@/lib/rooms";
+import { canEditTicket, passPriceAt, ticketEditsOpen } from "@/lib/ticket-edit";
 import { accommodationPrice, hasAccommodation, ticketTotals } from "@/lib/ticket-totals";
+import useRooms from "@/lib/useRooms";
+import { devClock, getActiveFestivalYear, getNow } from "@/lib/utils";
 
 // Spacing, type and radii in this view follow a 4-point scale:
 // spacing 4/8/12/16/24/32, type 12/16/20/24/36, radii 8/12/16/24.
@@ -26,6 +31,9 @@ const POLICY_TONES = {
    closed: "bg-slate-100 text-slate-500 border-slate-200",
 };
 
+// Controls inside a clickable row must not open the ticket.
+const stop = event => event.stopPropagation();
+
 function Stat({ label, value, caption, tone = "default", className = "" }) {
    const owed = tone === "owed";
    const valueTone = owed ? "text-salsa-pink" : tone === "commission" ? "text-emerald-600" : "text-slate-900";
@@ -38,19 +46,27 @@ function Stat({ label, value, caption, tone = "default", className = "" }) {
    );
 }
 
-export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedYear, setSelectedYear, onEmailSaved, onTicketUpdated }) {
+export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSaved, onTicketUpdated }) {
    const t = useTranslations("HistoryTab");
+   const r = useTranslations("RoomSystem");
+   const { showPopup } = usePopup();
+   const { rooms, loading: roomsLoading, error: roomsError, now: roomsNow, retry: retryRooms } = useRooms();
    const [searchQuery, setSearchQuery] = useState("");
    const [passFilter, setPassFilter] = useState("All");
    const [renaming, setRenaming] = useState(null);
+   const [picker, setPicker] = useState(null);
+   const [pickerError, setPickerError] = useState("");
+   const [savingId, setSavingId] = useState(null);
+   const saving = useRef(false);
    const now = getNow();
+   // Promoters only work with the current festival; earlier years are not shown.
+   const selectedYear = String(getActiveFestivalYear(now));
 
-   const yearOptions = [...new Set([...generateYearOptions().map(option => option.value), String(selectedYear), ...paidTickets.map(ticket => String(ticket.festivalYear)).filter(year => /^\d{4}$/.test(year))])]
-      .sort((a, b) => Number(b) - Number(a))
-      .map(year => ({ label: `SSF ${year}`, value: year, isPill: true, colorClass: "bg-slate-100 text-slate-600" }));
+   // Passes the guest dancer bought on the website were paid by card and are not owed.
+   const registrations = paidTickets.filter(ticket => ticket.ambassadorId);
 
    const search = searchQuery.toLowerCase();
-   const filteredHistory = paidTickets.filter(ticket => {
+   const filteredHistory = registrations.filter(ticket => {
       const matchesYear = String(ticket.festivalYear) === String(selectedYear);
       const matchesSearch = ticket.userName?.toLowerCase().includes(search) || ticket.ticketID?.toLowerCase().includes(search);
       const matchesPass = passFilter === "All" || (ticket.passType || "").toLowerCase() === passFilter.toLowerCase();
@@ -72,35 +88,160 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedY
    }, { pass: 0, stay: 0, stays: 0, fees: 0, changes: 0, commission: 0, owed: 0 });
 
    const yearPolicy = nameChangePolicy(selectedYear, now);
+   const editsOpen = ticketEditsOpen(selectedYear, now);
 
    const openRename = (event, ticket) => { event.stopPropagation(); setRenaming(ticket); };
    const canRename = ticket => ticket.status === "active" && nameChangePolicy(ticket.festivalYear, now).allowed;
+   const editable = ticket => canEditTicket(ticket, now);
+   const roomOf = ticket => ticket.roomId ? rooms.find(room => room.id === ticket.roomId) : null;
+
+   // Pass type and accommodation changes: the server recomputes prices and commission.
+   const save = async (ticket, change) => {
+      if (saving.current) return;
+      saving.current = true;
+      setSavingId(ticket.id);
+      setPickerError("");
+      try {
+         const result = await roomRequest("/api/tickets/edit", { ticketId: ticket.id, ...change, ...devClock(now) });
+         onTicketUpdated?.(ticket.id, result.ticket || {});
+         setPicker(null);
+      } catch (err) {
+         const message = roomError(r, err);
+         if (change.action === "room" && change.roomId) setPickerError(message);
+         else showPopup({ type: "error", title: t("editFailedTitle"), message, confirmText: t("renameDone") });
+      } finally {
+         saving.current = false;
+         setSavingId(null);
+      }
+   };
+
+   const changePass = (ticket, passType) => {
+      if (passType === ticket.passType) return;
+      showPopup({
+         type: "info", title: t("passChangeTitle"),
+         message: t("passChangeMsg", { name: ticket.userName, pass: passLabel(passType, t), price: euro(passPriceAt(passType, now)), commission: euro(commissionFor(passType)) }),
+         confirmText: t("confirmChange"), cancelText: t("cancel"),
+         onConfirm: () => save(ticket, { action: "passType", passType }),
+      });
+   };
+
+   const chooseHotel = (ticket, hotelId) => {
+      setPickerError("");
+      if (hotelId !== "None") { setPicker({ ticketId: ticket.id, hotelId }); return; }
+      if (!hasAccommodation(ticket)) return;
+      showPopup({
+         type: "info", title: t("removeStayTitle"),
+         message: t("removeStayMsg", { name: ticket.userName, hotel: ticket.accommodation, price: euro(accommodationPrice(ticket)) }),
+         confirmText: t("confirmRemoveStay"), cancelText: t("cancel"),
+         onConfirm: () => save(ticket, { action: "room", roomId: null }),
+      });
+   };
 
    const passPill = ticket => {
       const status = statusOf(ticket);
       const label = t(STATUS_LABELS[status]);
       return (
-         <span title={label} className={`inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-xs font-bold uppercase tracking-wider shadow-sm ${getPassStyle(ticket.passType)}`}>
-            <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ring-2 ring-white/80 ${STATUS_DOTS[status]}`} />
+         <span title={label} className={`inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-xs font-bold uppercase tracking-wider ${getPassStyle(ticket.passType)}`}>
+            <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status]}`} />
             {passLabel(ticket.passType, t)}
             <span className="sr-only">({label})</span>
          </span>
       );
    };
 
+   // Editable passes are always active, so the dot is the active one.
+   const passControl = ticket => !editable(ticket) ? passPill(ticket) : (
+      <div onClick={stop} title={t("statusActive")} className="relative inline-flex">
+         <span aria-hidden="true" className={`pointer-events-none absolute left-3.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full ${STATUS_DOTS.active}`} />
+         <select
+            aria-label={t("changePassFor", { name: ticket.userName })} value={ticket.passType} disabled={!!savingId}
+            onChange={event => changePass(ticket, event.target.value)}
+            className={`h-8 cursor-pointer appearance-none rounded-full pl-8 pr-8 text-xs font-bold uppercase tracking-wider outline-none transition-[filter] hover:brightness-95 focus-visible:brightness-90 disabled:cursor-wait disabled:opacity-50 ${getPassStyle(ticket.passType)}`}
+         >
+            {PASS_TYPES.map(type => <option key={type} value={type} className="bg-white text-slate-900">{passLabel(type, t)}</option>)}
+         </select>
+         <ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 opacity-70" />
+      </div>
+   );
+
    const renamedBadge = ticket => {
-      const count = nameChangeCount(ticket);
-      return count > 0 && (
-         <span className="inline-flex h-5 items-center rounded-full bg-amber-50 px-2 text-xs font-bold normal-case text-amber-700">{t("renamedBadge", { count })}</span>
+      const changes = Array.isArray(ticket.nameChanges) ? ticket.nameChanges : [];
+      if (!changes.length) return null;
+      const date = formatChangeDate(changes[changes.length - 1]?.changedAt);
+      const log = changes.map(change => t("renameEntry", { from: change.from || "—", to: change.to || "—", date: formatChangeDate(change.changedAt, true) || "—" })).join("\n");
+      return (
+         <span title={log} className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 text-xs font-bold normal-case text-amber-700">
+            {t("renamedBadge", { count: changes.length })}
+            {date && <span className="font-medium tabular-nums">· {date}</span>}
+         </span>
       );
    };
 
-   const accommodationCell = ticket => hasAccommodation(ticket) ? (
-      <>
-         <span className="block truncate text-xs font-bold uppercase text-slate-700">{ticket.accommodation}</span>
-         <span className="mt-1 block text-xs font-medium tabular-nums text-slate-500">{euro(accommodationPrice(ticket))}</span>
-      </>
-   ) : <span className="text-xs text-slate-300">—</span>;
+   const accommodationCell = ticket => {
+      const stay = hasAccommodation(ticket);
+      const room = roomOf(ticket);
+      const roomName = room ? r("roomName", { number: room.roomNumber }) : null;
+      const price = stay && <span className="block text-center text-xs font-medium leading-4 tabular-nums text-slate-500">{euro(accommodationPrice(ticket))}</span>;
+
+      if (!editable(ticket)) {
+         return stay ? (
+            <div className="flex flex-col gap-0.5">
+               <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-xs font-bold uppercase text-slate-700">{ticket.accommodation}</span>
+                  {roomName && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-slate-500"><Bed size={14} aria-hidden="true" />{roomName}</span>}
+               </span>
+               {price}
+            </div>
+         ) : <span className="text-xs text-slate-300">—</span>;
+      }
+
+      // Without a stay the control shrinks to a quiet "+ Accommodation" pill; it grows into the full picker once a hotel is chosen.
+      const hotels = stay && !HOTELS.includes(ticket.accommodation) ? [...HOTELS, ticket.accommodation] : HOTELS;
+      return (
+         <div onClick={stop} className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-2">
+               <div className={`relative min-w-0 ${stay ? "flex-1" : ""}`}>
+                  <select
+                     aria-label={t("changeStayFor", { name: ticket.userName })} value={stay ? ticket.accommodation : "None"} disabled={!!savingId}
+                     onChange={event => chooseHotel(ticket, event.target.value)}
+                     className={`h-8 cursor-pointer appearance-none truncate rounded-lg text-xs font-bold uppercase outline-none transition-colors disabled:cursor-wait disabled:opacity-50 ${stay
+                        ? "w-full border border-gray-200 bg-white pl-3 pr-7 text-slate-700 hover:border-slate-400 focus:border-slate-900"
+                        : "w-36 border border-dashed border-gray-300 bg-transparent pl-3 pr-7 text-slate-400 hover:border-slate-400 hover:text-slate-700 focus:border-slate-900"}`}
+                  >
+                     <option value="None">{stay ? t("accNone") : t("addStay")}</option>
+                     {hotels.map(hotel => <option key={hotel} value={hotel}>{hotel}</option>)}
+                  </select>
+                  <ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400" />
+               </div>
+               {stay && (
+                  <button
+                     type="button" disabled={!!savingId} onClick={() => chooseHotel(ticket, ticket.accommodation)}
+                     title={r("changeRoom")} aria-label={t("changeRoomFor", { name: ticket.userName, room: room?.roomNumber || "—" })}
+                     className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold tabular-nums text-slate-700 transition-colors hover:border-slate-900 focus-visible:outline-2 focus-visible:outline-salsa-pink disabled:cursor-wait disabled:opacity-50"
+                  >
+                     <Bed size={14} aria-hidden="true" className="shrink-0" />
+                     <span>{room?.roomNumber || "—"}</span>
+                  </button>
+               )}
+            </div>
+            {price}
+         </div>
+      );
+   };
+
+   // Final price, with what it is made of kept small underneath (commission, name-change fees).
+   const amountCell = (ticket, align = "text-right") => {
+      const { fees, commission, final } = ticketTotals(ticket);
+      return (
+         <div className={align}>
+            <span className="block text-xl font-bold leading-6 tabular-nums text-slate-900">{euro(final)}</span>
+            {commission > 0 && <span className="block text-xs font-medium leading-4 tabular-nums text-emerald-600">{t("commissionDeducted", { amount: euro(commission) })}</span>}
+            {fees > 0 && <span className="block text-xs font-medium leading-4 text-amber-700">{t("inclFee", { amount: euro(fees) })}</span>}
+         </div>
+      );
+   };
+
+   const pickerTicket = picker && registrations.find(ticket => ticket.id === picker.ticketId);
 
    return (
       <div className="relative z-10 flex flex-col gap-6 font-montserrat animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -127,9 +268,6 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedY
                      ]}
                   />
                </div>
-               <div className="relative z-30 w-full sm:w-auto">
-                  <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={yearOptions} variant="filter" />
-               </div>
             </div>
          </div>
 
@@ -142,10 +280,16 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedY
                   <p className="mt-1 text-xs font-bold text-slate-500">{t("subtitle")}</p>
                </div>
                <div className="flex flex-wrap items-center gap-4">
-                  <span className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-bold ${POLICY_TONES[yearPolicy.status]}`}>
-                     <CalendarClock size={16} aria-hidden="true" />
-                     {t(`yearPolicy_${yearPolicy.status}`, { fee: yearPolicy.fee })}
-                  </span>
+                  <div className="flex flex-wrap gap-2">
+                     <span className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-bold ${POLICY_TONES[yearPolicy.status]}`}>
+                        <CalendarClock size={16} aria-hidden="true" />
+                        {t(`yearPolicy_${yearPolicy.status}`, { fee: yearPolicy.fee })}
+                     </span>
+                     <span className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-bold ${POLICY_TONES[editsOpen ? "free" : "closed"]}`}>
+                        <PencilLine size={16} aria-hidden="true" />
+                        {t(editsOpen ? "editPolicyOpen" : "editPolicyClosed")}
+                     </span>
+                  </div>
                   <div className="flex items-baseline gap-2">
                      <span className="text-xs font-bold uppercase tracking-widest text-slate-500">{t("registered")}</span>
                      <span className="font-bebas text-4xl leading-10 text-slate-900 tabular-nums">{filteredHistory.length}</span>
@@ -163,119 +307,95 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedY
             </dl>
 
             {/* 3. RECORDS — DESKTOP TABLE */}
-            <div className="hidden w-full overflow-x-auto xl:block">
-               <table className="w-full min-w-[1120px] table-fixed border-separate border-spacing-0 text-left">
+            <div className="hidden w-full xl:block">
+               <table className="w-full table-fixed border-separate border-spacing-0 text-left">
                   <thead className="text-xs font-bold uppercase tracking-widest text-slate-500">
                      <tr>
-                        <th className="w-12 border-b border-gray-100 py-4 pl-6 pr-2 font-bold">#</th>
-                        <th className="border-b border-gray-100 px-4 py-4 font-bold">{t("thName")}</th>
-                        <th className="w-56 border-b border-gray-100 px-4 py-4 font-bold">{t("thEmail")}</th>
-                        <th className="w-48 border-b border-gray-100 px-4 py-4 text-center font-bold">{t("thPassType")}</th>
-                        <th className="w-40 border-b border-gray-100 px-4 py-4 font-bold">{t("thAccomm")}</th>
-                        <th className="w-28 border-b border-gray-100 px-4 py-4 text-right font-bold">{t("commission")}</th>
-                        <th className="w-32 border-b border-gray-100 px-4 py-4 text-right font-bold">{t("thFinal")}</th>
-                        <th className="w-32 border-b border-gray-100 py-4 pl-4 pr-6 text-right font-bold"><span className="sr-only">{t("thActions")}</span></th>
+                        <th className="w-11 border-b border-gray-100 py-3 pl-5 pr-1 font-bold">#</th>
+                        <th className="border-b border-gray-100 px-3 py-3 font-bold">{t("thName")}</th>
+                        <th className="w-44 border-b border-gray-100 px-3 py-3 font-bold">{t("thEmail")}</th>
+                        <th className="w-48 border-b border-gray-100 px-3 py-3 text-center font-bold">{t("thPassType")}</th>
+                        <th className="w-52 border-b border-gray-100 px-3 py-3 font-bold">{t("thAccomm")}</th>
+                        <th className="w-36 border-b border-gray-100 px-3 py-3 text-right font-bold">{t("thFinal")}</th>
+                        <th className="w-28 border-b border-gray-100 py-3 pl-1 pr-4 text-right font-bold"><span className="sr-only">{t("thActions")}</span></th>
                      </tr>
                   </thead>
                   <tbody className="text-slate-700">
-                     {filteredHistory.map((ticket, i) => {
-                        const { fees, commission, final } = ticketTotals(ticket);
-                        return (
-                           <tr key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="group cursor-pointer transition-colors hover:bg-gray-100">
-                              <td className="border-b border-gray-100 py-4 pl-6 pr-2 align-middle text-xs font-bold tabular-nums text-slate-400 group-hover:text-slate-900">{i + 1}</td>
+                     {filteredHistory.map((ticket, i) => (
+                        <tr key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="group cursor-pointer transition-colors hover:bg-gray-100">
+                           <td className="border-b border-gray-100 py-3 pl-5 pr-1 align-middle text-xs font-bold tabular-nums text-slate-400 group-hover:text-slate-900">{i + 1}</td>
 
-                              <td className="border-b border-gray-100 px-4 py-4 align-middle">
-                                 <div className="flex min-w-0 items-center gap-2">
-                                    <span title={ticket.userName} className="min-w-0 truncate text-base font-bold uppercase tracking-wide text-slate-900">{ticket.userName}</span>
-                                    {canRename(ticket) && (
-                                       <button type="button" onClick={event => openRename(event, ticket)} aria-label={t("renameFor", { name: ticket.userName })} title={t("rename")}
-                                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors cursor-pointer hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-salsa-pink">
-                                          <UserPen size={16} aria-hidden="true" />
-                                       </button>
-                                    )}
-                                 </div>
-                                 <div className="mt-1 flex items-center gap-2">
-                                    <span className="font-mono text-xs text-slate-400">{ticket.ticketID}</span>
-                                    {renamedBadge(ticket)}
-                                 </div>
-                              </td>
+                           <td className="border-b border-gray-100 px-3 py-3 align-middle">
+                              <div className="flex min-w-0 items-center gap-1">
+                                 <span title={ticket.userName} className="min-w-0 truncate text-sm font-bold uppercase tracking-wide text-slate-900">{ticket.userName}</span>
+                                 {canRename(ticket) && (
+                                    <button type="button" onClick={event => openRename(event, ticket)} aria-label={t("renameFor", { name: ticket.userName })} title={t("rename")}
+                                       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors cursor-pointer hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-salsa-pink">
+                                       <UserPen size={16} aria-hidden="true" />
+                                    </button>
+                                 )}
+                              </div>
+                              {renamedBadge(ticket) && <div className="mt-1">{renamedBadge(ticket)}</div>}
+                           </td>
 
-                              <td className="border-b border-gray-100 px-4 py-4 align-middle">
-                                 <EditableEmail ticket={ticket} onSaved={onEmailSaved} />
-                              </td>
+                           <td className="border-b border-gray-100 px-3 py-3 align-middle">
+                              <EditableEmail ticket={ticket} onSaved={onEmailSaved} />
+                           </td>
 
-                              <td className="border-b border-gray-100 px-4 py-4 text-center align-middle">
-                                 {passPill(ticket)}
-                              </td>
+                           <td className="border-b border-gray-100 px-3 py-3 text-center align-middle">
+                              {passControl(ticket)}
+                           </td>
 
-                              <td className="border-b border-gray-100 px-4 py-4 align-middle">{accommodationCell(ticket)}</td>
+                           <td className="border-b border-gray-100 px-3 py-3 align-middle">{accommodationCell(ticket)}</td>
 
-                              <td className="border-b border-gray-100 px-4 py-4 text-right align-middle text-base font-bold tabular-nums text-emerald-600">{euro(commission)}</td>
+                           <td className="border-b border-gray-100 px-3 py-3 align-middle">{amountCell(ticket)}</td>
 
-                              <td className="border-b border-gray-100 px-4 py-4 text-right align-middle">
-                                 <span className="block text-xl font-bold tabular-nums text-slate-900">{euro(final)}</span>
-                                 {fees > 0 && <span className="mt-1 block text-xs font-medium text-amber-700">{t("inclFee", { amount: euro(fees) })}</span>}
-                              </td>
-
-                              <td className="border-b border-gray-100 py-4 pl-4 pr-6 text-right align-middle">
-                                 <SendTicketButton roster={{ ...ticket, email: ticket.guestEmail ?? ticket.email }} />
-                              </td>
-                           </tr>
-                        );
-                     })}
-                     {filteredHistory.length === 0 && <tr><td colSpan="8" className="border-b border-gray-100 p-12 text-center text-xs font-bold uppercase tracking-widest text-slate-400">{t("noPaidFound")}</td></tr>}
+                           <td className="border-b border-gray-100 py-3 pl-1 pr-4 text-right align-middle">
+                              <SendTicketButton roster={{ ...ticket, email: ticket.guestEmail ?? ticket.email }} />
+                           </td>
+                        </tr>
+                     ))}
+                     {filteredHistory.length === 0 && <tr><td colSpan="7" className="border-b border-gray-100 p-12 text-center text-xs font-bold uppercase tracking-widest text-slate-400">{t("noPaidFound")}</td></tr>}
                   </tbody>
                </table>
             </div>
 
             {/* 3. RECORDS — MOBILE & TABLET CARDS */}
-            <div className="flex flex-col gap-4 bg-slate-50 p-4 sm:p-6 xl:hidden">
-               {filteredHistory.map((ticket, i) => {
-                  const { fees, commission, final } = ticketTotals(ticket);
-                  return (
-                     <div key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="flex cursor-pointer flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition-colors hover:bg-gray-50 sm:p-6">
+            <div className="flex flex-col gap-3 bg-slate-50 p-4 sm:p-6 xl:hidden">
+               {filteredHistory.map((ticket, i) => (
+                  <div key={ticket.id} onClick={() => setFullScreenTicket(ticket)} className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition-colors hover:bg-gray-50">
 
-                        <div className="flex items-start justify-between gap-4">
-                           <div className="min-w-0">
-                              <span className="block truncate text-base font-bold uppercase tracking-wide text-slate-900">{ticket.userName}</span>
-                              <div className="mt-1 flex flex-wrap items-center gap-2">
-                                 <span className="font-mono text-xs text-slate-400">{i + 1}. {ticket.ticketID}</span>
-                                 {renamedBadge(ticket)}
-                              </div>
-                           </div>
-                           <div className="shrink-0 text-right">
-                              <span className="block text-xs font-bold uppercase tracking-widest text-slate-500">{t("thFinal")}</span>
-                              <span className="block text-2xl font-bold tabular-nums text-slate-900">{euro(final)}</span>
-                              {fees > 0 && <span className="block text-xs font-medium text-amber-700">{t("inclFee", { amount: euro(fees) })}</span>}
-                           </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-4">
-                           {passPill(ticket)}
-                           <div className="min-w-0">{accommodationCell(ticket)}</div>
-                           <div className="ml-auto text-right">
-                              <span className="block text-xs font-bold uppercase tracking-widest text-slate-400">{t("commission")}</span>
-                              <span className="block text-base font-bold tabular-nums text-emerald-600">{euro(commission)}</span>
-                           </div>
-                        </div>
-
+                     <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
-                           <span className="block text-xs font-bold uppercase tracking-widest text-slate-400">{t("thEmail")}</span>
-                           <EditableEmail ticket={ticket} onSaved={onEmailSaved} />
+                           <span className="flex min-w-0 items-baseline gap-2">
+                              <span className="text-xs font-bold tabular-nums text-slate-400">{i + 1}.</span>
+                              <span className="truncate text-base font-bold uppercase tracking-wide text-slate-900">{ticket.userName}</span>
+                           </span>
+                           {renamedBadge(ticket) && <div className="mt-1">{renamedBadge(ticket)}</div>}
                         </div>
-
-                        <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4">
-                           {canRename(ticket) ? (
-                              <button type="button" onClick={event => openRename(event, ticket)} aria-label={t("renameFor", { name: ticket.userName })}
-                                 className="inline-flex h-8 items-center gap-2 rounded-xl px-3 text-xs font-bold uppercase tracking-widest text-slate-500 transition-colors cursor-pointer hover:bg-gray-100 hover:text-slate-900">
-                                 <UserPen size={16} aria-hidden="true" /> {t("rename")}
-                              </button>
-                           ) : <span />}
-                           <SendTicketButton roster={{ ...ticket, email: ticket.guestEmail ?? ticket.email }} />
-                        </div>
+                        {amountCell(ticket)}
                      </div>
-                  );
-               })}
+
+                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        {passControl(ticket)}
+                        <div className="min-w-0 flex-1 basis-48">{accommodationCell(ticket)}</div>
+                     </div>
+
+                     <div className="min-w-0">
+                        <EditableEmail ticket={ticket} onSaved={onEmailSaved} />
+                     </div>
+
+                     <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                        {canRename(ticket) ? (
+                           <button type="button" onClick={event => openRename(event, ticket)} aria-label={t("renameFor", { name: ticket.userName })}
+                              className="inline-flex h-8 items-center gap-2 rounded-xl px-3 text-xs font-bold uppercase tracking-widest text-slate-500 transition-colors cursor-pointer hover:bg-gray-100 hover:text-slate-900">
+                              <UserPen size={16} aria-hidden="true" /> {t("rename")}
+                           </button>
+                        ) : <span />}
+                        <SendTicketButton roster={{ ...ticket, email: ticket.guestEmail ?? ticket.email }} />
+                     </div>
+                  </div>
+               ))}
                {filteredHistory.length === 0 && (
                   <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-slate-400">{t("noPaidMobile")}</div>
                )}
@@ -283,6 +403,17 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, selectedY
          </div>
 
          {renaming && <NameChangeDialog ticket={renaming} onClose={() => setRenaming(null)} onSaved={onTicketUpdated} />}
+
+         {pickerTicket && (
+            <RoomPicker
+               hotelId={picker.hotelId} attendee={{ id: pickerTicket.id, name: pickerTicket.userName }}
+               rooms={rooms.filter(room => room.id !== pickerTicket.roomId)} now={roomsNow}
+               nights={pickerTicket.days > 0 ? pickerTicket.days : STAY_NIGHTS} hint={t("moveHint")}
+               loading={roomsLoading} roomsError={roomsError} error={pickerError} busy={!!savingId}
+               onRetry={retryRooms} onAssign={room => save(pickerTicket, { action: "room", roomId: room.id })}
+               onClose={() => { setPicker(null); setPickerError(""); }}
+            />
+         )}
       </div>
    );
 }

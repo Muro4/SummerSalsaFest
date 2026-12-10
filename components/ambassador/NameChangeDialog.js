@@ -6,7 +6,7 @@ import RoomModal from "@/components/rooms/RoomModal";
 import { usePopup } from "@/components/PopupProvider";
 import { nameChangePolicy } from "@/lib/name-change";
 import { roomError, roomRequest } from "@/lib/room-client";
-import { getNow } from "@/lib/utils";
+import { devClock, getNow } from "@/lib/utils";
 import { isAttendeeName } from "@/lib/validation";
 
 const POLICY_STYLES = {
@@ -46,8 +46,9 @@ export default function NameChangeDialog({ ticket, onClose, onSaved, asAdmin = f
     try {
       const result = await roomRequest("/api/tickets/name", {
         ticketId: ticket.id, name: trimmed, expectedFee: policy.fee,
+        ...(asAdmin ? { asAdmin: true } : {}),
         // Lets the dev time machine reach the server; ignored outside development.
-        ...(process.env.NODE_ENV === "development" ? { devNow: now.toISOString() } : {}),
+        ...devClock(now),
       });
       onSaved?.(ticket.id, { userName: result.userName, nameChangeFees: result.nameChangeFees, nameChanges: result.nameChanges });
       onClose();

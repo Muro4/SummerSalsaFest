@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import Button from "@/components/Button";
 import RoomModal from "@/components/rooms/RoomModal";
 import { BOARD_OPTIONS } from "@/lib/constants";
-import { ambassadorStayPrice, byRoomNumber, remainingTime, roomState, roomType } from "@/lib/rooms";
+import { STAY_NIGHTS, ambassadorStayPrice, byRoomNumber, remainingTime, roomState, roomType } from "@/lib/rooms";
 import { isAttendeeName } from "@/lib/validation";
 import { euro } from "@/lib/passes";
 
@@ -20,7 +20,8 @@ function BedGlyph({ kind }) {
 }
 
 // Room choice for one attendee. Prices shown are the ambassador price for the whole stay.
-export default function RoomPicker({ hotelId, attendee, rooms, now, uid, loading, roomsError, error, busy, onRetry, onAssign, onClose }) {
+// hint replaces the hold explanation (the history tab books the bed directly, without a hold).
+export default function RoomPicker({ hotelId, attendee, rooms, now, uid, nights = STAY_NIGHTS, hint, loading, roomsError, error, busy, onRetry, onAssign, onClose }) {
   const t = useTranslations("DraftTab");
   const r = useTranslations("RoomSystem");
   const draftId = String(attendee?.id);
@@ -64,7 +65,7 @@ export default function RoomPicker({ hotelId, attendee, rooms, now, uid, loading
                   <p className="text-xs text-slate-500">{r(`types.${roomType(room)}`)} · {r(`board.${board}`)}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <span className="block text-xl font-bold leading-8 tabular-nums text-slate-900">{euro(ambassadorStayPrice(room))}</span>
+                  <span className="block text-xl font-bold leading-8 tabular-nums text-slate-900">{euro(ambassadorStayPrice(room, nights))}</span>
                   <span className="block text-xs text-slate-500">{t("stayTotal")}</span>
                 </div>
               </div>
@@ -96,7 +97,7 @@ export default function RoomPicker({ hotelId, attendee, rooms, now, uid, loading
             <UserRound size={16} aria-hidden="true" className="shrink-0" />
             <span className="truncate">{r("assigningFor", { name: attendee?.name || r("unnamed") })}</span>
           </span>
-          <span className="text-xs text-slate-500">{t("lockHint")}</span>
+          <span className="text-xs text-slate-500">{hint ?? t("lockHint")}</span>
         </div>
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">{error}</p>}
         {!named && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">{r("errors.nameRequired")}</p>}
