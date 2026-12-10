@@ -1605,6 +1605,7 @@
     "statusAll": "All Statuses",
     "delTitle": "Stage Deletion?",
     "delMsg": "Delete {name}'s pass?",
+    "delHasRoomMsg": "{name} still has a hotel bed. Release the bed in the Rooms tab first, then delete the pass.",
     "btnDelYes": "Yes, Stage Delete",
     "btnCancel": "Cancel",
     "searchPlaceholder": "Search by name, ID, email or guest dancer",

@@ -12,37 +12,91 @@ service cloud.firestore {
     function isScanner() { return getRole() == 'scanner'; }
     function isRoomStaff() { return getRole() in ['ambassador', 'superadmin']; }
 
+    // A field that is either absent or a string of at most `max` characters.
+    function optionalText(data, key, max) { return !(key in data) || (data[key] is string && data[key].size() <= max); }
+    function requiredText(data, key, min, max) { return key in data && data[key] is string && data[key].size() >= min && data[key].size() <= max; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
     // 1. USERS: Block Privilege Escalation
     match /users/{userId} {
       // Profiles hold emails and phone numbers: only the owner and admins may read them.
       allow read: if isOwner(userId) || isAdmin();
 
-      // They can create an account, but the role MUST be 'user', and they cannot inject ambassador fields
+      // A new account is a plain 'user' with exactly the fields the sign-up page writes.
+      // The email must be the one Firebase Auth verified for this login, so nobody can pose as someone else.
       allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt'])
         && request.resource.data.role == 'user'
-        && !request.resource.data.keys().hasAny(['applicationStatus', 'ambassadorDisplayName', 'applicationNotified']);
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && optionalText(request.resource.data, 'displayName', 150)
+        && optionalText(request.resource.data, 'createdAt', 40);
 
-      // Only SuperAdmins can change roles. Users can only update safe profile fields.
+      // Only SuperAdmins can change roles. Users can only update safe profile fields;
+      // guest dancers (and superadmins on that dashboard) may also set their public name.
       allow update: if isSuperAdmin()
-        || (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'applicationNotified', 'phone', 'country']));
+        || (isOwner(userId)
+          && changed().hasOnly(['displayName', 'applicationNotified', 'phone', 'country', 'ambassadorDisplayName'])
+          && (!changed().hasAny(['ambassadorDisplayName']) || resource.data.role in ['ambassador', 'superadmin'])
+          && optionalText(request.resource.data, 'displayName', 150)
+          && optionalText(request.resource.data, 'ambassadorDisplayName', 80)
+          && optionalText(request.resource.data, 'phone', 40)
+          && optionalText(request.resource.data, 'country', 80)
+          && (!('applicationNotified' in request.resource.data) || request.resource.data.applicationNotified is bool));
 
       allow delete: if isSuperAdmin();
     }
 
     // 2. TICKETS: Block Free Tickets & Data Tampering
+    // Fields owned by the API routes: room allocation and prices (/api/rooms/manage, /api/tickets/edit),
+    // name changes and their fees (/api/tickets/name), ownership and the QR code.
+    function ticketApiFieldsUnchanged() {
+      return !changed().hasAny([
+        'roomId', 'accommodation', 'days', 'accommodationPrice', 'draftId',
+        'ambassadorId', 'ambassadorName', 'userId', 'ticketID',
+        'userName', 'nameChangeFees', 'nameChanges'
+      ]);
+    }
+    // Staff only switch a paid pass between active and used. Marking an unpaid (pending)
+    // pass as paid, or inventing a status, is never a client write: payment goes through Stripe.
+    function statusChangeAllowed() {
+      return !changed().hasAny(['status'])
+        || (resource.data.status in ['active', 'used'] && request.resource.data.status in ['active', 'used']);
+    }
+    function ticketHasNoRoom() { return !('roomId' in resource.data) || resource.data.roomId == null; }
+
     match /tickets/{ticketId} {
       // Ambassadors see only the passes they registered (userId == their uid).
       // Scanners look passes up by code at the door; check-in itself goes through the API.
       allow read: if isOwner(resource.data.userId) || isAdmin() || isScanner();
       allow create: if false; // Strictly backend-only
 
-      // Owners can NEVER update a ticket. Scanners/Admins can only update check-in status.
-      allow update: if isSuperAdmin()
-        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'checkInTime']));
+      // Owners can NEVER update a ticket. Admins can only update check-in status;
+      // superadmins can also correct the pass type and its price, but not API-owned fields.
+      allow update: if statusChangeAllowed() && (
+        (isSuperAdmin() && ticketApiFieldsUnchanged())
+        || (isAdmin() && changed().hasOnly(['status', 'checkInTime'])));
 
-      // Users can only delete a ticket if it is 'pending' (abandoned cart)
-      allow delete: if isSuperAdmin()
+      // Users can only delete a ticket if it is 'pending' (abandoned cart). A pass that holds a bed
+      // must be released in the Rooms tab first, or the room would keep a guest without a ticket.
+      allow delete: if (isSuperAdmin() && ticketHasNoRoom())
         || (isOwner(resource.data.userId) && resource.data.status == 'pending');
+    }
+
+    // Guest-dancer applications: written by the applicant, decided by a superadmin.
+    match /ambassador_requests/{requestId} {
+      allow read: if isOwner(requestId) || isAdmin();
+      allow create: if isOwner(requestId)
+        && request.resource.data.keys().hasOnly(['userId', 'name', 'email', 'phone', 'pitch', 'mainStyle', 'status', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && requiredText(request.resource.data, 'name', 2, 100)
+        && requiredText(request.resource.data, 'email', 3, 254)
+        && optionalText(request.resource.data, 'phone', 40)
+        && requiredText(request.resource.data, 'pitch', 1, 2000)
+        && requiredText(request.resource.data, 'mainStyle', 1, 50)
+        && optionalText(request.resource.data, 'createdAt', 40);
+      allow update, delete: if isSuperAdmin();
     }
 
     // 3. SETTINGS & PUBLIC DATA

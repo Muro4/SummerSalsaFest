@@ -192,6 +192,11 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
    };
 
    const confirmDelete = (ticket) => {
+      // The rules refuse it too: the room would keep a guest whose ticket no longer exists.
+      if (ticket.roomId) {
+         showPopup({ type: "info", title: t('delTitle'), message: t('delHasRoomMsg', { name: ticket.userName }), confirmText: t('btnCancel') });
+         return;
+      }
       showPopup({
          type: "info", title: t('delTitle'), message: t('delMsg', { name: ticket.userName }), confirmText: t('btnDelYes'), cancelText: t('btnCancel'),
          onConfirm: () => onStageChange('tickets', ticket.id, { _deleted: true })
