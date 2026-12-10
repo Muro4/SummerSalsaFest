@@ -5,7 +5,7 @@ import { MemoryFirestore } from "./helpers/memory-firestore";
 const mocked = vi.hoisted(() => ({ db: null, verify: vi.fn() }));
 vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return mocked.db; }, adminAuth: { verifyIdToken: mocked.verify } }));
 import { POST as edit } from "@/app/api/tickets/edit/route";
-import { canEditTicket, ticketEditsOpen } from "@/lib/ticket-edit";
+import { canEditTicket, passTypeChange, ticketEditsOpen } from "@/lib/ticket-edit";
 
 const req = (body, user = "amb-a") => new Request("http://localhost/api/tickets/edit", { method: "POST", headers: { authorization: "Bearer " + user, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const read = async (collection, id) => (await mocked.db.collection(collection).doc(id).get()).data();
@@ -33,6 +33,20 @@ describe("edit deadline (festival-local)", () => {
   });
 });
 
+describe("admin pass-type change", () => {
+  const july = new Date("2027-07-10T10:00:00+03:00");
+  it("reprices guest dancer passes at today's price with the new commission, whatever the status", () => {
+    expect(passTypeChange(pass, "Performers Pass", "active", july)).toEqual({ passType: "Performers Pass", price: 90, commission: 5 });
+    expect(passTypeChange({ ...pass, status: "used" }, "Full Pass", "used", july)).toEqual({ passType: "Full Pass", price: 140, commission: 10 });
+    expect(passTypeChange(pass, "Free Full Pass", "active", july)).toEqual({ passType: "Free Full Pass", price: 0, commission: 0 });
+  });
+  it("keeps the old behaviour for website purchases: only pending tickets are repriced, with the markup", () => {
+    const web = { ...pass, ambassadorId: null, commission: 0 };
+    expect(passTypeChange(web, "Full Pass", "pending", july)).toEqual({ passType: "Full Pass", price: 145 });
+    expect(passTypeChange(web, "Performers Pass", "active", july)).toEqual({ passType: "Performers Pass" });
+  });
+});
+
 describe("POST /api/tickets/edit", () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -49,8 +63,8 @@ describe("POST /api/tickets/edit", () => {
   it("changes the pass type at today's price and commission, and updates the hotel list", async () => {
     const response = await edit(req({ ticketId: "ticket-a", action: "passType", passType: "Performers Pass" }));
     expect(response.status).toBe(200);
-    expect((await response.json()).ticket).toEqual({ passType: "Performers Pass", price: 85, commission: 5 });
-    expect(await read("tickets", "ticket-a")).toMatchObject({ passType: "Performers Pass", price: 85, commission: 5, accommodationPrice: 210 });
+    expect((await response.json()).ticket).toEqual({ passType: "Performers Pass", price: 90, commission: 5 });
+    expect(await read("tickets", "ticket-a")).toMatchObject({ passType: "Performers Pass", price: 90, commission: 5, accommodationPrice: 210 });
     expect((await read("rooms", "room-d")).occupants[0].passType).toBe("Performers Pass");
     // Back to a Full Pass in July costs the late price, not the early one it was sold at.
     await edit(req({ ticketId: "ticket-a", action: "passType", passType: "Full Pass" }));

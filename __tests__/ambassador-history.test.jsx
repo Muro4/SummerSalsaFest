@@ -239,14 +239,14 @@ describe("editing pass type and accommodation", () => {
   });
 
   it("changes the pass type at today's price after confirming the price and commission", async () => {
-    mocks.request.mockResolvedValue({ ticket: { passType: "Performers Pass", price: 85, commission: 5 } });
+    mocks.request.mockResolvedValue({ ticket: { passType: "Performers Pass", price: 90, commission: 5 } });
     const updated = vi.fn();
     history([stayed], updated);
     fireEvent.change(table().getByLabelText("Change pass type for TEST DANCER"), { target: { value: "Performers Pass" } });
-    expect(mocks.popup).toHaveBeenCalledWith(expect.objectContaining({ message: "TEST DANCER will have a Performers Pass. New pass price: €85.00. Your commission: €5.00. Your amount owed updates automatically." }));
+    expect(mocks.popup).toHaveBeenCalledWith(expect.objectContaining({ message: "TEST DANCER will have a Performers Pass. New pass price: €90.00. Your commission: €5.00. Your amount owed updates automatically." }));
     expect(mocks.request).not.toHaveBeenCalled();
     confirmPopup();
-    await waitFor(() => expect(updated).toHaveBeenCalledWith("ticket-a", { passType: "Performers Pass", price: 85, commission: 5 }));
+    await waitFor(() => expect(updated).toHaveBeenCalledWith("ticket-a", { passType: "Performers Pass", price: 90, commission: 5 }));
     expect(mocks.request).toHaveBeenCalledWith("/api/tickets/edit", { ticketId: "ticket-a", action: "passType", passType: "Performers Pass" });
   });
 

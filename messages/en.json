@@ -71,85 +71,877 @@
       "fullDesc": "Includes: all workshops in 3 halls, 3 beach fiestas, 3 night parties in 4 outdoor halls, J&J competition and shows."
     }
   },
- "Terms": {
-  "heroTitle1": "USER",
-  "heroTitle2": "AGREEMENT",
-  "s1Title": "1. Acceptance of Terms & Third-Party Purchases",
-  "s1Text": "These Terms and Conditions apply to all attendees, whether passes are purchased directly through our website, via authorized promoters/ambassadors, or received via transfer or gift. By purchasing a pass, receiving a ticket from a promoter, redeeming a wristband, or entering festival grounds, you unconditionally agree to abide by these Terms. Authorized promoters are required to inform buyers of these terms prior to collecting payment.",
-  "s2Title": "2. Ticket Purchases, Transfers & Event Changes",
-  "s2Text": "For direct website purchases: All ticket sales are final and non-refundable under any circumstances, including personal emergencies, attendee travel disruptions, artist lineup changes, schedule adjustments, or weather conditions. You may transfer your pass to another person through your account dashboard: until July 7th free of charge; from July 7th to July 26th for a 25 € fee; no changes permitted after July 27th. For purchases through a promoter: If you are unable to attend, your promoter will refund the pass amount excluding the non-refundable deposit owed to the organizers. The same transfer deadlines apply (free until July 7th; 25 € from July 7th to July 26th; no changes after July 27th). The organizers reserve the right to alter the schedule, venues, or artist lineup if necessary, and tickets remain non-refundable in cases of force majeure beyond our control.",
-  "s3Title": "3. Code of Conduct",
-  "s3Text": "Summer Salsa Fest is dedicated to providing a safe, inclusive, and harassment-free experience for everyone. Any form of harassment, discrimination, or aggressive behavior on the dance floor or at the venues will result in immediate removal from the festival without a refund.",
-  "s4Title": "4. Guest Dancer & Promoter Program",
-  "s4Text": "Guest Dancers and Promoters are approved at the sole discretion of the organizers. Promoters act as authorized representatives for pass distribution. All attendees acquiring passes through a promoter are bound by the same festival rules, code of conduct, liability waivers, and non-refundable deposit terms outlined herein. Promoters are obligated to direct buyers to these terms upon sale. Misuse of the promoter portal, including selling passes at unauthorized discounts or creating fraudulent groups, will result in permanent bans and pass cancellations.",
-  "s5Title": "5. Media Release",
-  "s5Text": "By attending the festival, you consent to being filmed and photographed by our official media team. Summer Salsa Fest reserves the right to use this media for future promotional purposes across our website and social media without compensation.",
-  "s6Title": "6. Liability Waiver",
-  "s6Text": "The organizers, Varna Free University, and Kabakum Beach venues are not liable for any personal injury, loss, or damage to belongings during the event. Attendees assume all risks associated with participation in dance activities.",
-  "s7Title": "7. Pre-Party & Goodbye Party",
-  "s7Text": "Please note that the Pre-Party and Goodbye Party are not included in the Full Pass or Party Pass. Entry for these events must be paid on-site in cash.",
-  "s8Title": "8. On-Site Purchases & Info Desk",
-  "s8Text": "On-site passes and tickets can only be purchased and collected at the official Info Desks located at Varna Free University (VFU) and the Beach Fiesta, strictly during their designated working hours. All on-site payments must be made in cash (Euros only).",
-  "s9Title": "9. Pass Collection",
-  "s9Text": "All pre-purchased passes must be collected in person at the Info Desk. Attendees are required to present a valid ID card or passport along with their digital QR code ticket.",
-  "s10Title": "10. Privacy & Data Protection",
-  "s10Text": "We respect your privacy and process your personal data in strict compliance with the General Data Protection Regulation (GDPR) and applicable EU laws. For full details on how we collect, store, and protect your information, please review our official Privacy Policy.",
-  "s11Title": "11. Age Restrictions & Minors",
-  "s11Text": "Attendees under the age of 18 are welcome but must be accompanied by a parent, legal guardian, or an authorized adult escort at all times. In strict accordance with Bulgarian law, minors attending evening events (after 22:00) must present a valid, signed 'Declaration for Escort' (Декларация за придружител). Festival staff and security reserve the right to deny entry if proper legal documentation is not provided.",
-"s12Title": "12. Wristbands & Event Access",
-  "s12Text": "Upon presenting your QR code ticket and a valid ID at the Info Desk, you will receive an official festival wristband. This wristband must be securely worn around your wrist at all times throughout the festival. Tampered, cut, lost, or stolen wristbands will not be replaced under any circumstances. Anyone found on the festival premises without a valid wristband will be asked to leave or must purchase a new pass.",
-  "s13Title": "13. Governing Law & Jurisdiction",
-  "s13Text": "These Terms and Conditions are governed by and construed in accordance with the laws of the Republic of Bulgaria. Any legal disputes or claims arising out of or in connection with these terms, pass purchases, or attendance at Summer Salsa Fest shall be subject to the exclusive jurisdiction of the competent courts in the Republic of Bulgaria."
-},
+  "Terms": {
+    "title": "Terms and Conditions",
+    "lede": "These terms govern the purchase and use of passes and accommodation for Summer Salsa Fest and attendance at the festival. Please read them before you buy.",
+    "updated": "10 December 2026",
+    "summary": [
+      "Passes bought directly on this website are **final and non-refundable**, unless we cancel or substantially change the festival ([section 5](#refunds) and [section 7](#changes)).",
+      "A pass can be passed on to another person by changing the name on it: **free until the end of 7 July**, **€25 per change from 8 to 26 July**, and not possible from 27 July ([section 6](#transfers)).",
+      "If you bought through a Promoter, you can ask the Promoter for a refund **until 27 July**. A **non-refundable deposit of €50 per pass** is kept ([section 5](#refunds)).",
+      "Accommodation and pass type booked through a Promoter can be changed **until 23:59 on 18 July**. After that they are final ([section 5](#refunds) and [section 6](#transfers)).",
+      "Bring a valid ID card or passport and your QR ticket to collect your wristband ([section 4](#entry)). Under-18s must be accompanied by an adult ([section 9](#minors)).",
+      "The festival is photographed and filmed. You can choose not to be photographed individually ([section 13](#media))."
+    ],
+    "sections": [
+      {
+        "id": "parties",
+        "title": "Who we are and what these terms cover",
+        "blocks": [
+          {
+            "p": "Summer Salsa Fest (the “Festival”) is organised by **ТК Маламбо ДЗЗД**, UIC 148016086, with its registered address at ул. „Илинден“ № 25, гр. Варна, Bulgaria (the “Organiser”, “we” or “us”). You can reach us at [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com)."
+          },
+          {
+            "p": "These terms apply to every pass, ticket and wristband for the Festival, to every accommodation booking made through a Promoter and to every person who attends. They apply whether the pass was bought directly on this website (a “direct purchase”), through one of our authorised Promoters (a “Promoter purchase”), or received by transfer or as a gift. “You” means the person who buys a pass and the person named on it (the “Attendee”), where they are different people."
+          },
+          {
+            "p": "By buying a pass, accepting one from a Promoter or by transfer, collecting a wristband or entering the festival grounds, you accept these terms. Promoters must make these terms available to buyers before they take payment."
+          },
+          {
+            "p": "These terms are published in Bulgarian and English. If the two versions differ, the Bulgarian version prevails."
+          }
+        ]
+      },
+      {
+        "id": "passes",
+        "title": "Passes and tickets",
+        "blocks": [
+          {
+            "p": "The passes we offer, what each includes and what it costs are shown on the Tickets page or given to you by the Promoter at the time of purchase. Prices change in phases (early, regular, late and on-site). The price that applies to you is the one shown when you pay."
+          },
+          {
+            "p": "A pass is personal. It is issued in the name shown on it, and that name must match the ID you present when you collect your wristband."
+          },
+          {
+            "p": "The Pre-Party and the Goodbye Party are not included in any pass. Entry to them is paid on site in cash."
+          },
+          {
+            "p": "You may not resell a pass, offer it for resale, or sell it above the price paid. The only permitted way to give your pass to someone else is the name change procedure in [section 6](#transfers). A pass that is sold or passed on in any other way may be cancelled without refund."
+          },
+          {
+            "p": "Keep your QR code private. Each ticket can be registered for entry once and copies are rejected. We are not responsible if a pass is used by someone else because you shared it."
+          }
+        ]
+      },
+      {
+        "id": "payment",
+        "title": "Prices and payment",
+        "blocks": [
+          {
+            "p": "All prices are in euro. The price shown is the total you pay for the pass."
+          },
+          {
+            "p": "Direct purchases are paid by card through Stripe, an independent payment provider. We never receive or store your card number. Your purchase is complete when the payment is confirmed and the pass appears in your account. If a payment is not completed, the reservation is released automatically and the price may change if you try again later."
+          },
+          {
+            "p": "Promoter purchases are paid in the way you agree with the Promoter. Your pass is valid once the Promoter has registered it in your name in our system and you have received your ticket."
+          },
+          {
+            "p": "On-site passes and tickets are sold only at the official Info Desks (Varna Free University and the Beach Fiesta) during their opening hours. On-site payments are accepted in cash, in euro only."
+          },
+          {
+            "p": "If a price is obviously wrong because of a technical error, we may cancel the order and refund what you paid within 14 days. We will tell you before we do."
+          }
+        ]
+      },
+      {
+        "id": "entry",
+        "title": "Collecting your pass and entering the festival",
+        "blocks": [
+          {
+            "p": "All passes must be collected in person at an Info Desk. Present a valid ID card or passport together with your QR ticket."
+          },
+          {
+            "p": "You will receive an official wristband. Wear it securely on your wrist at all times during the Festival. A wristband that is cut, tampered with, lost or stolen will not be replaced. Anyone on the festival premises without a valid wristband will be asked to leave or must buy a new pass."
+          },
+          {
+            "p": "For everyone’s safety, security staff may check bags and may refuse items that could endanger others. Venue capacity limits and house rules apply."
+          }
+        ]
+      },
+      {
+        "id": "refunds",
+        "title": "Refunds, cancellation by you and accommodation",
+        "blocks": [
+          {
+            "p": "**Direct purchases.** The 14-day right of withdrawal that applies to many online purchases does not apply to services related to leisure activities that take place on a specific date or period (Article 16(l) of Directive 2011/83/EU, as applied in the Bulgarian Consumer Protection Act). Passes bought on this website are therefore final and non-refundable once the purchase is complete, including if you cannot attend for personal reasons, illness or travel disruption. This does not affect your rights under [section 7](#changes) or any right the law gives you that cannot be excluded."
+          },
+          {
+            "note": "You can still give your pass to someone else by changing the name on it, within the deadlines in [section 6](#transfers)."
+          },
+          {
+            "p": "**Promoter purchases.** If you bought through a Promoter and cannot attend, ask the Promoter for a refund **no later than 27 July**. The Promoter will refund the price you paid for the pass minus a **non-refundable deposit of €50 per pass** that is kept by the Organiser (or the full amount you paid, if that is less than €50). Refund requests made after 27 July are not accepted."
+          },
+          {
+            "p": "**Accommodation.** Accommodation is not sold on this website. It is offered only through Promoters selected by the Organiser. Accommodation booked through a Promoter can be changed to another room or hotel, or removed, until **23:59 (Bulgarian time) on 18 July**, subject to availability. Accommodation that is removed within the deadline is not charged. After the deadline accommodation is final and non-refundable. It can still be passed on with the pass through a name change ([section 6](#transfers))."
+          },
+          {
+            "p": "**Hotels.** Accommodation is provided by partner hotels. The hotel’s house rules and check-in and check-out procedures apply during your stay. The hotel may collect the guest registration details the law requires when you arrive. Anything the hotel charges that was not shown when you booked is settled directly with the hotel."
+          }
+        ]
+      },
+      {
+        "id": "transfers",
+        "title": "Changing the name or the pass type",
+        "blocks": [
+          {
+            "p": "You can pass your pass on to another person by changing the name on it. A name change is **free until the end of 7 July**, costs **€25 per change from 8 July to 26 July**, and is **not possible from 27 July**. Deadlines run to 23:59 Bulgarian time on the last day."
+          },
+          {
+            "p": "For direct purchases you change the name in your account. For Promoter purchases the Promoter makes the change in our system and the fee, if any, is charged to the Promoter, who may pass it on to you. After a change the earlier ticket is no longer valid and the new holder must show ID matching the new name."
+          },
+          {
+            "p": "A Promoter can change the pass type of a pass they registered until **23:59 on 18 July**. The pass is then priced at the price of the new pass type on the day of the change, and the Promoter’s amount owed is adjusted accordingly. Direct purchases cannot be changed to another pass type. Contact us if you need help."
+          }
+        ]
+      },
+      {
+        "id": "changes",
+        "title": "Changes, cancellation and events beyond our control",
+        "blocks": [
+          {
+            "p": "We may change the programme, schedule, running order, venues, artists and workshop leaders where this is necessary, for example because of illness, travel problems, safety, weather or venue availability. A change that leaves the Festival substantially as advertised does not entitle you to a refund."
+          },
+          {
+            "p": "If we cancel the Festival, or change its dates or location so much that you cannot reasonably be expected to attend, you may choose either a **full refund** of the amount you paid for the pass and for any accommodation we do not provide, or, where we offer it, a **transfer** of your pass to the new date or edition. We will announce this by email and on the website. Refunds are made within **14 days** of your request or of our announcement, whichever is later: to your original payment method for direct purchases, and through your Promoter for Promoter purchases."
+          },
+          {
+            "p": "If the Festival or part of it cannot take place because of events beyond our reasonable control (such as severe weather, natural disaster, epidemic, an order of the authorities, strike, power failure, war or a terrorist threat), [section 7.2](#changes) applies to the part we cannot provide. If only a significant part of the programme cannot be delivered, you are entitled to a proportionate reduction of the price, as the law requires. A single event that is moved, shortened or replaced does not give a right to a refund."
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Conduct at the festival",
+        "blocks": [
+          {
+            "p": "Summer Salsa Fest is a safe, inclusive and harassment-free event. We expect everyone to respect other people, the venues and the staff."
+          },
+          {
+            "p": "The following are not allowed:"
+          },
+          {
+            "ul": [
+              "harassment, discrimination, unwanted physical contact and aggressive or threatening behaviour, on or off the dance floor;",
+              "the use or supply of illegal drugs, and bringing weapons or dangerous items;",
+              "damaging the venues, hotel rooms or other people’s property;",
+              "interfering with staff, security or medical teams, or ignoring their instructions."
+            ]
+          },
+          {
+            "p": "Staff and security may remove anyone who breaks these rules. In that case the pass may be cancelled **without a refund**, and where the law requires or the situation is serious we may inform the police. We will act reasonably and, where it is safe to do so, tell you why."
+          }
+        ]
+      },
+      {
+        "id": "minors",
+        "title": "Under-18s",
+        "blocks": [
+          {
+            "p": "Attendees under 18 are welcome but must be accompanied at all times by a parent, legal guardian or an authorised adult escort."
+          },
+          {
+            "p": "Under Bulgarian law, minors attending evening events (after 22:00) must present a valid, signed escort declaration (Декларация за придружител). Staff and security may refuse entry if the documents are missing."
+          },
+          {
+            "p": "A person under 18 may buy a pass only with the consent of a parent or guardian. If you buy a pass for or on behalf of a minor, you confirm that you are their parent or guardian or have their consent, and you accept these terms for them and are responsible for them."
+          }
+        ]
+      },
+      {
+        "id": "promoters",
+        "title": "Promoters and Guest Dancers",
+        "blocks": [
+          {
+            "p": "Guest Dancers and Promoters are approved at the Organiser’s sole discretion. A Promoter distributes passes for us but is not authorised to change these terms, to promise refunds beyond [section 5](#refunds), or to speak for the Organiser on other matters."
+          },
+          {
+            "p": "Every attendee who receives a pass through a Promoter is bound by these terms, including the code of conduct, the limits on liability and the refund terms."
+          },
+          {
+            "p": "Promoters must give buyers access to these terms before taking payment, register passes accurately with the buyer’s real name and email address, and pay the amounts owed to us as agreed with us. They may use the personal data of buyers only to register and deliver the pass and to handle refunds."
+          },
+          {
+            "p": "Misuse of the Promoter portal, including selling passes at unauthorised discounts, creating fraudulent registrations or reselling in breach of [section 2](#passes), leads to a permanent ban and cancellation of the passes concerned."
+          }
+        ]
+      },
+      {
+        "id": "risk",
+        "title": "Health, safety and your own risk",
+        "blocks": [
+          {
+            "p": "Dancing and festival activities involve physical effort and risks such as falls, collisions, heat and crowds. You take part at your own risk, should stay within your own abilities, and should look after your own health. If you have a medical condition, speak to your doctor before attending."
+          },
+          {
+            "p": "You are responsible for your own safety near the water at beach events, and for your belongings."
+          }
+        ]
+      },
+      {
+        "id": "liability",
+        "title": "Liability",
+        "blocks": [
+          {
+            "p": "Nothing in these terms excludes or limits liability that cannot be excluded or limited by law. This includes liability for death or personal injury caused by our fault, for intentional or grossly negligent conduct, and your rights as a consumer."
+          },
+          {
+            "p": "Subject to that, the Organiser, the venues (including Varna Free University and the Kabakum beach venues) and the partner hotels are not liable for loss of, theft of or damage to your belongings, or for injury or loss that results from your own conduct, the conduct of other attendees or the risks that are part of dance activities, unless it was caused by our failure to take reasonable care."
+          },
+          {
+            "p": "Partner hotels and venues are independent businesses and are responsible for the services they provide on their premises, without affecting any liability that we have under the law."
+          },
+          {
+            "p": "To the extent the law allows, our total liability to you for any one pass or accommodation booking is limited to the price you paid for it, except for the matters in [section 12.1](#liability)."
+          },
+          {
+            "p": "You are liable for damage you cause to the venues, hotel rooms, equipment or other people’s property."
+          }
+        ]
+      },
+      {
+        "id": "media",
+        "title": "Photography and filming",
+        "blocks": [
+          {
+            "p": "Our official media team and other photographers and videographers authorised by us take photographs and film at the Festival. Notices telling you this are displayed at the entrances and the Info Desks, and in these terms."
+          },
+          {
+            "p": "We may use photographs and videos of the Festival, such as views of the dance floor, crowds, workshops and performances, on our website, social media, newsletters, in material for partners and sponsors and in our archive, for this and future editions, without payment to you."
+          },
+          {
+            "p": "**You can opt out.** Tell the media team at the venue, or write to [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com), and we will not feature you individually or in close-up. You can also ask us to remove a photograph or video in which you can be recognised. We will respond without undue delay and in any case within one month. Details on how we handle this data are in the [Privacy Policy](/privacy#media)."
+          },
+          {
+            "p": "We take particular care with images of under-18s. A parent or guardian can ask us at any time to remove an image of their child."
+          },
+          {
+            "p": "You may record for private, non-commercial use. Commercial recording and live streaming need our written permission."
+          }
+        ]
+      },
+      {
+        "id": "data",
+        "title": "Personal data",
+        "blocks": [
+          {
+            "p": "We process personal data in line with the General Data Protection Regulation (GDPR) and Bulgarian law. How we collect, use, share and protect your data, and the rights you have, are explained in our [Privacy Policy](/privacy) and [Cookie Policy](/cookies)."
+          }
+        ]
+      },
+      {
+        "id": "website",
+        "title": "Website and accounts",
+        "blocks": [
+          {
+            "p": "Give accurate information when you create an account or buy a pass, keep your sign-in details secure and tell us at once if you think someone else has used your account. You are responsible for activity on your account."
+          },
+          {
+            "p": "You may not use automated tools to buy passes, interfere with the site or its security, or use it for any unlawful purpose."
+          },
+          {
+            "p": "The website’s content, including its text, photographs, logos and design, belongs to the Organiser or its licensors. You may use it for personal, non-commercial purposes only without our permission."
+          },
+          {
+            "p": "We work to keep the website available but cannot promise it will be uninterrupted or free of errors. We are not liable for outages or errors unless they result from our fault."
+          }
+        ]
+      },
+      {
+        "id": "complaints",
+        "title": "Complaints and disputes",
+        "blocks": [
+          {
+            "p": "If something goes wrong, please write to us first at [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com) and give your name, ticket ID and a description of the problem. We aim to reply within 14 days."
+          },
+          {
+            "p": "As a consumer you can also contact the Commission for Consumer Protection (Комисия за защита на потребителите, [kzp.bg](https://kzp.bg)), which also publishes the list of bodies for out-of-court dispute resolution in Bulgaria."
+          }
+        ]
+      },
+      {
+        "id": "updates",
+        "title": "Changes to these terms",
+        "blocks": [
+          {
+            "p": "We may update these terms. The version published when you buy a pass applies to that purchase. A later change affects an existing purchase only if it is in your favour, the law requires it, or you agree to it. The date of the latest update is shown at the top of this page."
+          }
+        ]
+      },
+      {
+        "id": "law",
+        "title": "Governing law and courts",
+        "blocks": [
+          {
+            "p": "These terms are governed by the laws of the Republic of Bulgaria. Disputes arising out of these terms, the purchase of a pass or attendance at the Festival are decided by the competent Bulgarian courts."
+          },
+          {
+            "p": "If you are a consumer, this does not take away the protection of the mandatory consumer laws of the country where you live, or any right you have to bring a claim in the courts of that country."
+          }
+        ]
+      },
+      {
+        "id": "general",
+        "title": "General",
+        "blocks": [
+          {
+            "p": "If any part of these terms is found to be invalid or unenforceable, the rest stays in force. If we do not enforce a right straight away, we have not given it up. These terms are the whole agreement between you and the Organiser about the pass and the Festival."
+          },
+          {
+            "p": "**Organiser:** ТК Маламбо ДЗЗД, UIC 148016086, ул. „Илинден“ № 25, гр. Варна, Bulgaria. **Email:** [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com)."
+          }
+        ]
+      }
+    ]
+  },
   "Privacy": {
-  "heroTitle1": "PRIVACY",
-  "heroTitle2": "POLICY",
-  "s1Title": "1. Introduction & Data Controller",
-  "s1Text": "Welcome to Summer Salsa Fest. We respect your privacy and are committed to protecting your personal data in strict compliance with the General Data Protection Regulation (GDPR). The Data Controller responsible for your personal information is ТК Маламбо ДЗЗД, registered under UIC 148016086, with a registered address at гр. Варна ул.Илинден №25. This policy explains how we collect, use, and safeguard your information.",
-  "s2Title": "2. Information We Collect",
-  "s2Li1Strong": "Account & Ticket Data:",
-  "s2Li1Text": "When you register, we collect your name and email address, and securely store your authentication credentials.",
-  "s2Li2Strong": "Transactions & Payments:",
-  "s2Li2Text": "We record your ticket ID, pass type, and purchase history. Payment details are handled securely by our third-party payment processor (Stripe) and are never stored on our servers.",
-  "s2Li3Strong": "Accommodation Data:",
-  "s2Li3Text": "If you book a room through our platform, we collect your name and the duration of your stay to coordinate with partner hotels.",
-  "s3Title": "3. How We Use and Share Your Data",
-  "s3Text": "We use your information strictly to provide and improve our festival experience:",
-  "s3Li1": "To generate, manage, and verify your event tickets and account.",
-  "s3Li2": "To coordinate room reservations by sharing only your name and stay duration with our partner hotels (hotels will collect their own required data at check-in).",
-  "s3Li3": "To communicate important festival updates, schedule changes, and respond to your inquiries.",
-  "s4Title": "4. Cookies & Tracking",
-  "s4Text": "We use local storage and cookies to ensure our website functions properly and to understand how visitors interact with our platform.",
-  "s4Box1Title": "Strictly Necessary (Essential)",
-  "s4Box1Text": "These are required for the website to function securely (e.g., keeping you logged in). They cannot be switched off.",
-  "s4Box2Title": "Analytics & Marketing (Optional)",
-  "s4Box2Text": "If you accept, we load third-party scripts to help us measure site traffic and deliver relevant ads. You can opt-out at any time.",
-  "s5Title": "5. Data Retention & Security",
-  "s5Text": "Your security is our priority. Our database utilizes industry-standard encryption and strict security rules. We retain your transactional and ticketing data for a period of 5 years to comply with Bulgarian tax and accounting laws. We will never sell your personal data to third parties.",
-  "s6Title": "6. Your GDPR Rights",
-  "s6Text": "Under the GDPR, you have the right to request access to, correction of, or deletion of your personal data (the Right to be Forgotten). You also have the right to restrict or object to certain processing of your data.",
-  "s7Title": "7. Minors' Privacy",
-  "s7Text": "Attendees under the age of 18 are permitted to create accounts and purchase tickets. However, by doing so, you confirm that you have the explicit consent of your parent or legal guardian to share your personal data (name and email) with us for the purpose of attending the festival.",
-  "s8Title": "8. Contact Us",
-  "s8Text": "If you have any questions about this Privacy Policy, wish to exercise your GDPR rights, or request the deletion of your account data, please reach out to us at:"
-},
- "Cookies": {
-  "heroTitle1": "COOKIE",
-  "heroTitle2": "POLICY",
-  "s1Title": "1. What are Cookies?",
-  "s1Text": "Cookies are small text files placed on your device when you visit our website. They help us remember your preferences, keep your session secure, and understand how you interact with our platform.",
-  "s2Title": "2. How We Use Cookies",
-  "s2Text": "Summer Salsa Fest uses cookies to enhance your browsing experience, manage your ticket cart, and analyze website traffic to improve our festival marketing.",
-  "s3Title": "3. Types of Cookies We Use",
-  "s3Box1Title": "Strictly Necessary Cookies",
-  "s3Box1Text": "These cookies are essential for the website to function properly. They enable core features like logging into your account, adding passes to your cart, and secure checkout. They cannot be disabled.",
-  "s3Box2Title": "Analytics & Performance Cookies",
-  "s3Box2Text": "These cookies help us track visitor metrics (like which pages are most popular) using tools like Google Analytics. This data is aggregated and anonymous. You can opt out of these via our Cookie Banner.",
-  "s4Title": "4. Managing Your Preferences",
-  "s4Text": "You can change your cookie preferences at any time by clearing your browser data or by adjusting your browser settings to block third-party cookies.",
-  "s5Title": "5. Contact Us",
-  "s5Text": "If you have any questions regarding our use of cookies, please contact us at:"
-},
+    "title": "Privacy Policy",
+    "lede": "This policy explains what personal data Summer Salsa Fest collects, why we use it, who we share it with, how long we keep it and what rights you have under the GDPR.",
+    "updated": "10 December 2026",
+    "summary": [
+      "We collect only what we need to sell and issue passes, run entry and check-in, arrange accommodation and answer you.",
+      "Card payments are processed by Stripe. **We never see or store your card number.**",
+      "**We do not sell your personal data.** We share it only with the providers and partners listed in [section 6](#recipients).",
+      "Analytics cookies are used **only if you accept them** ([section 5](#cookies)).",
+      "The festival is photographed and filmed. You can object to being featured ([section 4](#media)).",
+      "You can ask to see, correct, delete or move your data by writing to [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com) ([section 9](#rights))."
+    ],
+    "sections": [
+      {
+        "id": "controller",
+        "title": "Who is responsible for your data",
+        "blocks": [
+          {
+            "p": "The controller of your personal data is **ТК Маламбо ДЗЗД**, UIC 148016086, ул. „Илинден“ № 25, гр. Варна, Bulgaria (“we”, “us”). For any question about your data, write to [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com)."
+          },
+          {
+            "p": "This policy applies to visitors of this website, account holders, people named on a pass, people who book accommodation, applicants and members of the Promoter and Guest Dancer programme, and people who contact us or attend the festival."
+          },
+          {
+            "p": "If a Promoter or another person buys a pass or accommodation for you, they give us your name and email address and we process them as described here. Promoters may use that information only to register and deliver your pass and to handle refunds."
+          }
+        ]
+      },
+      {
+        "id": "data",
+        "title": "What data we collect",
+        "blocks": [
+          {
+            "p": "We collect the following:"
+          },
+          {
+            "ul": [
+              "**Account:** your name, email address and how you sign in (email and password, or Google). Passwords are handled by Firebase Authentication and we cannot read them.",
+              "**Pass and attendee details:** the attendee’s name as shown on their ID, the email address the ticket is sent to, pass type, ticket ID and QR code, price, purchase date, status, name change history and the time of check-in at the entrance.",
+              "**Payments:** payment status, amount and a reference from Stripe. Your card details go directly to Stripe and are never stored by us.",
+              "**Accommodation:** the guest’s name, hotel, room and number of nights.",
+              "**Promoter and Guest Dancer applications:** your name or display tag, email address, phone number, motivation and main dance style.",
+              "**Messages:** your name, email address, topic and message when you use the contact form or write to us.",
+              "**Photos and video:** images of attendees taken at the festival.",
+              "**Technical data:** IP address, device and browser type, pages visited, error logs and your cookie choice. For contact form senders we store the IP address only as a one-way hash, to limit abuse."
+            ]
+          },
+          {
+            "p": "Giving us your name and email address is necessary to buy a pass or create an account. Without it we cannot issue the pass. At the Info Desk we check your ID card or passport against the name on your pass."
+          },
+          {
+            "p": "We do not ask for special categories of data, such as health data. Please do not include them in messages. If you tell us about a medical or accessibility need, we use it only to help you."
+          }
+        ]
+      },
+      {
+        "id": "purposes",
+        "title": "Why we use your data",
+        "blocks": [
+          {
+            "p": "Each use of your data needs a legal basis under the GDPR. These are ours:"
+          },
+          {
+            "records": [
+              {
+                "title": "Creating and managing your account",
+                "fields": [
+                  [
+                    "Data",
+                    "Account details."
+                  ],
+                  [
+                    "Legal basis",
+                    "Contract (Art. 6(1)(b) GDPR)."
+                  ],
+                  [
+                    "How long",
+                    "While your account exists. We delete it on request, except records we must keep by law."
+                  ]
+                ]
+              },
+              {
+                "title": "Selling, issuing, delivering and transferring passes; payments and refunds",
+                "fields": [
+                  [
+                    "Data",
+                    "Pass and attendee details, payment data, email address."
+                  ],
+                  [
+                    "Legal basis",
+                    "Contract (Art. 6(1)(b)); legal obligation for accounting and tax (Art. 6(1)(c))."
+                  ],
+                  [
+                    "How long",
+                    "Accounting records for the periods Bulgarian accounting and tax law requires, generally between five and ten years. Other pass data until the limitation period for claims has passed, generally five years after the Festival."
+                  ]
+                ]
+              },
+              {
+                "title": "Arranging accommodation",
+                "fields": [
+                  [
+                    "Data",
+                    "Guest name, hotel, room, number of nights."
+                  ],
+                  [
+                    "Legal basis",
+                    "Contract (Art. 6(1)(b))."
+                  ],
+                  [
+                    "How long",
+                    "Until the stay is settled with the hotel and for the limitation period for claims."
+                  ]
+                ]
+              },
+              {
+                "title": "Entry, check-in, security and fraud prevention, including stopping duplicated or resold passes",
+                "fields": [
+                  [
+                    "Data",
+                    "Pass details, check-in time, technical data."
+                  ],
+                  [
+                    "Legal basis",
+                    "Legitimate interest (Art. 6(1)(f)): a safe, orderly festival and protecting ticket buyers."
+                  ],
+                  [
+                    "How long",
+                    "As for pass data."
+                  ]
+                ]
+              },
+              {
+                "title": "Promoter and Guest Dancer programme",
+                "fields": [
+                  [
+                    "Data",
+                    "Application details and the passes a Promoter registered."
+                  ],
+                  [
+                    "Legal basis",
+                    "Contract or steps before a contract (Art. 6(1)(b)); legitimate interest (Art. 6(1)(f)) in running and checking the programme."
+                  ],
+                  [
+                    "How long",
+                    "While you take part and for the limitation period afterwards. Unsuccessful applications are deleted on request."
+                  ]
+                ]
+              },
+              {
+                "title": "Answering enquiries and sending service messages, such as ticket delivery and changes to your booking",
+                "fields": [
+                  [
+                    "Data",
+                    "Contact details, message content, pass details."
+                  ],
+                  [
+                    "Legal basis",
+                    "Contract (Art. 6(1)(b)) or our legitimate interest in replying to you (Art. 6(1)(f))."
+                  ],
+                  [
+                    "How long",
+                    "As long as needed to deal with your enquiry and any follow-up. Then deleted on request, unless needed for a legal claim."
+                  ]
+                ]
+              },
+              {
+                "title": "Photography and video at the festival",
+                "fields": [
+                  [
+                    "Data",
+                    "Images of attendees."
+                  ],
+                  [
+                    "Legal basis",
+                    "Legitimate interest (Art. 6(1)(f)): documenting and promoting the Festival. You can object (see sections 4 and 9)."
+                  ],
+                  [
+                    "How long",
+                    "Published images stay until you ask us to remove them or we stop using them. Archive footage may be kept longer."
+                  ]
+                ]
+              },
+              {
+                "title": "Website analytics",
+                "fields": [
+                  [
+                    "Data",
+                    "Analytics cookie data: pages visited, device, approximate location."
+                  ],
+                  [
+                    "Legal basis",
+                    "Consent (Art. 6(1)(a)), given through the cookie banner."
+                  ],
+                  [
+                    "How long",
+                    "According to the retention setting of our analytics tool. It stops when you withdraw consent."
+                  ]
+                ]
+              },
+              {
+                "title": "Legal claims, complaints and compliance",
+                "fields": [
+                  [
+                    "Data",
+                    "Relevant data from the categories above."
+                  ],
+                  [
+                    "Legal basis",
+                    "Legal obligation (Art. 6(1)(c)); legitimate interest (Art. 6(1)(f)) in establishing, exercising or defending claims."
+                  ],
+                  [
+                    "How long",
+                    "Until the matter is settled or the limitation period ends."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "p": "Where we rely on legitimate interests, we have weighed them against your rights and freedoms. You can object at any time ([section 9](#rights)). We do not send marketing emails unless you have agreed to receive them."
+          }
+        ]
+      },
+      {
+        "id": "media",
+        "title": "Photography and video",
+        "blocks": [
+          {
+            "p": "Photographers and videographers authorised by us work at the Festival. Notices telling you this are displayed at the entrances and the Info Desks."
+          },
+          {
+            "p": "We use images of the general atmosphere of the Festival, such as dance floors, crowds, workshops and performances, on our website, social media, newsletters, in material for partners and sponsors and in our archive."
+          },
+          {
+            "p": "**You can object.** Tell the media team at the venue or email us, and we will not feature you individually or in close-up. You can also ask us to remove an image in which you can be recognised. We reply without undue delay and in any case within one month. Removing an image from our own channels does not remove copies that others have already shared, but we stop using it and, where reasonably possible, ask our partners to do the same."
+          },
+          {
+            "p": "We handle images of under-18s with particular care. A parent or guardian can ask for removal at any time."
+          }
+        ]
+      },
+      {
+        "id": "cookies",
+        "title": "Cookies and local storage",
+        "blocks": [
+          {
+            "p": "**Strictly necessary** cookies and local storage keep you signed in, run the cart and checkout and remember your language and cookie choice. They do not need your consent."
+          },
+          {
+            "p": "**Analytics** cookies (Google Analytics) are used only if you choose “Accept all” in the cookie banner. They help us understand how the site is used. We do not use advertising cookies."
+          },
+          {
+            "p": "To change your choice, clear this site’s data in your browser. The banner will then appear again. More detail is in our [Cookie Policy](/cookies)."
+          }
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Who we share data with",
+        "blocks": [
+          {
+            "p": "We share data only as far as needed for the purposes above:"
+          },
+          {
+            "records": [
+              {
+                "title": "Google (Firebase, Gmail, Google Wallet, Google Analytics)",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Hosting our database and sign-in, sending tickets and emails, adding a pass to Google Wallet if you choose to, and analytics (only with your consent)."
+                  ],
+                  [
+                    "Data",
+                    "Account, pass and message data; analytics data if you consented."
+                  ]
+                ]
+              },
+              {
+                "title": "Stripe",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Processing card payments."
+                  ],
+                  [
+                    "Data",
+                    "The payment details you enter at checkout, your email address and the order."
+                  ]
+                ]
+              },
+              {
+                "title": "Vercel",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Hosting and delivering the website."
+                  ],
+                  [
+                    "Data",
+                    "Technical data such as IP address and requests."
+                  ]
+                ]
+              },
+              {
+                "title": "Partner hotels",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Allocating rooms and checking you in. Hotels are independent controllers of the data they collect from you at check-in."
+                  ],
+                  [
+                    "Data",
+                    "Guest name, room and number of nights."
+                  ]
+                ]
+              },
+              {
+                "title": "Promoters",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Registering and delivering your pass and handling refunds."
+                  ],
+                  [
+                    "Data",
+                    "Name, email address, pass and accommodation details of the passes they registered."
+                  ]
+                ]
+              },
+              {
+                "title": "Advisers and authorities",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Accountants, lawyers, insurers and, where the law requires, authorities, police and courts."
+                  ],
+                  [
+                    "Data",
+                    "Only what is needed."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "p": "**We do not sell your personal data.** The providers above act on our instructions under their data processing terms, except where they are independent controllers, such as hotels and authorities."
+          }
+        ]
+      },
+      {
+        "id": "transfers",
+        "title": "Transfers outside the EU",
+        "blocks": [
+          {
+            "p": "Some providers, such as Google, Stripe and Vercel, may process data outside the European Economic Area, including in the United States. Where this happens, we rely on an adequacy decision, for example the EU–US Data Privacy Framework, or on the standard contractual clauses approved by the European Commission. You can ask us for details by email."
+          }
+        ]
+      },
+      {
+        "id": "security",
+        "title": "Security",
+        "blocks": [
+          {
+            "p": "We protect your data with encryption in transit (HTTPS), access controls and role-based permissions, database security rules, and by limiting staff access to what they need. Card payments are handled by Stripe. No system is completely secure. If a breach is likely to put your rights at risk, we will tell you and the supervisory authority as the law requires."
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Your rights",
+        "blocks": [
+          {
+            "p": "You have the right to:"
+          },
+          {
+            "ul": [
+              "access your data and get a copy;",
+              "have inaccurate data corrected;",
+              "have your data erased;",
+              "restrict how we use your data;",
+              "receive your data in a portable format;",
+              "object to processing based on our legitimate interests, including photography;",
+              "withdraw consent at any time, for example for analytics. This does not affect what we did before."
+            ]
+          },
+          {
+            "p": "To use a right, email [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com). We may ask you to confirm who you are. We reply within one month. For complex requests we may extend this by up to two further months and will tell you why. This is free unless a request is clearly unfounded or excessive. We may have to keep some data, such as accounting records, even after you ask us to delete it."
+          },
+          {
+            "p": "We do not take decisions about you based solely on automated processing."
+          },
+          {
+            "p": "You have the right to complain to the Bulgarian supervisory authority, the Commission for Personal Data Protection (Комисия за защита на личните данни, [cpdp.bg](https://www.cpdp.bg)), or to the authority in the EU country where you live or work."
+          }
+        ]
+      },
+      {
+        "id": "minors",
+        "title": "Children and under-18s",
+        "blocks": [
+          {
+            "p": "The Festival and this website are intended for adults. People under 18 may attend with an adult escort, as described in our [Terms and Conditions](/terms#minors). A person under 18 may create an account or buy a pass only with the consent of a parent or guardian. If you believe a child has given us data without that consent, contact us and we will delete it."
+          }
+        ]
+      },
+      {
+        "id": "updates",
+        "title": "Changes to this policy",
+        "blocks": [
+          {
+            "p": "We may update this policy. The date of the latest update is shown at the top of this page. If a change is significant, we will tell you by email or on the website."
+          }
+        ]
+      },
+      {
+        "id": "contact",
+        "title": "Contact",
+        "blocks": [
+          {
+            "p": "**Controller:** ТК Маламбо ДЗЗД, UIC 148016086, ул. „Илинден“ № 25, гр. Варна, Bulgaria. **Email:** [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com). For privacy requests, please write “Privacy request” in the subject line."
+          }
+        ]
+      }
+    ]
+  },
+  "Legal": {
+    "updatedLabel": "Last updated",
+    "summaryTitle": "Key points",
+    "summaryNote": "This summary is for convenience only. The full text below applies.",
+    "contentsLabel": "Contents",
+    "relatedLabel": "Related documents"
+  },
+  "Cookies": {
+    "title": "Cookie Policy",
+    "lede": "This policy explains which cookies and similar technologies Summer Salsa Fest uses, why, and how you can control them.",
+    "updated": "10 December 2026",
+    "summary": [
+      "We use **strictly necessary** cookies and local storage so the site works. They cannot be switched off.",
+      "We use **analytics** cookies (Google Analytics) **only if you choose “Accept All”**. We do not use advertising cookies.",
+      "You can change your choice at any time ([section 3](#choices)).",
+      "How we handle personal data in general is explained in our [Privacy Policy](/privacy)."
+    ],
+    "sections": [
+      {
+        "id": "what",
+        "title": "What cookies are",
+        "blocks": [
+          {
+            "p": "Cookies are small text files that a website places on your device. Similar technologies, such as your browser’s local storage, work in the same way. We call all of them “cookies” in this policy."
+          },
+          {
+            "p": "The website is operated by **ТК Маламбо ДЗЗД**, UIC 148016086, ул. „Илинден“ № 25, гр. Варна, Bulgaria, which is also the controller of your data. Our full details are in the [Privacy Policy](/privacy#controller)."
+          }
+        ]
+      },
+      {
+        "id": "categories",
+        "title": "The cookies we use",
+        "blocks": [
+          {
+            "records": [
+              {
+                "title": "Strictly necessary",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Keep you signed in, run the cart and checkout, keep the payment secure and prevent fraud, remember your language and your cookie choice."
+                  ],
+                  [
+                    "Consent",
+                    "Not required. These are needed to provide the service you ask for, so they cannot be switched off."
+                  ],
+                  [
+                    "Provided by",
+                    "Us, Firebase (Google) for sign-in, and Stripe for card payments."
+                  ]
+                ]
+              },
+              {
+                "title": "Analytics",
+                "fields": [
+                  [
+                    "Purpose",
+                    "Show us which pages are visited and how the site is used, so we can improve it. We do not use this data to identify you."
+                  ],
+                  [
+                    "Consent",
+                    "Required. They are loaded only after you choose “Accept All”."
+                  ],
+                  [
+                    "Provided by",
+                    "Google Analytics (Google). Typical cookies are named _ga and _ga_ followed by an ID, and last up to two years."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "p": "Analytics data is linked to a random identifier, not to your name or email address. It is not anonymous in the strict legal sense, which is why we ask for your consent first."
+          },
+          {
+            "p": "We do not use advertising or marketing cookies and we do not build advertising profiles."
+          }
+        ]
+      },
+      {
+        "id": "choices",
+        "title": "Your choices",
+        "blocks": [
+          {
+            "p": "The first time you visit, a banner asks you to choose **Accept All** or **Essential Only**. Closing the banner counts as Essential Only. Until you choose, no analytics cookies are set."
+          },
+          {
+            "p": "To change your choice or withdraw consent, clear this site’s data in your browser settings. The banner will appear again and you can choose anew. You can also block or delete cookies in your browser settings. Withdrawing consent does not affect what happened before."
+          },
+          {
+            "p": "If you block strictly necessary cookies, parts of the site, such as signing in and checkout, may stop working."
+          },
+          {
+            "p": "To stop Google Analytics on all websites, you can also use Google’s browser add-on, available at [tools.google.com/dlpage/gaoptout](https://tools.google.com/dlpage/gaoptout)."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "title": "Third parties",
+        "blocks": [
+          {
+            "p": "Google (sign-in and analytics) and Stripe (payments) may process data outside the European Economic Area, including in the United States. The safeguards we rely on, and the other recipients of your data, are described in the [Privacy Policy](/privacy#recipients) (see also [transfers outside the EU](/privacy#transfers))."
+          }
+        ]
+      },
+      {
+        "id": "changes",
+        "title": "Changes and contact",
+        "blocks": [
+          {
+            "p": "We may update this policy, for example if we start using a new tool. The date of the latest update is shown at the top of this page. If a new tool needs your consent, we will ask for it before we use it."
+          },
+          {
+            "p": "For questions about cookies, or to exercise your data rights, write to [ssf.varna@gmail.com](mailto:ssf.varna@gmail.com). Your rights and how to complain to the supervisory authority are described in [section 9 of the Privacy Policy](/privacy#rights)."
+          }
+        ]
+      }
+    ]
+  },
   "Info": {
     "workingTime": "Working Time",
     "mainInfodeskTitle": "Main Infodesk",
@@ -864,7 +1656,7 @@
 },
   "CookieBanner": {
     "title": "We Use Cookies",
-    "desc1": "We use cookies to improve your festival experience, analyze site traffic, and serve tailored content. By clicking \"Accept All\", you consent to our use of cookies. Read our ",
+    "desc1": "We use cookies to keep the site working and, with your consent, to analyze site traffic. By clicking \"Accept All\", you consent to analytics cookies. Read our ",
     "privacyLink": "Privacy Policy",
     "desc2": " for details.",
     "btnAcceptAll": "Accept All",

@@ -5,7 +5,8 @@ import NameChangeDialog from "@/components/ambassador/NameChangeDialog";
 import CustomDropdown from "@/components/CustomDropdown";
 import { usePopup } from "@/components/PopupProvider";
 import { useTranslations } from 'next-intl';
-import { calculateFinalPrice } from "@/lib/pricing";
+import { passTypeChange } from "@/lib/ticket-edit";
+import { getNow } from "@/lib/utils";
 import TicketModal from "@/components/TicketModal";
 import { getPassStyle, passOptions, euro } from "@/lib/passes";
 import { accommodationPrice, hasAccommodation, isPaid, ticketTotals } from "@/lib/ticket-totals";
@@ -326,9 +327,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                                     <CustomDropdown
                                        value={ticket.passType} variant="pill"
                                        onChange={(val) => {
-                                          const updateData = { passType: val };
-                                          if (displayStatus === 'pending') updateData.price = calculateFinalPrice(val, !ticket.ambassadorId);
-                                          onStageChange('tickets', ticket.id, updateData);
+                                          onStageChange('tickets', ticket.id, passTypeChange(ticket, val, displayStatus, getNow()));
                                        }}
                                        options={passOptions(t)}
                                     />
@@ -404,9 +403,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                                  <CustomDropdown
                                     value={ticket.passType} variant="pill"
                                     onChange={(val) => {
-                                       const updateData = { passType: val };
-                                       if (displayStatus === 'pending') updateData.price = calculateFinalPrice(val, !ticket.ambassadorId);
-                                       onStageChange('tickets', ticket.id, updateData);
+                                       onStageChange('tickets', ticket.id, passTypeChange(ticket, val, displayStatus, getNow()));
                                     }}
                                     options={passOptions(t)}
                                  />
