@@ -97,7 +97,7 @@ export default function Cart() {
       });
       const data = await response.json().catch(() => ({}));
       if (data.url) { window.location.href = data.url; return; }
-      const message = data.error === "salesPaused" ? t('errSalesPaused') : t('errCheckout');
+      const message = { salesPaused: t('errSalesPaused'), purchaseLimit: t('errPurchaseLimit') }[data.error] || t('errCheckout');
       showPopup({ type: "error", title: t('popupChkErrTitle'), message, confirmText: t('popupCloseBtn') });
     } catch {
       showPopup({ type: "error", title: t('popupChkErrTitle'), message: t('errCheckout'), confirmText: t('popupCloseBtn') });

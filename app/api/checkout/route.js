@@ -4,7 +4,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib/room-server";
 import { calculateFinalPrice, isSalesOpen } from "@/lib/pricing";
 import { getActiveFestivalYear } from "@/lib/utils";
-import { PUBLIC_PASSES } from "@/lib/passes";
+import { PUBLIC_PASSES, PURCHASE_LIMIT } from "@/lib/passes";
 
 export async function POST(req) {
   try {
@@ -31,6 +31,15 @@ export async function POST(req) {
       }
 
       const snapshots = await tx.getAll(...ids.map(id => adminDb.collection("tickets").doc(id)));
+      // Re-check the per-festival limit at payment time (it also covers carts filled before it counted
+      // pending passes). Guest dancers and superadmins are not limited, as in /api/tickets/create.
+      if (!["ambassador", "superadmin"].includes(actor.role)) {
+        const paid = await tx.get(adminDb.collection("tickets")
+          .where("userId", "==", actor.uid)
+          .where("festivalYear", "==", getActiveFestivalYear())
+          .where("status", "in", ["active", "used"]));
+        if (paid.size + ids.length > PURCHASE_LIMIT) throw new ApiError("purchaseLimit", 403);
+      }
       const records = snapshots.map(snapshot => {
         if (!snapshot.exists) throw new ApiError("ticketMissing", 404);
         const ticket = snapshot.data();

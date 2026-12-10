@@ -69,7 +69,7 @@ suite("Firestore authorization (real emulator)", () => {
     await assertSucceeds(getDoc(doc(db("amb"), "rooms", "room-a")));
     await assertFails(getDoc(doc(db("owner"), "rooms", "room-a")));
     await assertFails(updateDoc(doc(db("root"), "rooms", "room-a"), { capacity: 100 }));
-    for (const name of ["room_drafts", "checkout_sessions", "ticket_codes", "login_guards", "ticket_email_guards", "ticket_purchase_guards"]) {
+    for (const name of ["room_drafts", "checkout_sessions", "ticket_codes", "login_guards", "ticket_email_guards", "ticket_email_quotas", "contact_guards", "ticket_purchase_guards"]) {
       await assertFails(setDoc(doc(db("root"), name, "attack"), { status: "completed" }));
     }
     await assertFails(getDoc(doc(db("amb"), "settings", "hotel_deposits")));
@@ -82,15 +82,36 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(setDoc(doc(db("root"), "contact_messages", "spam"), { message: "spam" }));
   });
 
-  // KNOWN GAPS: these pass today because production over-shares. Plan step 1.2 flips each to assertFails.
-  it("CURRENT BEHAVIOUR (audit F1): ambassadors and scanners can read every user, ticket and contact message", async () => {
+  it("limits users, tickets and contact messages to the roles that need them (audit F1)", async () => {
     for (const uid of ["amb", "scanner"]) {
-      await assertSucceeds(getDocs(collection(db(uid), "users")));
-      await assertSucceeds(getDocs(collection(db(uid), "tickets")));
-      await assertSucceeds(getDoc(doc(db(uid), "contact_messages", "message")));
+      await assertFails(getDocs(collection(db(uid), "users")));
+      await assertFails(getDoc(doc(db(uid), "users", "owner")));
+      await assertFails(getDoc(doc(db(uid), "contact_messages", "message")));
+      await assertFails(getDocs(collection(db(uid), "contact_messages")));
     }
-    await assertSucceeds(updateDoc(doc(db("amb"), "contact_messages", "message"), { status: "read" }));
-    await assertSucceeds(deleteDoc(doc(db("amb"), "contact_messages", "message")));
+    await assertFails(updateDoc(doc(db("amb"), "contact_messages", "message"), { status: "read" }));
+    await assertFails(deleteDoc(doc(db("amb"), "contact_messages", "message")));
+    // Ambassadors read only their own passes.
+    await assertFails(getDocs(collection(db("amb"), "tickets")));
+    await assertFails(getDoc(doc(db("amb"), "tickets", "paid")));
+    await assertSucceeds(getDocs(query(collection(db("amb"), "tickets"), where("userId", "==", "amb"))));
+    // Every role still reads its own profile.
+    for (const uid of ["owner", "amb", "scanner", "admin", "root"]) await assertSucceeds(getDoc(doc(db(uid), "users", uid)));
+  });
+
+  it("keeps what each staff screen needs: scanner lookup, admin lists, inbox, rooms", async () => {
+    await assertSucceeds(getDocs(query(collection(db("scanner"), "tickets"), where("ticketID", "==", "ABC123"))));
+    await assertSucceeds(getDoc(doc(db("scanner"), "tickets", "paid")));
+    for (const uid of ["admin", "root"]) {
+      await assertSucceeds(getDocs(collection(db(uid), "users")));
+      await assertSucceeds(getDocs(query(collection(db(uid), "tickets"), where("festivalYear", "==", ticket.festivalYear))));
+      await assertSucceeds(getDocs(query(collection(db(uid), "contact_messages"), where("status", "==", "unread"))));
+    }
+    await assertSucceeds(updateDoc(doc(db("root"), "contact_messages", "message"), { status: "read" }));
+    await assertSucceeds(deleteDoc(doc(db("root"), "contact_messages", "message")));
+    await assertSucceeds(getDocs(collection(db("amb"), "rooms")));
+    await assertSucceeds(getDocs(collection(db("root"), "rooms")));
+    for (const uid of ["scanner", "admin"]) await assertFails(getDoc(doc(db(uid), "rooms", "room-a")));
   });
 
   // KNOWN GAP (audit F2, plan step 2.3): production has no rule for ambassador_requests,

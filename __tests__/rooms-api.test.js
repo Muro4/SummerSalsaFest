@@ -299,12 +299,12 @@ describe("admin capacity and allocation", () => {
     expect((await reserve()).status).toBe(409);
     expect(roomState(await read("rooms", "room-a")).available).toBe(0);
   });
-  it("limits public buyers to five paid passes per festival, ignoring unpaid carts", async () => {
+  it("limits public buyers to five passes per festival, counting passes in the cart", async () => {
     const year = (await import("@/lib/utils")).getActiveFestivalYear();
     for (const [id, status] of [["paid-1", "active"], ["paid-2", "active"], ["paid-3", "used"], ["cart", "pending"]]) await seed("tickets", id, { userId: "attendee", festivalYear: year, status });
     const buy = count => createTickets(req({ tickets: Array.from({ length: count }, () => ({ userName: "Public Guest", passType: "Full Pass" })) }, "attendee"));
-    expect((await buy(3)).status).toBe(403);
-    expect((await buy(2)).status).toBe(200);
+    expect((await buy(2)).status).toBe(403);
+    expect((await buy(1)).status).toBe(200);
   });
 });
 
@@ -376,5 +376,41 @@ describe("two prices: hotel rate and ambassador rate", () => {
   });
   it("rejects unknown actions, including the retired deposit action", async () => {
     for (const action of ["deposit", "toString", undefined]) expect((await manage(req({ action, hotelId: "Detelina", amount: 10 }, "admin"))).status).toBe(400);
+  });
+});
+
+describe("one ambassador cannot hold every bed", () => {
+  // Seeds holds directly so the test does not need 100 rooms; only the draft records count.
+  const seedHolds = async (owner, count, expiresAt = Date.now() + 5 * 60 * 1000) => {
+    for (let i = 0; i < count; i++) await seed("room_drafts", draftKey(owner, `held-${i}`), { ownerId: owner, draftId: `held-${i}`, roomId: "elsewhere", state: "held", expiresAt, updatedAt: Date.now() });
+  };
+
+  it("refuses a new hold once 100 beds are held, without touching the room", async () => {
+    await seedHolds("amb-a", 100);
+    const response = await reserve("amb-a", "draft-new");
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "holdLimit" });
+    expect((await read("rooms", "room-a")).locks).toEqual([]);
+  });
+
+  it("allows the 100th hold and lets a held guest move to another room", async () => {
+    await seedHolds("amb-a", 99);
+    expect((await reserve("amb-a", "draft-100")).status).toBe(200);
+    await seed("rooms", "room-b", { hotelId: "Detelina", roomNumber: "102", capacity: 1, pricePerPersonPerNight: 60, occupants: [], locks: [], isBlocked: false });
+    expect((await reserve("amb-a", "draft-100", "room-b")).status).toBe(200);
+    expect((await reserve("amb-a", "draft-101", "room-a")).status).toBe(429);
+  });
+
+  it("does not count expired, released or finalized holds, or other ambassadors' holds", async () => {
+    await seedHolds("amb-a", 100, Date.now() - 1000);
+    await seedHolds("amb-b", 100);
+    await seed("room_drafts", draftKey("amb-a", "done"), { ownerId: "amb-a", draftId: "done", state: "finalized", expiresAt: null });
+    await seed("room_drafts", draftKey("amb-a", "gone"), { ownerId: "amb-a", draftId: "gone", state: "released", expiresAt: null });
+    expect((await reserve("amb-a", "draft-new")).status).toBe(200);
+  });
+
+  it("does not limit superadmins", async () => {
+    await seedHolds("admin", 100);
+    expect((await reserve("admin", "draft-new")).status).toBe(200);
   });
 });

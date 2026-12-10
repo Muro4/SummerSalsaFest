@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom"; // <-- IMPORT CREATEPORTAL
-import { auth } from "@/lib/firebase"; 
+import { auth } from "@/lib/firebase";
+import { sendErrorKey } from "@/lib/ticket-email";
 
 import { usePopup } from "@/components/PopupProvider"; 
 import { Send, Mail, Loader2, X, ChevronLeft, ChevronRight, Download } from "lucide-react";
@@ -135,7 +136,11 @@ function TicketView({ ticket, index, totalTickets, onUpdateDesktopTicket, isMobi
         body: JSON.stringify({ email: recipientEmail, ticket, pdfAttachment: pdfBase64 }) 
       });
       
-      if (!response.ok) throw new Error("Email delivery failed");
+      if (!response.ok) {
+        const { error } = await response.json().catch(() => ({}));
+        showPopup({ type: "error", title: t('errSendTitle'), message: t(sendErrorKey(error)), confirmText: t('btnClose') });
+        return;
+      }
 
       if (onUpdateDesktopTicket) {
         onUpdateDesktopTicket(prev => ({ 

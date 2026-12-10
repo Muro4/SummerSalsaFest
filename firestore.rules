@@ -9,11 +9,13 @@ service cloud.firestore {
     function getRole() { return isAuthenticated() ? getUserData().role : 'user'; }
     function isAdmin() { return getRole() == 'admin' || getRole() == 'superadmin'; }
     function isSuperAdmin() { return getRole() == 'superadmin'; }
-    function isStaff() { return getRole() in ['ambassador', 'superadmin', 'admin', 'scanner']; }
+    function isScanner() { return getRole() == 'scanner'; }
+    function isRoomStaff() { return getRole() in ['ambassador', 'superadmin']; }
 
     // 1. USERS: Block Privilege Escalation
     match /users/{userId} {
-      allow read: if isOwner(userId) || isStaff();
+      // Profiles hold emails and phone numbers: only the owner and admins may read them.
+      allow read: if isOwner(userId) || isAdmin();
 
       // They can create an account, but the role MUST be 'user', and they cannot inject ambassador fields
       allow create: if isOwner(userId)
@@ -29,7 +31,9 @@ service cloud.firestore {
 
     // 2. TICKETS: Block Free Tickets & Data Tampering
     match /tickets/{ticketId} {
-      allow read: if isStaff() || isOwner(resource.data.userId);
+      // Ambassadors see only the passes they registered (userId == their uid).
+      // Scanners look passes up by code at the door; check-in itself goes through the API.
+      allow read: if isOwner(resource.data.userId) || isAdmin() || isScanner();
       allow create: if false; // Strictly backend-only
 
       // Owners can NEVER update a ticket. Scanners/Admins can only update check-in status.
@@ -48,7 +52,7 @@ service cloud.firestore {
     }
 
     match /rooms/{roomId} {
-      allow read: if isStaff();
+      allow read: if isRoomStaff();
       allow write: if false; // Backend only
     }
 
@@ -58,11 +62,15 @@ service cloud.firestore {
     match /ticket_codes/{id} { allow read, write: if false; }
     match /ticket_purchase_guards/{id} { allow read, write: if false; }
     match /room_drafts/{id} { allow read, write: if false; }
+    // Rate limits and quotas kept by the API routes (send-ticket, contact).
+    match /ticket_email_guards/{id} { allow read, write: if false; }
+    match /ticket_email_quotas/{id} { allow read, write: if false; }
+    match /contact_guards/{id} { allow read, write: if false; }
 
     // 5. MISC
     match /contact_messages/{msgId} {
       allow create: if false; // Must go through your rate-limited API route
-      allow read, update, delete: if isStaff();
+      allow read, update, delete: if isAdmin();
     }
   }
 }

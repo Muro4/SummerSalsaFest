@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import Button from "@/components/Button";
 import { usePopup } from "@/components/PopupProvider";
 import { auth } from "@/lib/firebase";
+import { sendErrorKey } from "@/lib/ticket-email";
 
 export default function SendTicketButton({ roster }) {
   const t = useTranslations("TicketModal");
@@ -31,7 +32,11 @@ export default function SendTicketButton({ roster }) {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ email, ticket: { id: roster.id }, pdfAttachment: pdf.output("datauristring") }),
       });
-      if (!response.ok) throw new Error("Email delivery failed");
+      if (!response.ok) {
+        const { error } = await response.json().catch(() => ({}));
+        showPopup({ type: "error", title: t("errSendTitle"), message: t(sendErrorKey(error)), confirmText: t("btnClose") });
+        return;
+      }
       showPopup({ type: "success", title: t("successSentTitle"), message: t("successSentMsg", { email }), confirmText: t("btnDone") });
     } catch {
       showPopup({ type: "error", title: t("errSendTitle"), message: t("errSendMsg"), confirmText: t("btnClose") });

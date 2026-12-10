@@ -1,12 +1,12 @@
 ﻿import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
-import { apiError, authenticate } from "@/lib/room-server";
+import { apiError, authorizeJob } from "@/lib/room-server";
 import { roomState, roomUpdate } from "@/lib/rooms";
 
 export async function GET(req) {
   try {
-    const secret = process.env.CRON_SECRET;
-    if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) await authenticate(req, ["superadmin"]);
+    await authorizeJob(req);
+    if (!adminDb) return NextResponse.json({ error: "unavailable" }, { status: 503 });
     let sweptCount = 0;
     let cursor;
     // Bounded pages and per-room transactions avoid stale batch writes and the write limit.

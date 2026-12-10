@@ -9,6 +9,7 @@ vi.mock("stripe", () => ({ default: class { checkout = { sessions: { create: sta
 import { POST as send } from "@/app/api/send-ticket/route";
 import { POST as reply } from "@/app/api/send-reply/route";
 import { POST as checkout } from "@/app/api/checkout/route";
+import { POST as createTickets } from "@/app/api/tickets/create/route";
 import { POST as webhook } from "@/app/api/webhooks/stripe/route";
 import { GET as sweepTickets } from "@/app/api/tickets/sweep/route";
 import { POST as contact } from "@/app/api/contact/route";
@@ -69,6 +70,54 @@ it("email requires ownership, payment, validated content, and limits duplicate s
   expect((await send(request(mailBody))).status).toBe(429);
 });
 
+describe("send-ticket cannot be used as an open mail relay", () => {
+  const to = address => request({ ...mailBody, email: address });
+  const wait = async () => { await state.db.collection("ticket_email_guards").doc("ticket").set({ nextAllowedAt: 0 }); };
+  beforeEach(async () => { await seed("tickets", "ticket", { ...pass(), status: "active" }); });
+
+  it("limits a pass to five different recipients, counting its stored address, and lets earlier ones repeat", async () => {
+    for (const address of ["owner@example.com", "a@example.com", "b@example.com", "c@example.com", "d@example.com"]) {
+      expect((await send(to(address))).status).toBe(200);
+      await wait();
+    }
+    expect((await send(to("e@example.com"))).status).toBe(403);
+    expect(await (await send(to("E@example.com"))).json()).toEqual({ error: "recipientLimit" });
+    expect((await send(to("A@Example.com"))).status).toBe(200);
+    expect(state.mail).toHaveBeenCalledTimes(6);
+    expect((await read("tickets", "ticket")).emailRecipients).toEqual(["owner@example.com", "a@example.com", "b@example.com", "c@example.com", "d@example.com"]);
+  });
+
+  it("does not limit admins' recipients", async () => {
+    await seed("tickets", "ticket", { ...pass(), status: "active", emailRecipients: ["1@x.com", "2@x.com", "3@x.com", "4@x.com", "5@x.com"] });
+    expect((await send(request({ ...mailBody, email: "desk@example.com" }, "admin"))).status).toBe(200);
+  });
+
+  it("enforces a daily quota per account, across passes", async () => {
+    for (let index = 0; index < 10; index++) {
+      await seed("tickets", `t${index}`, { ...pass(), status: "active" });
+      expect((await send(request({ ...mailBody, ticket: { id: `t${index}` } }))).status).toBe(200);
+    }
+    await seed("tickets", "t10", { ...pass(), status: "active" });
+    const response = await send(request({ ...mailBody, ticket: { id: "t10" } }));
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "emailQuota" });
+    expect(state.mail).toHaveBeenCalledTimes(10);
+  });
+
+  it("rejects oversized attachments and non-PDF files before reading the ticket", async () => {
+    const big = "data:application/pdf;base64," + "A".repeat(4_000_000);
+    expect((await send(request({ ...mailBody, pdfAttachment: big }))).status).toBe(400);
+    const png = "data:application/pdf;base64," + Buffer.from("\x89PNG fake").toString("base64");
+    expect((await send(request({ ...mailBody, pdfAttachment: png }))).status).toBe(400);
+    expect(state.mail).not.toHaveBeenCalled();
+  });
+
+  it("refuses before sending when the ticket is someone else's, without using the owner's quota", async () => {
+    expect((await send(request(mailBody, "other"))).status).toBe(403);
+    expect(await read("ticket_email_quotas", `other_${new Date().toISOString().slice(0, 10)}`)).toBeUndefined();
+  });
+});
+
 it("does not mark a failed email as sent", async () => {
   await seed("tickets", "ticket", { ...pass(), status: "active" });
   state.mail.mockRejectedValueOnce(new Error("SMTP failed"));
@@ -89,6 +138,50 @@ it("checkout checks ownership, status and duplicate IDs, and ignores untrusted o
   const payload = state.checkout.mock.calls[0][0];
   expect(payload.success_url).toMatch(/^https:\/\/festival\.example\//);
   expect(payload.line_items[0].price_data.unit_amount).toBe(calculateFinalPrice("Full Pass", true) * 100);
+});
+
+describe("the five-passes-per-festival limit cannot be bypassed", () => {
+  const add = (count, uid = "owner") => createTickets(request({ tickets: Array.from({ length: count }, () => ({ userName: "Test Dancer", passType: "Full Pass" })) }, uid));
+  const pay = (ids, uid = "owner") => checkout(request({ items: ids.map(id => ({ id })) }, uid));
+  const seedMany = async (prefix, count, status) => { for (let i = 0; i < count; i++) await seed("tickets", prefix + i, { ...pass(), status }); };
+  beforeEach(async () => {
+    // Inside the sales window, so the test does not depend on today's date.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-15T12:00:00Z"));
+    await state.db.collection("tickets").doc("ticket").set({ ...pass(), userId: "someone-else" });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("counts passes waiting in the cart when adding new ones", async () => {
+    expect((await add(3)).status).toBe(200);
+    expect((await add(3)).status).toBe(403);
+    expect(await (await add(3)).json()).toEqual({ error: "purchaseLimit" });
+    expect((await add(2)).status).toBe(200);
+    expect((await add(1)).status).toBe(403);
+  });
+
+  it("counts paid and checked-in passes together with the cart", async () => {
+    await seedMany("paid", 2, "active");
+    await seedMany("used", 1, "used");
+    expect((await add(3)).status).toBe(403);
+    expect((await add(2)).status).toBe(200);
+  });
+
+  it("refuses a checkout that would go over the limit, even for carts filled before the fix", async () => {
+    await seedMany("cart", 6, "pending");
+    expect((await pay(["cart0", "cart1", "cart2", "cart3", "cart4", "cart5"])).status).toBe(403);
+    await seedMany("paid", 2, "active");
+    expect((await pay(["cart0", "cart1", "cart2", "cart3"])).status).toBe(403);
+    expect((await pay(["cart0", "cart1", "cart2"])).status).toBe(200);
+    expect(state.checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not count other people's or other festivals' passes", async () => {
+    await seedMany("theirs", 5, "active");
+    for (let i = 0; i < 5; i++) await seed("tickets", "theirs" + i, { ...pass(), status: "active", userId: "other" });
+    for (let i = 0; i < 5; i++) await seed("tickets", "old" + i, { ...pass(), status: "used", festivalYear: 2020 });
+    expect((await add(5)).status).toBe(200);
+  });
 });
 
 it("webhook verifies payment amount and session binding and does not reactivate used tickets on retry", async () => {
@@ -132,14 +225,47 @@ it("the sweep removes stale unpaid tickets and their codes, but not ones being p
   await seed("ticket_codes", "OLD111", { ticketId: "stale" });
   await seed("tickets", "paying", { ...pass(), ticketID: "PAY222", purchaseDate: hoursAgo(5), pendingCheckoutAt: hoursAgo(0.5) });
   await seed("tickets", "fresh", { ...pass(), ticketID: "NEW333", purchaseDate: hoursAgo(1) });
-  vi.stubEnv("CRON_SECRET", "cron");
+  vi.stubEnv("CRON_SECRET", "cron-secret-for-tests");
   const run = auth => sweepTickets(new Request("http://localhost/api/tickets/sweep", { headers: auth ? { authorization: auth } : {} }));
   expect((await run()).status).toBe(401);
-  expect(await (await run("Bearer cron")).json()).toEqual({ success: true, deleted: 1 });
+  // A wrong secret is treated as a login token; the mock accepts it as a plain user, so 403.
+  expect((await run("Bearer wrong-secret-for-tests")).status).toBe(403);
+  expect(await read("tickets", "stale")).toBeDefined();
+  expect(await (await run("Bearer cron-secret-for-tests")).json()).toEqual({ success: true, deleted: 1 });
   expect(await read("tickets", "stale")).toBeUndefined();
   expect(await read("ticket_codes", "OLD111")).toBeUndefined();
   expect(await read("tickets", "paying")).toBeDefined();
   expect(await read("tickets", "fresh")).toBeDefined();
+});
+
+describe("cron jobs fail closed without a configured secret", () => {
+  const run = (auth, handler = sweepTickets) => handler(new Request("http://localhost/api/sweep", { headers: auth ? { authorization: auth } : {} }));
+  beforeEach(async () => {
+    await seed("tickets", "stale", { ...pass(), purchaseDate: new Date(Date.now() - 5 * 3600000).toISOString() });
+  });
+
+  it("rejects 'Bearer undefined' and an empty bearer when CRON_SECRET is unset or blank", async () => {
+    for (const secret of [undefined, ""]) {
+      vi.stubEnv("CRON_SECRET", secret);
+      for (const header of ["Bearer undefined", "Bearer ", "Bearer", null]) {
+        expect([401, 403]).toContain((await run(header)).status);
+      }
+    }
+    expect(await read("tickets", "stale")).toBeDefined();
+  });
+
+  it("ignores a secret too short to be safe", async () => {
+    vi.stubEnv("CRON_SECRET", "short");
+    expect([401, 403]).toContain((await run("Bearer short")).status);
+    expect(await read("tickets", "stale")).toBeDefined();
+  });
+
+  it("still lets a superadmin run the job by hand, and refuses other roles", async () => {
+    vi.stubEnv("CRON_SECRET", undefined);
+    expect((await run("Bearer owner")).status).toBe(403);
+    expect((await run("Bearer admin")).status).toBe(403);
+    expect(await (await run("Bearer root")).json()).toEqual({ success: true, deleted: 1 });
+  });
 });
 
 it("contact accepts logged-out visitors, validates input and throttles per address", async () => {

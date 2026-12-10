@@ -1,7 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
-import { GENDERS, ROOM_LOCK_TTL, STAY_NIGHTS, roomState, roomUpdate } from "@/lib/rooms";
+import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, roomState, roomUpdate } from "@/lib/rooms";
 
 export async function POST(req) {
   try {
@@ -21,6 +21,13 @@ export async function POST(req) {
       drafts.forEach(snap => { if (snap.data()?.state === "held" && snap.data().roomId) roomIds.add(snap.data().roomId); });
       const snapshots = roomIds.size ? await tx.getAll(...[...roomIds].map(id => adminDb.collection("rooms").doc(id))) : [];
       const now = Date.now(); // Re-evaluated on every transaction retry.
+      // A new hold may not take an ambassador past MAX_ACTIVE_HOLDS live holds. Moving an existing
+      // hold to another room does not count twice; expired holds do not count at all.
+      if (body.action === "lock" && actor.role !== "superadmin") {
+        const held = await tx.get(adminDb.collection("room_drafts").where("ownerId", "==", actor.uid).where("state", "==", "held"));
+        const live = held.docs.filter(snap => snap.data().expiresAt > now && snap.data().draftId !== draftIds[0]).length;
+        if (live >= MAX_ACTIVE_HOLDS) throw new ApiError("holdLimit", 429);
+      }
       const states = new Map(snapshots.filter(s => s.exists).map(s => [s.id, { ref: s.ref, room: s.data(), state: roomState(s.data(), now) }]));
       if (targetId && drafts[0].data()?.state === "finalized") throw new ApiError("alreadyFinalized", 409);
       const target = targetId ? states.get(targetId) : null;

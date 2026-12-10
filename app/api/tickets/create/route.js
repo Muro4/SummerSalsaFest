@@ -5,7 +5,7 @@ import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { GENDERS, STAY_NIGHTS, ambassadorStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
-import { PASS_TYPES, PUBLIC_PASSES, commissionFor } from "@/lib/passes";
+import { LIMITED_STATUSES, PASS_TYPES, PUBLIC_PASSES, PURCHASE_LIMIT, commissionFor } from "@/lib/passes";
 
 
 export async function POST(req) {
@@ -16,7 +16,7 @@ export async function POST(req) {
     const staff = ["ambassador", "superadmin"].includes(actor.role);
     if (isAmbassadorRegistration && !staff) throw new ApiError("forbidden", 403);
     const registration = !!isAmbassadorRegistration && staff;
-    if (!Array.isArray(tickets) || !tickets.length || tickets.length > (staff ? 100 : 5)) throw new ApiError("invalidInput");
+    if (!Array.isArray(tickets) || !tickets.length || tickets.length > (staff ? 100 : PURCHASE_LIMIT)) throw new ApiError("invalidInput");
     const year = getActiveFestivalYear();
     const seenDrafts = new Set();
     const prepared = tickets.map(ticket => {
@@ -54,14 +54,15 @@ export async function POST(req) {
         guard = adminDb.collection("ticket_purchase_guards").doc(`${actor.uid}_${year}`);
         await tx.get(guard);
 
-        // Only count finalized active/used tickets toward the limit so abandoned pending carts do not lock users out
+        // Passes in the cart count too; otherwise repeated small orders could be paid in one checkout.
+        // Abandoned carts are freed when the Stripe session expires, the sweep runs, or the user empties the cart.
         const owned = await tx.get(
           adminDb.collection("tickets")
             .where("userId", "==", actor.uid)
             .where("festivalYear", "==", year)
-            .where("status", "in", ["active", "used"])
+            .where("status", "in", LIMITED_STATUSES)
         );
-        if (owned.size + tickets.length > 5) throw new ApiError("purchaseLimit", 403);
+        if (owned.size + tickets.length > PURCHASE_LIMIT) throw new ApiError("purchaseLimit", 403);
       }
 
       const roomIds = [...new Set(prepared.map(item => item.roomId).filter(Boolean))];
