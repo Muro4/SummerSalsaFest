@@ -30,7 +30,7 @@ beforeEach(async () => {
   state.db = new MemoryFirestore();
   state.verify.mockImplementation(async token => {
     if (token === "invalid") throw new Error("revoked");
-    return { uid: token, email: `${token}@example.com`, firebase: { sign_in_provider: token === "guest" ? "anonymous" : "password" } };
+    return { uid: token, email: `${token}@example.com`, email_verified: token !== "unverified", firebase: { sign_in_provider: token === "guest" ? "anonymous" : "password" } };
   });
   state.mail.mockResolvedValue({});
   state.checkout.mockResolvedValue({ id: "cs_test", url: "https://checkout.stripe.com/test" });
@@ -182,6 +182,15 @@ describe("the five-passes-per-festival limit cannot be bypassed", () => {
     for (let i = 0; i < 5; i++) await seed("tickets", "old" + i, { ...pass(), status: "used", festivalYear: 2020 });
     expect((await add(5)).status).toBe(200);
   });
+});
+
+it("checkout requires a confirmed email address before creating a Stripe session", async () => {
+  await seed("tickets", "mine", { ...pass(), userId: "unverified" });
+  const response = await checkout(request({ items: [{ id: "mine" }] }, "unverified"));
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ error: "emailUnverified" });
+  expect(state.checkout).not.toHaveBeenCalled();
+  expect((await read("tickets", "mine")).pendingCheckoutId).toBeUndefined();
 });
 
 it("webhook verifies payment amount and session binding and does not reactivate used tickets on retry", async () => {

@@ -9,6 +9,9 @@ import { PUBLIC_PASSES, PURCHASE_LIMIT } from "@/lib/passes";
 export async function POST(req) {
   try {
     const actor = await authenticate(req);
+    // The receipt and the tickets go to this address, so it must be proven to belong to the buyer.
+    // Google sign-ins are always verified; email/password accounts confirm via the link sent at sign-up.
+    if (!actor.email || !actor.emailVerified) throw new ApiError("emailUnverified", 403);
 
     const { items } = await requestBody(req);
     if (!Array.isArray(items) || !items.length || items.length > 100) throw new ApiError("invalidInput");

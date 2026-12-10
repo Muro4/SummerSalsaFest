@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, Suspense } from "react";
 import { auth, googleProvider, db } from "@/lib/firebase";
-import { signInWithEmailAndPassword, signInWithPopup, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail } from "firebase/auth";
+import { signInWithEmailAndPassword, signInWithPopup, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, sendEmailVerification } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/routing";
@@ -212,6 +212,8 @@ function LoginContent() {
     try {
       const res = await createUserWithEmailAndPassword(auth, email.trim(), password);
       await updateProfile(res.user, { displayName: name.trim() });
+      // Checkout needs a confirmed address. A failed send is not fatal: the cart offers to resend.
+      await sendEmailVerification(res.user, { url: `${window.location.origin}/cart` }).catch(console.error);
       await finishLogin(res.user, name.trim());
     } catch (err) {
       setError(err.message.includes("email-already-in-use") ? t('errEmailInUse') : t('errCreateFail'));

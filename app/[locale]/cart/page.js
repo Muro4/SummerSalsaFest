@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { auth, db } from "@/lib/firebase";
+import { sendEmailVerification } from "firebase/auth";
 import { collection, query, where, onSnapshot, doc, deleteDoc, writeBatch } from "firebase/firestore";
 import { useRouter } from "@/routing";
 import Navbar from "@/components/Navbar";
@@ -81,6 +82,27 @@ export default function Cart() {
     });
   };
 
+  // Checkout needs a confirmed email address; offer to send the link again.
+  const askToVerify = () => {
+    const email = auth.currentUser?.email || "";
+    showPopup({
+      type: "info",
+      title: t('verifyTitle'),
+      message: t('verifyMsg', { email }),
+      confirmText: t('verifyResendBtn'),
+      cancelText: t('popupCloseBtn'),
+      onConfirm: async () => {
+        try {
+          await sendEmailVerification(auth.currentUser, { url: `${window.location.origin}/cart` });
+          showPopup({ type: "success", title: t('verifyTitle'), message: t('verifySentMsg', { email }), confirmText: t('popupCloseBtn') });
+        } catch (err) {
+          const message = err?.code === "auth/too-many-requests" ? t('verifyTooManyMsg') : t('verifyFailMsg');
+          showPopup({ type: "error", title: t('verifyTitle'), message, confirmText: t('popupCloseBtn') });
+        }
+      },
+    });
+  };
+
   const handleCheckout = async () => {
     if (!auth.currentUser) {
       router.push("/login");
@@ -90,13 +112,22 @@ export default function Cart() {
     // Free passes are created active and never reach the cart, so everything here is paid.
     setIsPaying(true);
     try {
-      const response = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
-        body: JSON.stringify({ items: items.map(item => ({ id: item.id })) }),
-      });
-      const data = await response.json().catch(() => ({}));
+      const startCheckout = async (refreshToken = false) => {
+        const response = await fetch("/api/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser.getIdToken(refreshToken)}` },
+          body: JSON.stringify({ items: items.map(item => ({ id: item.id })) }),
+        });
+        return response.json().catch(() => ({}));
+      };
+      let data = await startCheckout();
+      if (data.error === "emailUnverified") {
+        // The user may have clicked the link since signing in: refresh the login and try once more.
+        await auth.currentUser.reload();
+        if (auth.currentUser.emailVerified) data = await startCheckout(true);
+      }
       if (data.url) { window.location.href = data.url; return; }
+      if (data.error === "emailUnverified") { setIsPaying(false); askToVerify(); return; }
       const message = { salesPaused: t('errSalesPaused'), purchaseLimit: t('errPurchaseLimit') }[data.error] || t('errCheckout');
       showPopup({ type: "error", title: t('popupChkErrTitle'), message, confirmText: t('popupCloseBtn') });
     } catch {
