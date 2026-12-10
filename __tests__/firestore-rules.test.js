@@ -41,7 +41,10 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(setDoc(doc(db("new"), "users", "new"), { uid: "new", role: "superadmin", email: "new@example.com", displayName: "New User", createdAt: new Date().toISOString() }));
     await assertSucceeds(setDoc(doc(db("new"), "users", "new"), { uid: "new", role: "user", email: "new@example.com", displayName: "New User", createdAt: new Date().toISOString() }));
     await assertSucceeds(updateDoc(doc(db("owner"), "users", "owner"), { displayName: "Updated Name" }));
-    await assertSucceeds(updateDoc(doc(db("root"), "users", "owner"), { role: "ambassador" }));
+    // Role changes go through the audited /api/admin/changes, even for a superadmin (audit 4.1).
+    await assertFails(updateDoc(doc(db("root"), "users", "owner"), { role: "ambassador" }));
+    await assertFails(updateDoc(doc(db("root"), "users", "owner"), { applicationStatus: "approved" }));
+    await assertSucceeds(updateDoc(doc(db("root"), "users", "owner"), { displayName: "Fixed Name" }));
   });
   it("validates new profiles: sign-in email, known fields only, bounded sizes (audit F8)", async () => {
     const profile = { uid: "new", role: "user", email: "new@example.com", displayName: "New User", createdAt: new Date().toISOString() };
@@ -71,33 +74,27 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(deleteDoc(doc(db("owner"), "tickets", "paid")));
     await assertSucceeds(deleteDoc(doc(db("owner"), "tickets", "pending")));
   });
-  it("keeps ticket writes away from scanners (check-in goes through the API) and limits admins to status/checkInTime", async () => {
-    await assertFails(updateDoc(doc(db("scanner"), "tickets", "paid"), { status: "used", checkInTime: new Date().toISOString() }));
-    await assertFails(updateDoc(doc(db("scanner"), "tickets", "paid"), { status: "active" }));
-    await assertSucceeds(updateDoc(doc(db("admin"), "tickets", "paid"), { status: "used", checkInTime: new Date().toISOString() }));
-    await assertFails(updateDoc(doc(db("admin"), "tickets", "paid"), { roomId: "room-a" }));
-    await assertFails(updateDoc(doc(db("admin"), "tickets", "paid"), { price: 0 }));
-  });
-  it("lets staff only switch paid passes between active and used, never mark an unpaid pass as paid (audit F7)", async () => {
-    for (const uid of ["admin", "root"]) {
+  it("lets no browser write a ticket: staff edits go through the audited API (audit F7, 4.1)", async () => {
+    const edits = [
+      { status: "used", checkInTime: new Date().toISOString() }, { status: "active" }, { status: "pending" },
+      { passType: "Performers Pass", price: 90, commission: 5 }, { roomId: "room-a" }, { price: 0 }, { userId: "other" },
+    ];
+    for (const uid of ["scanner", "admin", "root"]) {
+      for (const data of edits) await assertFails(updateDoc(doc(db(uid), "tickets", "paid"), data));
       await assertFails(updateDoc(doc(db(uid), "tickets", "pending"), { status: "active" }));
-      await assertFails(updateDoc(doc(db(uid), "tickets", "paid"), { status: "refunded" }));
-      await assertFails(updateDoc(doc(db(uid), "tickets", "paid"), { status: "pending" }));
+      await assertFails(deleteDoc(doc(db(uid), "tickets", "paid")));
     }
-    await assertSucceeds(updateDoc(doc(db("admin"), "tickets", "paid"), { status: "used" }));
-    await assertSucceeds(updateDoc(doc(db("root"), "tickets", "paid"), { status: "active" }));
   });
-  it("keeps API-owned ticket fields away from superadmin client writes (audit F7)", async () => {
-    for (const data of [{ roomId: "room-a" }, { accommodation: "Detelina" }, { accommodationPrice: 0 }, { days: 1 }, { userName: "SOMEONE ELSE" }, { nameChangeFees: 0 }, { userId: "other" }, { ticketID: "FORGED" }, { ambassadorId: "amb" }]) {
-      await assertFails(updateDoc(doc(db("root"), "tickets", "paid"), data));
+  it("keeps the audit log readable by superadmins only and writable by no browser (audit 4.1)", async () => {
+    await env.withSecurityRulesDisabled(async context => setDoc(doc(context.firestore(), "audit_log", "entry"), { action: "user.role", actor: { uid: "root" } }));
+    await assertSucceeds(getDoc(doc(db("root"), "audit_log", "entry")));
+    await assertSucceeds(getDocs(collection(db("root"), "audit_log")));
+    for (const uid of ["owner", "amb", "scanner", "admin"]) await assertFails(getDoc(doc(db(uid), "audit_log", "entry")));
+    for (const uid of ["owner", "admin", "root"]) {
+      await assertFails(setDoc(doc(db(uid), "audit_log", "forged"), { action: "user.role" }));
+      await assertFails(updateDoc(doc(db(uid), "audit_log", "entry"), { action: "nothing" }));
+      await assertFails(deleteDoc(doc(db(uid), "audit_log", "entry")));
     }
-    // The admin dashboard's pass-type correction (lib/ticket-edit.js passTypeChange) still works.
-    await assertSucceeds(updateDoc(doc(db("root"), "tickets", "paid"), { passType: "Performers Pass", price: 90, commission: 5 }));
-  });
-  it("refuses to delete a pass that still holds a bed", async () => {
-    await env.withSecurityRulesDisabled(async context => setDoc(doc(context.firestore(), "tickets", "roomed"), { ...ticket, roomId: "room-a" }));
-    await assertFails(deleteDoc(doc(db("root"), "tickets", "roomed")));
-    await assertSucceeds(deleteDoc(doc(db("root"), "tickets", "paid")));
   });
   it("protects room capacity, internal guards, hotel financials and system settings", async () => {
     await assertSucceeds(getDoc(doc(db("amb"), "rooms", "room-a")));
@@ -160,10 +157,11 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(getDoc(doc(db("amb"), "ambassador_requests", "owner")));
     await assertFails(updateDoc(doc(db("owner"), "ambassador_requests", "owner"), { status: "approved" }));
     await assertFails(setDoc(doc(db("owner"), "ambassador_requests", "owner"), application));
-    // The inbox approval: the request and the user's role change together.
+    // The decision goes through the audited /api/admin/applications; the inbox may still add replies.
     await assertSucceeds(getDocs(collection(db("root"), "ambassador_requests")));
-    await assertSucceeds(updateDoc(doc(db("root"), "ambassador_requests", "owner"), { status: "approved", adminReplies: [{ text: "Welcome", repliedAt: new Date().toISOString() }] }));
-    await assertSucceeds(updateDoc(doc(db("root"), "users", "owner"), { role: "ambassador", applicationStatus: "approved", ambassadorDisplayName: "Test Dancer" }));
+    await assertFails(updateDoc(doc(db("root"), "ambassador_requests", "owner"), { status: "approved" }));
+    await assertFails(updateDoc(doc(db("root"), "users", "owner"), { role: "ambassador", applicationStatus: "approved", ambassadorDisplayName: "Test Dancer" }));
+    await assertSucceeds(updateDoc(doc(db("root"), "ambassador_requests", "owner"), { adminReplies: [{ text: "Welcome", repliedAt: new Date().toISOString() }], repliedAt: new Date().toISOString() }));
     await assertSucceeds(deleteDoc(doc(db("root"), "ambassador_requests", "owner")));
   });
 });

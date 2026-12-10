@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { auth, db } from "@/lib/firebase";
-import { collection, doc, getDoc, onSnapshot, query, where, writeBatch } from "firebase/firestore";
-import { getActiveFestivalYear } from "@/lib/utils";
+import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
+import { devClock, getActiveFestivalYear } from "@/lib/utils";
+import { roomRequest } from "@/lib/room-client";
 import { generateYearOptions } from "@/lib/constants";
 import CustomDropdown from "@/components/CustomDropdown";
 import { useRouter } from "@/routing";
@@ -194,15 +195,15 @@ export default function AdminDashboard() {
       if (!history[historyIndex] || Object.keys(history[historyIndex]).length === 0) return;
       setSaving(true);
       try {
-         // All staged edits land together or not at all.
-         const batch = writeBatch(db);
-         for (const staged of Object.values(history[historyIndex])) {
-            const { _meta, _deleted, isNew, ...updates } = staged;
-            const ref = doc(db, _meta.collection, _meta.id);
-            if (_deleted) batch.delete(ref);
-            else if (Object.keys(updates).length > 0) batch.set(ref, updates, { merge: true });
-         }
-         await batch.commit();
+         // The server checks every edit, applies them together (or none) and records each in the audit log.
+         // Only the choices travel: the server recomputes prices and commissions itself.
+         const changes = Object.values(history[historyIndex]).map(({ _meta, _deleted, role, status, passType }) => {
+            if (_meta.collection === "users") return role === undefined ? null : { collection: "users", id: _meta.id, role };
+            if (_deleted) return { collection: "tickets", id: _meta.id, deleted: true };
+            const change = { collection: "tickets", id: _meta.id, ...(status !== undefined && { status }), ...(passType !== undefined && { passType }) };
+            return Object.keys(change).length > 2 ? change : null;
+         }).filter(Boolean);
+         if (changes.length) await roomRequest("/api/admin/changes", { changes, ...devClock() });
          setHistory([{}]); setHistoryIndex(0); showPopup({ type: "success", title: t('popupSaveTitle'), message: t('popupSaveMsg'), confirmText: t('btnDone') });
       } catch (err) {
          console.error(err); showPopup({ type: "error", title: t('popupErrTitle'), message: t('popupErrMsg') });

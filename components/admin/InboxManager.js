@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { db, auth } from "@/lib/firebase"; // <-- IMPORT AUTH FOR SECURITY TOKEN
-import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc, writeBatch } from "firebase/firestore";
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { roomRequest } from "@/lib/room-client";
 import { usePopup } from "@/components/PopupProvider";
 import Button from "@/components/Button";
 import { Trash2, Search, ArrowLeft, Send, CornerUpLeft, Mail, Loader2, X, CheckSquare, CheckCircle2, XCircle, Phone } from "lucide-react";
@@ -217,10 +218,8 @@ export default function InboxManager({ requests = [] }) {
        type: "info", title: t('apprTitle'), message: t('apprMsg', { name: req.name }), confirmText: t('btnApproveYes'), cancelText: t('btnCancel'),
        onConfirm: async () => {
           try {
-             const batch = writeBatch(db);
-             batch.update(doc(db, "users", req.userId), { role: "ambassador", applicationStatus: "approved", ambassadorDisplayName: req.name });
-             batch.update(doc(db, "ambassador_requests", req.id), { status: "approved" });
-             await batch.commit();
+             // The server sets the role and the application together and records it in the audit log.
+             await roomRequest("/api/admin/applications", { requestId: req.id, decision: "approve" });
              if (selectedItem?.id === req.id) setSelectedId(null);
              showPopup({ type: "success", title: t('apprSuccessTitle'), message: t('apprSuccessMsg', { name: req.name }) });
           } catch (err) {
@@ -236,10 +235,7 @@ export default function InboxManager({ requests = [] }) {
        type: "danger", title: t('rejTitle'), message: t('rejMsg', { name: req.name }), confirmText: t('btnDeclineYes'), cancelText: t('btnCancel'),
        onConfirm: async () => {
           try {
-             const batch = writeBatch(db);
-             batch.update(doc(db, "users", req.userId), { applicationStatus: "rejected" });
-             batch.update(doc(db, "ambassador_requests", req.id), { status: "declined" });
-             await batch.commit();
+             await roomRequest("/api/admin/applications", { requestId: req.id, decision: "reject" });
              if (selectedItem?.id === req.id) setSelectedId(null);
           } catch (err) { showPopup({ type: "error", title: t('apprFailTitle'), message: t('rejFailMsg') }); }
        }

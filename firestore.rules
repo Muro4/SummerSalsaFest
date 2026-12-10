@@ -32,9 +32,10 @@ service cloud.firestore {
         && optionalText(request.resource.data, 'displayName', 150)
         && optionalText(request.resource.data, 'createdAt', 40);
 
-      // Only SuperAdmins can change roles. Users can only update safe profile fields;
+      // Roles and application decisions change only through the audited admin API
+      // (/api/admin/changes, /api/admin/applications). Users can only update safe profile fields;
       // guest dancers (and superadmins on that dashboard) may also set their public name.
-      allow update: if isSuperAdmin()
+      allow update: if (isSuperAdmin() && !changed().hasAny(['role', 'applicationStatus']))
         || (isOwner(userId)
           && changed().hasOnly(['displayName', 'applicationNotified', 'phone', 'country', 'ambassadorDisplayName'])
           && (!changed().hasAny(['ambassadorDisplayName']) || resource.data.role in ['ambassador', 'superadmin'])
@@ -48,39 +49,19 @@ service cloud.firestore {
     }
 
     // 2. TICKETS: Block Free Tickets & Data Tampering
-    // Fields owned by the API routes: room allocation and prices (/api/rooms/manage, /api/tickets/edit),
-    // name changes and their fees (/api/tickets/name), ownership and the QR code.
-    function ticketApiFieldsUnchanged() {
-      return !changed().hasAny([
-        'roomId', 'accommodation', 'days', 'accommodationPrice', 'draftId',
-        'ambassadorId', 'ambassadorName', 'userId', 'ticketID',
-        'userName', 'nameChangeFees', 'nameChanges'
-      ]);
-    }
-    // Staff only switch a paid pass between active and used. Marking an unpaid (pending)
-    // pass as paid, or inventing a status, is never a client write: payment goes through Stripe.
-    function statusChangeAllowed() {
-      return !changed().hasAny(['status'])
-        || (resource.data.status in ['active', 'used'] && request.resource.data.status in ['active', 'used']);
-    }
-    function ticketHasNoRoom() { return !('roomId' in resource.data) || resource.data.roomId == null; }
-
     match /tickets/{ticketId} {
       // Ambassadors see only the passes they registered (userId == their uid).
       // Scanners look passes up by code at the door; check-in itself goes through the API.
       allow read: if isOwner(resource.data.userId) || isAdmin() || isScanner();
       allow create: if false; // Strictly backend-only
 
-      // Owners can NEVER update a ticket. Admins can only update check-in status;
-      // superadmins can also correct the pass type and its price, but not API-owned fields.
-      allow update: if statusChangeAllowed() && (
-        (isSuperAdmin() && ticketApiFieldsUnchanged())
-        || (isAdmin() && changed().hasOnly(['status', 'checkInTime'])));
+      // Every ticket change goes through an API route: check-in (/api/tickets/checkin), staff edits
+      // of status, pass type and deletion (/api/admin/changes, which checks them and writes the
+      // audit log), rooms, names and emails. No browser writes a ticket directly.
+      allow update: if false;
 
-      // Users can only delete a ticket if it is 'pending' (abandoned cart). A pass that holds a bed
-      // must be released in the Rooms tab first, or the room would keep a guest without a ticket.
-      allow delete: if (isSuperAdmin() && ticketHasNoRoom())
-        || (isOwner(resource.data.userId) && resource.data.status == 'pending');
+      // Users can only delete their own unpaid ticket (an abandoned cart).
+      allow delete: if isOwner(resource.data.userId) && resource.data.status == 'pending';
     }
 
     // Guest-dancer applications: written by the applicant, decided by a superadmin.
@@ -96,7 +77,15 @@ service cloud.firestore {
         && requiredText(request.resource.data, 'pitch', 1, 2000)
         && requiredText(request.resource.data, 'mainStyle', 1, 50)
         && optionalText(request.resource.data, 'createdAt', 40);
-      allow update, delete: if isSuperAdmin();
+      // Superadmins add replies here; the decision itself goes through /api/admin/applications.
+      allow update: if isSuperAdmin() && !changed().hasAny(['status', 'decidedAt', 'decidedBy']);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Who changed roles, applications and tickets, and how. Written only by the admin API routes.
+    match /audit_log/{entryId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
     }
 
     // 3. SETTINGS & PUBLIC DATA

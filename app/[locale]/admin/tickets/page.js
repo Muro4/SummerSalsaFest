@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { auth, db } from "@/lib/firebase";
-import { collection, doc, getDoc, onSnapshot, query, where, writeBatch } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
 import { useRouter } from "@/routing";
 import { generateYearOptions } from "@/lib/constants";
 import { getActiveFestivalYear } from "@/lib/utils";
+import { roomRequest } from "@/lib/room-client";
 import Navbar from "@/components/Navbar";
 import CustomDropdown from "@/components/CustomDropdown";
 import Button from "@/components/Button";
@@ -195,11 +196,9 @@ export default function AdminTicketsReadOnly() {
   const saveChanges = async () => {
     setSaving(true);
     try {
-      const batch = writeBatch(db);
-      Object.entries(stagedChanges).forEach(([ticketId, newStatus]) => {
-        batch.update(doc(db, "tickets", ticketId), { status: newStatus });
-      });
-      await batch.commit();
+      // Checked and audit-logged on the server; all changes are saved together or not at all.
+      const changes = Object.entries(stagedChanges).map(([id, status]) => ({ collection: "tickets", id, status }));
+      if (changes.length) await roomRequest("/api/admin/changes", { changes });
       discardChanges();
       showPopup({ type: "success", title: tr("okTitle"), message: tr("okMsg"), confirmText: tr("btnDone") });
     } catch (err) {
