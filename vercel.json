@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/tickets/sweep", "schedule": "0 3 * * *" },
+    { "path": "/api/rooms/sweep", "schedule": "15 3 * * *" },
+    { "path": "/api/security/digest", "schedule": "0 6 * * *" }
+  ]
+}

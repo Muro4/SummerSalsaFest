@@ -109,6 +109,9 @@ service cloud.firestore {
     match /ticket_email_guards/{id} { allow read, write: if false; }
     match /ticket_email_quotas/{id} { allow read, write: if false; }
     match /contact_guards/{id} { allow read, write: if false; }
+    // Security monitoring counters and digest records (lib/monitoring.js), read through the API only.
+    match /security_stats/{id} { allow read, write: if false; }
+    match /security_digests/{id} { allow read, write: if false; }
 
     // 5. MISC
     match /contact_messages/{msgId} {

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { auth, db } from "@/lib/firebase";
+import { appCheckHeaders, auth, db } from "@/lib/firebase";
 import { doc, getDoc, collection, query, where, onSnapshot } from "firebase/firestore";
 import { useRouter } from "next/navigation"; 
 import Navbar from "@/components/Navbar";
@@ -98,7 +98,8 @@ export default function AmbassadorDashboard() {
             method: 'POST',
             headers: {
                'Content-Type': 'application/json',
-               'Authorization': `Bearer ${token}`
+               'Authorization': `Bearer ${token}`,
+               ...(await appCheckHeaders())
             },
             body: JSON.stringify({
                isGuest: false,

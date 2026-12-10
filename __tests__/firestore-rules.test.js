@@ -100,7 +100,7 @@ suite("Firestore authorization (real emulator)", () => {
     await assertSucceeds(getDoc(doc(db("amb"), "rooms", "room-a")));
     await assertFails(getDoc(doc(db("owner"), "rooms", "room-a")));
     await assertFails(updateDoc(doc(db("root"), "rooms", "room-a"), { capacity: 100 }));
-    for (const name of ["room_drafts", "checkout_sessions", "ticket_codes", "login_guards", "ticket_email_guards", "ticket_email_quotas", "contact_guards", "ticket_purchase_guards"]) {
+    for (const name of ["room_drafts", "checkout_sessions", "ticket_codes", "login_guards", "ticket_email_guards", "ticket_email_quotas", "contact_guards", "ticket_purchase_guards", "security_stats", "security_digests"]) {
       await assertFails(setDoc(doc(db("root"), name, "attack"), { status: "completed" }));
     }
     await assertFails(getDoc(doc(db("amb"), "settings", "hotel_deposits")));

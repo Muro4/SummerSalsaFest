@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, requestBody } from "@/lib/room-server";
 import { boundedText, emailAddress } from "@/lib/server-validation";
 import { deleteAt } from "@/lib/retention";
+import { verifyAppCheck } from "@/lib/app-check-server";
 
 const LIMIT = 5;
 const WINDOW_MS = 60 * 60 * 1000;
@@ -18,10 +19,12 @@ const visitorKey = address => {
   return secret ? createHmac("sha256", secret).update(address).digest("hex") : createHash("sha256").update(address).digest("hex");
 };
 
-// Public form: no login needed, so it is throttled per visitor address (stored only as a hash).
+// Public form: no login needed, so it is throttled per visitor address (stored only as a hash)
+// and, once enforced, only accepted from our own site (App Check).
 export async function POST(req) {
   try {
     if (!adminDb) throw new ApiError("unavailable", 503);
+    await verifyAppCheck(req, "/api/contact");
     const body = await requestBody(req);
     const message = {
       name: boundedText(body.name, 150), email: emailAddress(body.email),
@@ -40,5 +43,5 @@ export async function POST(req) {
       tx.create(adminDb.collection("contact_messages").doc(), message);
     });
     return NextResponse.json({ success: true });
-  } catch (error) { return apiError(error); }
+  } catch (error) { return apiError(error, req); }
 }

@@ -29,5 +29,5 @@ export async function GET(req) {
       cursor = page.size === 100 ? page.docs.at(-1) : null;
     } while (cursor);
     return NextResponse.json({ success: true, sweptCount });
-  } catch (error) { return apiError(error); }
+  } catch (error) { return apiError(error, req); }
 }

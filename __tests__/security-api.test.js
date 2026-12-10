@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryFirestore } from "./helpers/memory-firestore";
 
 const state = vi.hoisted(() => ({ db: null, verify: vi.fn(), custom: vi.fn(), mail: vi.fn(), checkout: vi.fn(), event: vi.fn() }));
-vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return state.db; }, adminAuth: { verifyIdToken: state.verify, createCustomToken: state.custom } }));
+vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return state.db; }, adminAuth: { verifyIdToken: state.verify, createCustomToken: state.custom }, adminAppCheck: null }));
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: state.mail }) } }));
 vi.mock("stripe", () => ({ default: class { checkout = { sessions: { create: state.checkout } }; webhooks = { constructEvent: state.event }; } }));
 import { POST as send } from "@/app/api/send-ticket/route";

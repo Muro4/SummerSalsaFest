@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { auth, db } from "@/lib/firebase";
+import { appCheckHeaders, auth, db } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useRouter } from "@/routing";
@@ -106,7 +106,7 @@ export default function TicketPage() {
     try {
       const res = await fetch('/api/tickets/create', {
         method: 'POST',
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser.getIdToken()}`, ...(await appCheckHeaders()) },
         body: JSON.stringify({ tickets: [{ userName: realName, passType: 'Full Pass' }] })
       });
       if (res.ok) return router.push("/cart");

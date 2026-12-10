@@ -56,5 +56,5 @@ export async function POST(req) {
       return { expiresAt, roomId: targetId, accommodation: target?.room.hotelId || "None" };
     });
     return NextResponse.json({ success: true, ...result });
-  } catch (error) { return apiError(error); }
+  } catch (error) { return apiError(error, req); }
 }

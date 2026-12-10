@@ -95,6 +95,6 @@ export async function POST(req) {
     await sessionRef.update({ stripeSessionId: session.id });
     return NextResponse.json({ url: session.url });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, req);
   }
 }

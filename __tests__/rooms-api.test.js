@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryFirestore } from "./helpers/memory-firestore";
 
 const mocked = vi.hoisted(() => ({ db: null, verify: vi.fn() }));
-vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return mocked.db; }, adminAuth: { verifyIdToken: mocked.verify } }));
+vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return mocked.db; }, adminAuth: { verifyIdToken: mocked.verify }, adminAppCheck: null }));
 import { POST as lock } from "@/app/api/rooms/lock/route";
 import { POST as createTickets } from "@/app/api/tickets/create/route";
 import { POST as updateEmail } from "@/app/api/tickets/email/route";

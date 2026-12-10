@@ -193,5 +193,5 @@ export async function POST(req) {
     if (!Object.hasOwn(HANDLERS, body.action)) throw invalid();
     const result = await HANDLERS[body.action](body);
     return NextResponse.json({ success: true, ...result });
-  } catch (error) { return apiError(error); }
+  } catch (error) { return apiError(error, req); }
 }

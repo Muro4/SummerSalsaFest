@@ -74,5 +74,5 @@ export async function POST(req) {
       if (current.exists) tx.update(ref, { emailSentCount: (current.data().emailSentCount || 0) + 1, guestEmail: email, ...(Object.hasOwn(current.data(), "email") ? { email } : {}) });
     });
     return NextResponse.json({ success: true });
-  } catch (error) { return apiError(error); }
+  } catch (error) { return apiError(error, req); }
 }

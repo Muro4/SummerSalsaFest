@@ -24,6 +24,6 @@ export async function POST(req) {
     });
     return NextResponse.json({ success: true, email });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, req);
   }
 }

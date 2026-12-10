@@ -6,11 +6,14 @@ import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, re
 import { GENDERS, STAY_NIGHTS, ambassadorStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
 import { deleteAt } from "@/lib/retention";
+import { verifyAppCheck } from "@/lib/app-check-server";
 import { LIMITED_STATUSES, PASS_TYPES, PUBLIC_PASSES, PURCHASE_LIMIT, commissionFor } from "@/lib/passes";
 
 
 export async function POST(req) {
   try {
+    // Any signed-in account can create passes, so scripted accounts are kept out with App Check.
+    await verifyAppCheck(req, "/api/tickets/create");
     const actor = await authenticate(req);
 
     const { tickets, isAmbassadorRegistration } = await requestBody(req);
@@ -165,6 +168,6 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true, tickets: result });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, req);
   }
 }

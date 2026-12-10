@@ -1,9 +1,23 @@
 // Optimistic transaction harness: enforces read-before-write and retries on
 // document/query version conflicts. It does not replace an emulator integration test.
+// set(..., { merge: true }) merges maps deeply and applies FieldValue.increment, like Firestore.
+const isIncrement = value => value?.constructor?.name === "NumericIncrementTransform";
+const isMap = value => value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date) && !isIncrement(value);
+function mergeDeep(target = {}, source) {
+  const result = { ...target };
+  for (const [key, value] of Object.entries(source)) {
+    if (isIncrement(value)) result[key] = (typeof result[key] === "number" ? result[key] : 0) + value.operand;
+    else if (isMap(value)) result[key] = mergeDeep(isMap(result[key]) ? result[key] : {}, value);
+    else result[key] = value;
+  }
+  return result;
+}
+
 export class MemoryFirestore {
   constructor() { this.reset(); }
   reset() { this.records = new Map(); this.versions = new Map(); this.serial = 0; this.conflicts = 0; this.beforeCommit = null; }
   collection(name) { return new Query(this, name); }
+  getAll(...refs) { return Promise.all(refs.map(ref => ref.get())); }
   batch() {
     const writes = [];
     return {
@@ -19,6 +33,7 @@ export class MemoryFirestore {
   }
   write(ref, value, mode) {
     if (mode === "delete") this.records.delete(ref.path);
+    else if (mode === "merge") this.records.set(ref.path, structuredClone(mergeDeep(this.records.get(ref.path), value)));
     else this.records.set(ref.path, structuredClone(mode === "update" ? { ...this.records.get(ref.path), ...value } : value));
     this.versions.set(ref.path, (this.versions.get(ref.path) || 0) + 1);
     const collection = ref.path.split("/")[0];
@@ -57,9 +72,10 @@ class Query {
     const path = this.name + "/" + (id || "auto-" + ++db.serial);
     const ref = { path, id: path.split("/")[1] };
     ref.get = async () => db.snapshot(ref);
-    ref.set = async (value, options) => db.write(ref, value, options?.merge ? "update" : "set");
+    ref.set = async (value, options) => db.write(ref, value, options?.merge ? "merge" : "set");
     ref.create = async value => { if (db.records.has(path)) throw new Error("Already exists"); db.write(ref, value, "set"); };
     ref.update = async value => db.write(ref, value, "update");
+    ref.delete = async () => db.write(ref, null, "delete");
     return ref;
   }
   where(field, operator, value) {

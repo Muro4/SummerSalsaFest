@@ -84,6 +84,6 @@ export async function POST(req) {
 
   } catch (error) {
     console.error("❌ Google Wallet Error:", error.message);
-    return apiError(error);
+    return apiError(error, req);
   }
 }

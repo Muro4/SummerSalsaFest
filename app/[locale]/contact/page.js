@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import Button from "@/components/Button";
 import { Mail, Phone, Send, CheckCircle, ShieldCheck, Facebook, Instagram, Youtube, ArrowUpRight, AlertCircle } from "lucide-react";
 import { useTranslations } from 'next-intl';
+import { appCheckHeaders } from "@/lib/firebase";
 
 const CARD = "bg-white rounded-[2rem] sm:rounded-[2.5rem] ring-1 ring-slate-900/5 shadow-[0_30px_70px_-40px_rgba(15,23,42,0.35)]";
 const LABEL = "block text-xs font-bold uppercase tracking-[0.12em] text-slate-600";
@@ -107,7 +108,7 @@ export default function ContactPage() {
       // Public endpoint: no login needed, throttled per visitor on the server.
       const response = await fetch("/api/contact", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await appCheckHeaders()) },
         body: JSON.stringify({
           name: formData.name.trim(),
           email: formData.email.trim(),

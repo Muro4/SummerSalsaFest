@@ -25,6 +25,6 @@ export async function GET(req) {
     }
     return NextResponse.json({ success: true, deleted: stale.length });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, req);
   }
 }

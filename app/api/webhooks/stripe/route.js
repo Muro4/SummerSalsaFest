@@ -121,6 +121,6 @@ export async function POST(req) {
     
     return NextResponse.json({ received: true });
   } catch (error) { 
-    return apiError(error); 
+    return apiError(error, req); 
   }
 }

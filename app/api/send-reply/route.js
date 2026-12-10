@@ -19,5 +19,5 @@ export async function POST(req) {
       html: `<p>Hi <strong>${escapeHtml(name)}</strong>,</p><p style="white-space:pre-wrap">${escapeHtml(reply)}</p><p>Summer Salsa Fest</p><hr><blockquote style="white-space:pre-wrap">${escapeHtml(original)}</blockquote>`,
     });
     return NextResponse.json({ success: true });
-  } catch (error) { return apiError(error); }
+  } catch (error) { return apiError(error, req); }
 }

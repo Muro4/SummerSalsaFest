@@ -36,6 +36,10 @@ describe("security headers", () => {
     expect(directive(policy, "script-src")).toEqual(expect.arrayContaining(["https://www.googletagmanager.com", "https://apis.google.com"]));
     expect(directive(policy, "connect-src")).toEqual(expect.arrayContaining(["https://firestore.googleapis.com", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com"]));
     expect(directive(policy, "img-src")).toEqual(expect.arrayContaining(["data:", "blob:", "https://cdn.jsdelivr.net", "https://www.gstatic.com"]));
+    // App Check: reCAPTCHA Enterprise and the token exchange (audit 4.2).
+    expect(directive(policy, "script-src")).toEqual(expect.arrayContaining(["https://www.google.com/recaptcha/", "https://www.gstatic.com/recaptcha/"]));
+    expect(directive(policy, "connect-src")).toContain("https://content-firebaseappcheck.googleapis.com");
+    expect(directive(policy, "frame-src")).toContain("https://recaptcha.google.com");
     expect(directive(policy, "object-src")).toEqual(["'none'"]);
     expect(directive(policy, "frame-ancestors")).toEqual(["'none'"]);
     expect(directive(policy, "base-uri")).toEqual(["'self'"]);
@@ -60,7 +64,10 @@ describe("CSP report endpoint", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const reports = Array.from({ length: 50 }, () => ({ type: "csp-violation", body: { documentURL: "https://site.example/", blockedURL: "inline", effectiveDirective: "script-src-elem" } }));
     expect((await post(JSON.stringify(reports))).status).toBe(204);
-    expect(warn).toHaveBeenCalledTimes(10);
+    expect(warn.mock.calls.filter(([line]) => line.startsWith("CSP violation:"))).toHaveLength(10);
+    // Plus one monitoring event for the whole report (audit 4.3).
+    const events = warn.mock.calls.map(([line]) => line).filter(line => line.startsWith("{")).map(line => JSON.parse(line));
+    expect(events).toMatchObject([{ type: "security_event", route: "/api/csp-report", status: "report", code: "script-src-elem" }]);
   });
 
   it("ignores malformed bodies and refuses oversized ones", async () => {

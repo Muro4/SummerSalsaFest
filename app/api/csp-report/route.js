@@ -1,6 +1,8 @@
 // Receives Content-Security-Policy violation reports from browsers (see lib/security-headers.mjs)
 // and writes one short line per violation to the function logs. Public by design: browsers send
 // these without credentials. Nothing is stored, bodies are capped, and only a few fields are logged.
+import { recordSecurityEvent } from "@/lib/monitoring";
+
 const MAX_BODY = 16 * 1024;
 const MAX_REPORTS = 10;
 
@@ -23,6 +25,11 @@ export async function POST(req) {
       const blocked = report.blockedURL || report["blocked-uri"] || "";
       const page = report.documentURL || report["document-uri"] || "";
       console.warn(`CSP violation: ${String(directive).slice(0, 40)} blocked ${path(blocked)} on ${path(page)}`);
+    }
+    // One count per report request, by the first violated directive.
+    if (reports.some(Boolean)) {
+      const first = reports.find(Boolean);
+      recordSecurityEvent({ route: "/api/csp-report", status: "report", code: String(first.effectiveDirective || first["effective-directive"] || first["violated-directive"] || "unknown").split(" ")[0] });
     }
   } catch {
     // Malformed reports are ignored.
