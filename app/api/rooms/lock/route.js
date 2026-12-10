@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
+import { deleteAt } from "@/lib/retention";
 import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, roomState, roomUpdate } from "@/lib/rooms";
 
 export async function POST(req) {
@@ -50,7 +51,7 @@ export async function POST(req) {
       for (const { ref, room, state } of states.values()) tx.update(ref, roomUpdate(room, state));
       drafts.forEach((snap, index) => {
         if (snap.data()?.state === "finalized") return; // Closing a successful draft cannot evict a ticket.
-        tx.set(refs[index], { ownerId: actor.uid, draftId: draftIds[index], roomId: targetId, state: targetId ? "held" : "released", expiresAt, updatedAt: now });
+        tx.set(refs[index], { ownerId: actor.uid, draftId: draftIds[index], roomId: targetId, state: targetId ? "held" : "released", expiresAt, updatedAt: now, deleteAt: deleteAt("roomDraft", now) });
       });
       return { expiresAt, roomId: targetId, accommodation: target?.room.hotelId || "None" };
     });

@@ -5,6 +5,7 @@ import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { GENDERS, STAY_NIGHTS, ambassadorStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
+import { deleteAt } from "@/lib/retention";
 import { LIMITED_STATUSES, PASS_TYPES, PUBLIC_PASSES, PURCHASE_LIMIT, commissionFor } from "@/lib/passes";
 
 
@@ -153,10 +154,12 @@ export async function POST(req) {
             ticketId: item.ticketRef.id,
             expiresAt: null,
             updatedAt: now,
+            // The ticket document (draft_<key>) already prevents a duplicate registration after this is gone.
+            deleteAt: deleteAt("roomDraft", now),
           });
         }
       });
-      if (guard) tx.set(guard, { updatedAt: now });
+      if (guard) tx.set(guard, { updatedAt: now, deleteAt: deleteAt("purchaseGuard", now) });
       return prepared.map((item, index) => ({ ...documents[index], id: item.ticketRef.id }));
     });
 

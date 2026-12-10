@@ -287,3 +287,51 @@ it("contact accepts logged-out visitors, validates input and throttles per addre
   expect((await from("2.2.2.2")).status).toBe(200);
   expect((await state.db.collection("contact_messages").get()).size).toBe(6);
 });
+
+describe("data retention: bookkeeping documents expire, payment records do not", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const days = value => Math.round((value.getTime() - Date.now()) / DAY);
+  const docs = async name => (await state.db.collection(name).get()).docs.map(d => d.data());
+
+  it("stores contact visitors as a keyed hash that expires", async () => {
+    const { createHash, createHmac } = await import("node:crypto");
+    vi.stubEnv("IP_HASH_SECRET", "test-ip-secret");
+    const body = { name: "User", email: "user@example.com", category: "Tickets", subject: "Question", message: "A question" };
+    expect((await contact(request(body, null, { "x-forwarded-for": "3.3.3.3" }))).status).toBe(200);
+    const ids = (await state.db.collection("contact_guards").get()).docs.map(d => d.id);
+    expect(ids).toEqual([createHmac("sha256", "test-ip-secret").update("3.3.3.3").digest("hex")]);
+    expect(ids[0]).not.toBe(createHash("sha256").update("3.3.3.3").digest("hex"));
+    expect(days((await docs("contact_guards"))[0].deleteAt)).toBe(2);
+  });
+
+  it("expires the ticket email cooldown and quota", async () => {
+    await seed("tickets", "ticket", { ...pass(), status: "active" });
+    expect((await send(request(mailBody))).status).toBe(200);
+    expect(days((await read("ticket_email_guards", "ticket")).deleteAt)).toBe(2);
+    const [quota] = await docs("ticket_email_quotas");
+    expect(days(quota.deleteAt)).toBe(2);
+    expect(quota.expiresAt).toBeUndefined();
+  });
+
+  it("expires unpaid checkouts but keeps paid ones as payment records", async () => {
+    expect((await checkout(request({ items: [{ id: "ticket" }] }))).status).toBe(200);
+    const sessionId = (await read("tickets", "ticket")).pendingCheckoutId;
+    expect(days((await read("checkout_sessions", sessionId)).deleteAt)).toBe(30);
+    const amount = calculateFinalPrice("Full Pass", true) * 100;
+    state.event.mockReturnValue({ id: "evt_paid", type: "checkout.session.completed", data: { object: { id: "cs_test", payment_status: "paid", amount_total: amount, currency: "eur", metadata: { checkoutSessionId: sessionId } } } });
+    expect((await webhook(request({}))).status).toBe(200);
+    const paid = await read("checkout_sessions", sessionId);
+    expect(paid.status).toBe("completed");
+    expect(paid.deleteAt).toBeNull();
+  });
+
+  it("logs failed payments without the customer's personal data", async () => {
+    await seed("checkout_sessions", "session", { userId: "owner", ticketIds: ["ticket"], status: "pending", stripeSessionId: "cs_test", amountTotal: 200, currency: "eur" });
+    state.event.mockReturnValue({ id: "evt_bad", type: "checkout.session.completed", data: { object: { id: "cs_test", payment_status: "paid", amount_total: 100, currency: "eur", customer_details: { name: "Jane Doe", email: "jane@example.com", address: { line1: "Street 1" } }, metadata: { checkoutSessionId: "session" } } } });
+    expect((await webhook(request({}))).status).toBe(200);
+    const [entry] = await docs("failed_payments_review");
+    expect(entry).toMatchObject({ error: "paymentMismatch", checkoutSessionId: "session", stripeSessionId: "cs_test", amount: 100, currency: "eur", stripeEventId: "evt_bad" });
+    expect(JSON.stringify(entry)).not.toMatch(/jane|Jane|Street/);
+    expect(entry.rawEventData).toBeUndefined();
+  });
+});

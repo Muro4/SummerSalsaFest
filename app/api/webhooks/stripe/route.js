@@ -94,7 +94,8 @@ export async function POST(req) {
             }
           }
           
-          tx.update(ref, { status: "completed", completedAt: timestamp, stripeEventId: event.id });
+          // A paid checkout is a payment record: clear deleteAt so the retention policy keeps it.
+          tx.update(ref, { status: "completed", completedAt: timestamp, stripeEventId: event.id, deleteAt: null });
         });
     } catch (txError) {
         // PHASE 1 FIX: Catch and Log Silent Webhook Failures
@@ -104,8 +105,12 @@ export async function POST(req) {
                 checkoutSessionId: id,
                 stripeSessionId: session.id,
                 amount: session.amount_total,
+                currency: session.currency || null,
+                paymentStatus: session.payment_status || null,
+                stripeEventId: event.id,
+                eventType: event.type,
                 timestamp: new Date().toISOString(),
-                rawEventData: JSON.parse(JSON.stringify(event))
+                // Only identifiers: the full event (customer name, email, address) stays in the Stripe Dashboard.
             });
             
             // Return 200 so Stripe doesn't infinitely retry a logical error (like an already finalized cart)

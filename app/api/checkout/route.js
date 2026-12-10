@@ -5,6 +5,7 @@ import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib
 import { calculateFinalPrice, isSalesOpen } from "@/lib/pricing";
 import { getActiveFestivalYear } from "@/lib/utils";
 import { PUBLIC_PASSES, PURCHASE_LIMIT } from "@/lib/passes";
+import { deleteAt } from "@/lib/retention";
 
 export async function POST(req) {
   try {
@@ -64,7 +65,7 @@ export async function POST(req) {
       const lockedPrices = records.map(t => ({ id: t.id, price: t.price }));
 
       const createdAt = new Date().toISOString();
-      tx.set(sessionRef, { userId: actor.uid, ticketIds: ids, lockedPrices, amountTotal, currency: "eur", status: "pending", createdAt });
+      tx.set(sessionRef, { userId: actor.uid, ticketIds: ids, lockedPrices, amountTotal, currency: "eur", status: "pending", createdAt, deleteAt: deleteAt("checkoutSession") });
       // A retried checkout supersedes the earlier session, so only the latest one may expire these tickets.
       for (const snapshot of snapshots) tx.update(snapshot.ref, { pendingCheckoutId: sessionRef.id, pendingCheckoutAt: createdAt });
 

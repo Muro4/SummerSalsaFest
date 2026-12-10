@@ -414,3 +414,24 @@ describe("one ambassador cannot hold every bed", () => {
     expect((await reserve("admin", "draft-new")).status).toBe(200);
   });
 });
+
+describe("data retention for bed holds and registrations", () => {
+  const days = value => Math.round((value.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+  it("expires held, released and finalized drafts a week later", async () => {
+    expect((await reserve()).status).toBe(200);
+    expect(days((await read("room_drafts", draftKey("amb-a", "draft-a"))).deleteAt)).toBe(7);
+    expect((await finalize()).status).toBe(200);
+    const finalized = await read("room_drafts", draftKey("amb-a", "draft-a"));
+    expect(finalized.state).toBe("finalized");
+    expect(days(finalized.deleteAt)).toBe(7);
+  });
+  it("expires the per-festival purchase guard after the festival", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-15T12:00:00Z")); // inside the sales window
+    try {
+      expect((await createTickets(req({ tickets: [{ userName: "Public Guest", passType: "Full Pass" }] }, "attendee"))).status).toBe(200);
+      const [guard] = (await mocked.db.collection("ticket_purchase_guards").get()).docs.map(d => d.data());
+      expect(days(guard.deleteAt)).toBe(400);
+    } finally { vi.useRealTimers(); }
+  });
+});

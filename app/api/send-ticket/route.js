@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib/room-server";
 import { emailAddress, escapeHtml } from "@/lib/server-validation";
+import { deleteAt } from "@/lib/retention";
 
 // This route sends from the festival's own mailbox, so it is bounded three ways:
 // - a pass can be delivered to at most MAX_RECIPIENTS different addresses over its lifetime
@@ -15,7 +16,6 @@ const DAILY_SENDS = { user: 10, scanner: 10, ambassador: 100, admin: 200, supera
 // A real ticket PDF is a single PNG page; about 3 MB of PDF fits in this data URI.
 const MAX_PDF_CHARS = 4_000_000;
 const COOLDOWN_MS = 30_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const lower = value => (typeof value === "string" ? value.trim().toLowerCase() : "");
 
@@ -55,8 +55,8 @@ export async function POST(req) {
       const isNew = !recipients.includes(email);
       if (isNew && !admin && recipients.length >= MAX_RECIPIENTS) throw new ApiError("recipientLimit", 403);
 
-      tx.set(guard, { nextAllowedAt: now + COOLDOWN_MS });
-      tx.set(quota, { uid: actor.uid, day, count: sent + 1, expiresAt: new Date(now + 2 * DAY_MS) });
+      tx.set(guard, { nextAllowedAt: now + COOLDOWN_MS, deleteAt: deleteAt("emailGuard", now) });
+      tx.set(quota, { uid: actor.uid, day, count: sent + 1, deleteAt: deleteAt("emailQuota", now) });
       if (isNew || !Array.isArray(ticket.emailRecipients)) tx.update(ref, { emailRecipients: (isNew ? [...recipients, email] : recipients).slice(-20) });
       return ticket;
     });
