@@ -1,4 +1,5 @@
 import createNextIntlPlugin from 'next-intl/plugin';
+import { securityHeaders } from './lib/security-headers.mjs';
 
 const withNextIntl = createNextIntlPlugin('./i18n.js');
 
@@ -14,18 +15,15 @@ const nextConfig = {
       { protocol: 'https', hostname: 'www.doitinparis.com' },
     ],
   },
-  // 🛡️ SECURITY HEADERS
+  // Security headers, including the Content-Security-Policy: see lib/security-headers.mjs.
   async headers() {
     return [
       {
         source: '/(.*)',
-        headers: [
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          // ✅ FIX: Changed camera=() to camera=(self) to allow scanner access
-          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' }
-        ],
+        headers: securityHeaders({
+          authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+          dev: process.env.NODE_ENV !== 'production',
+        }),
       },
     ]
   },
