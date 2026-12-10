@@ -18,6 +18,13 @@ export default function CookieBanner() {
     }
   }, []);
 
+  // The footer "Cookie settings" link reopens the banner.
+  useEffect(() => {
+    const open = () => setIsVisible(true);
+    window.addEventListener("openCookieSettings", open);
+    return () => window.removeEventListener("openCookieSettings", open);
+  }, []);
+
   const handleAcceptAll = () => {
     localStorage.setItem("ssf_cookie_consent", "all");
     // Wakes up the Analytics component.
@@ -27,8 +34,16 @@ export default function CookieBanner() {
 
   const handleAcceptEssential = () => {
     // Only what the site needs to work (like login sessions).
+    const withdrew = localStorage.getItem("ssf_cookie_consent") === "all";
     localStorage.setItem("ssf_cookie_consent", "essential");
     setIsVisible(false);
+    if (withdrew) {
+      // Analytics was already running: remove its cookies and reload so it stops.
+      document.cookie.split(";").map(c => c.split("=")[0].trim()).filter(name => name === "_ga" || name.startsWith("_ga_")).forEach(name => {
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+      });
+      window.location.reload();
+    }
   };
 
   if (!isVisible) return null;

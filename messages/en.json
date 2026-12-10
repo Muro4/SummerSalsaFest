@@ -647,7 +647,7 @@
             "p": "**Analytics** cookies (Google Analytics) are used only if you choose “Accept all” in the cookie banner. They help us understand how the site is used. We do not use advertising cookies."
           },
           {
-            "p": "To change your choice, clear this site’s data in your browser. The banner will then appear again. More detail is in our [Cookie Policy](/cookies)."
+            "p": "You can change your choice or withdraw consent at any time with the **Cookie settings** link at the bottom of every page. More detail is in our [Cookie Policy](/cookies)."
           }
         ]
       },
@@ -909,7 +909,7 @@
             "p": "The first time you visit, a banner asks you to choose **Accept All** or **Essential Only**. Closing the banner counts as Essential Only. Until you choose, no analytics cookies are set."
           },
           {
-            "p": "To change your choice or withdraw consent, clear this site’s data in your browser settings. The banner will appear again and you can choose anew. You can also block or delete cookies in your browser settings. Withdrawing consent does not affect what happened before."
+            "p": "To change your choice or withdraw consent at any time, use the **Cookie settings** link at the bottom of every page. The banner will appear again and you can choose anew. If you withdraw consent, we remove the analytics cookies we set and stop analytics. You can also block or delete cookies in your browser settings. Withdrawing consent does not affect what happened before."
           },
           {
             "p": "If you block strictly necessary cookies, parts of the site, such as signing in and checkout, may stop working."
@@ -1676,6 +1676,7 @@
   "legalPrivacy": "Privacy Policy",
   "legalTerms": "Terms & Conditions",
   "legalCookies": "Cookie Policy",
+  "cookieSettings": "Cookie settings",
   "contactHeading": "Contact",
   "contactLocation": "Varna, Bulgaria",
   "socialsHeading": "Follow Us",

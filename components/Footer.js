@@ -4,6 +4,7 @@ import Image from "next/image";
 import logoImg from "../assets/logo.png";
 import { useTranslations } from 'next-intl';
 import { NAV_LINKS } from "@/lib/nav";
+import CookieSettingsLink from "@/components/CookieSettingsLink";
 
 const PHONES = ["+359 888 539 188", "+359 877 377 294"];
 const EMAIL = "ssf.varna@gmail.com";
@@ -67,6 +68,7 @@ export default function Footer() {
               <li><Link href="/privacy" className={linkClass}>{t('legalPrivacy')}</Link></li>
               <li><Link href="/terms" className={linkClass}>{t('legalTerms')}</Link></li>
               <li><Link href="/cookies" className={linkClass}>{t('legalCookies')}</Link></li>
+              <li><CookieSettingsLink label={t('cookieSettings')} className={`${linkClass} text-left`} /></li>
             </ul>
           </nav>
 
