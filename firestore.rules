@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner(userId) { return isAuthenticated() && request.auth.uid == userId; }
+    function getUserData() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function getRole() { return isAuthenticated() ? getUserData().role : 'user'; }
+    function isAdmin() { return getRole() == 'admin' || getRole() == 'superadmin'; }
+    function isSuperAdmin() { return getRole() == 'superadmin'; }
+    function isStaff() { return getRole() in ['ambassador', 'superadmin', 'admin', 'scanner']; }
+
+    // 1. USERS: Block Privilege Escalation
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isStaff();
+
+      // They can create an account, but the role MUST be 'user', and they cannot inject ambassador fields
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'user'
+        && !request.resource.data.keys().hasAny(['applicationStatus', 'ambassadorDisplayName', 'applicationNotified']);
+
+      // Only SuperAdmins can change roles. Users can only update safe profile fields.
+      allow update: if isSuperAdmin()
+        || (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'applicationNotified', 'phone', 'country']));
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // 2. TICKETS: Block Free Tickets & Data Tampering
+    match /tickets/{ticketId} {
+      allow read: if isStaff() || isOwner(resource.data.userId);
+      allow create: if false; // Strictly backend-only
+
+      // Owners can NEVER update a ticket. Scanners/Admins can only update check-in status.
+      allow update: if isSuperAdmin()
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'checkInTime']));
+
+      // Users can only delete a ticket if it is 'pending' (abandoned cart)
+      allow delete: if isSuperAdmin()
+        || (isOwner(resource.data.userId) && resource.data.status == 'pending');
+    }
+
+    // 3. SETTINGS & PUBLIC DATA
+    match /settings/{docId} {
+      allow read: if docId in ['system', 'artists'] || isSuperAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    match /rooms/{roomId} {
+      allow read: if isStaff();
+      allow write: if false; // Backend only
+    }
+
+    // 4. BACKEND-ONLY COLLECTIONS (Completely locked from the client)
+    match /checkout_sessions/{sessionId} { allow read, write: if false; }
+    match /failed_payments_review/{id} { allow read, write: if false; }
+    match /ticket_codes/{id} { allow read, write: if false; }
+    match /ticket_purchase_guards/{id} { allow read, write: if false; }
+    match /room_drafts/{id} { allow read, write: if false; }
+
+    // 5. MISC
+    match /contact_messages/{msgId} {
+      allow create: if false; // Must go through your rate-limited API route
+      allow read, update, delete: if isStaff();
+    }
+  }
+}

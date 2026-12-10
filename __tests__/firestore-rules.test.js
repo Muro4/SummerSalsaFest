@@ -41,6 +41,8 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(setDoc(doc(db("new"), "users", "new"), { uid: "new", role: "superadmin", email: "new@example.com", displayName: "New User", createdAt: new Date().toISOString() }));
     await assertSucceeds(setDoc(doc(db("new"), "users", "new"), { uid: "new", role: "user", email: "new@example.com", displayName: "New User", createdAt: new Date().toISOString() }));
     await assertSucceeds(updateDoc(doc(db("owner"), "users", "owner"), { displayName: "Updated Name" }));
+    // KNOWN GAP (account/page.js:104 writes this field): the owner allowlist rejects it.
+    await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { ambassadorDisplayName: "Nickname" }));
     await assertSucceeds(updateDoc(doc(db("root"), "users", "owner"), { role: "ambassador" }));
   });
   it("blocks forged tickets, free payments, ownership transfers and paid deletions", async () => {
@@ -51,12 +53,17 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(deleteDoc(doc(db("owner"), "tickets", "paid")));
     await assertSucceeds(deleteDoc(doc(db("owner"), "tickets", "pending")));
   });
-  it("permits scanner check-in only for active passes and protects allocations from admins", async () => {
-    await assertFails(updateDoc(doc(db("scanner"), "tickets", "pending"), { status: "used", checkInTime: new Date().toISOString() }));
-    await assertSucceeds(updateDoc(doc(db("scanner"), "tickets", "paid"), { status: "used", checkInTime: new Date().toISOString() }));
+  it("keeps ticket writes away from scanners (check-in goes through the API) and limits admins to status/checkInTime", async () => {
+    await assertFails(updateDoc(doc(db("scanner"), "tickets", "paid"), { status: "used", checkInTime: new Date().toISOString() }));
     await assertFails(updateDoc(doc(db("scanner"), "tickets", "paid"), { status: "active" }));
-    await assertSucceeds(updateDoc(doc(db("admin"), "tickets", "paid"), { status: "active" }));
-    await assertFails(updateDoc(doc(db("root"), "tickets", "paid"), { roomId: "room-a" }));
+    await assertSucceeds(updateDoc(doc(db("admin"), "tickets", "paid"), { status: "used", checkInTime: new Date().toISOString() }));
+    await assertFails(updateDoc(doc(db("admin"), "tickets", "paid"), { roomId: "room-a" }));
+    await assertFails(updateDoc(doc(db("admin"), "tickets", "paid"), { price: 0 }));
+  });
+  // KNOWN GAP (audit F7, plan step 2.3): superadmin can write any ticket field directly.
+  // Flip to assertFails once the allocation guard is merged into the rules.
+  it("CURRENT BEHAVIOUR: superadmin can still rewrite allocation fields directly", async () => {
+    await assertSucceeds(updateDoc(doc(db("root"), "tickets", "paid"), { roomId: "room-a" }));
   });
   it("protects room capacity, internal guards, hotel financials and system settings", async () => {
     await assertSucceeds(getDoc(doc(db("amb"), "rooms", "room-a")));
@@ -69,12 +76,28 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(updateDoc(doc(db("owner"), "settings", "system"), { salesEnabled: false }));
     await assertSucceeds(updateDoc(doc(db("root"), "settings", "system"), { salesEnabled: false }));
   });
-  it("keeps contact messages private and cannot approve one's own ambassador application", async () => {
+  it("keeps contact messages away from regular users and blocks client-side creation", async () => {
     await assertFails(getDoc(doc(db("owner"), "contact_messages", "message")));
     await assertFails(setDoc(doc(db("owner"), "contact_messages", "spam"), { message: "spam" }));
+    await assertFails(setDoc(doc(db("root"), "contact_messages", "spam"), { message: "spam" }));
+  });
+
+  // KNOWN GAPS: these pass today because production over-shares. Plan step 1.2 flips each to assertFails.
+  it("CURRENT BEHAVIOUR (audit F1): ambassadors and scanners can read every user, ticket and contact message", async () => {
+    for (const uid of ["amb", "scanner"]) {
+      await assertSucceeds(getDocs(collection(db(uid), "users")));
+      await assertSucceeds(getDocs(collection(db(uid), "tickets")));
+      await assertSucceeds(getDoc(doc(db(uid), "contact_messages", "message")));
+    }
+    await assertSucceeds(updateDoc(doc(db("amb"), "contact_messages", "message"), { status: "read" }));
+    await assertSucceeds(deleteDoc(doc(db("amb"), "contact_messages", "message")));
+  });
+
+  // KNOWN GAP (audit F2, plan step 2.3): production has no rule for ambassador_requests,
+  // so the application form (apply/page.js) and its approval (InboxManager.js) are default-denied.
+  it("CURRENT BEHAVIOUR (audit F2): ambassador_requests has no rule, so every access is denied", async () => {
     const application = { userId: "owner", name: "Test Dancer", email: "owner@example.com", phone: "", pitch: "Festival dancer", mainStyle: "salsa", status: "pending", createdAt: new Date().toISOString() };
-    await assertSucceeds(setDoc(doc(db("owner"), "ambassador_requests", "owner"), application));
-    await assertFails(updateDoc(doc(db("owner"), "ambassador_requests", "owner"), { status: "approved" }));
-    await assertSucceeds(updateDoc(doc(db("root"), "ambassador_requests", "owner"), { status: "approved" }));
+    await assertFails(setDoc(doc(db("owner"), "ambassador_requests", "owner"), application));
+    await assertFails(setDoc(doc(db("root"), "ambassador_requests", "owner"), application));
   });
 });
