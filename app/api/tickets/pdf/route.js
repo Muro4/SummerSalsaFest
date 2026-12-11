@@ -3,7 +3,7 @@ import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib
 import { renderTicketPdf, ticketPdfFilename, ticketPdfLocale } from "@/lib/ticket-pdf";
 
 // Download a paid pass as PDF: the same server-built file that /api/send-ticket emails.
-// Only the pass's owner (the buyer, or the guest dancer who registered it) and admins.
+// Only the pass's owner (the buyer, or the promoter who registered it) and admins.
 export async function POST(req) {
   try {
     const actor = await authenticate(req);

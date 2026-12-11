@@ -16,7 +16,7 @@ suite("Firestore authorization (real emulator)", () => {
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async context => {
       const store = context.firestore();
-      for (const [uid, role] of [["owner", "user"], ["other", "user"], ["amb", "ambassador"], ["scanner", "scanner"], ["admin", "admin"], ["root", "superadmin"]]) {
+      for (const [uid, role] of [["owner", "user"], ["other", "user"], ["amb", "promoter"], ["legacy", "ambassador"], ["scanner", "scanner"], ["admin", "admin"], ["root", "superadmin"]]) {
         await setDoc(doc(store, "users", uid), { uid, role, displayName: "Test User", email: `${uid}@example.com` });
       }
       await setDoc(doc(store, "tickets", "paid"), ticket);
@@ -42,7 +42,7 @@ suite("Firestore authorization (real emulator)", () => {
     await assertSucceeds(setDoc(doc(db("new"), "users", "new"), { uid: "new", role: "user", email: "new@example.com", displayName: "New User", createdAt: new Date().toISOString() }));
     await assertSucceeds(updateDoc(doc(db("owner"), "users", "owner"), { displayName: "Updated Name" }));
     // Role changes go through the audited /api/admin/changes, even for a superadmin (audit 4.1).
-    await assertFails(updateDoc(doc(db("root"), "users", "owner"), { role: "ambassador" }));
+    await assertFails(updateDoc(doc(db("root"), "users", "owner"), { role: "promoter" }));
     await assertFails(updateDoc(doc(db("root"), "users", "owner"), { applicationStatus: "approved" }));
     await assertSucceeds(updateDoc(doc(db("root"), "users", "owner"), { displayName: "Fixed Name" }));
   });
@@ -57,14 +57,19 @@ suite("Firestore authorization (real emulator)", () => {
     // Google sign-in writes the same fields.
     await assertSucceeds(setDoc(doc(db("new"), "users", "new"), { ...profile, displayName: "Dancer" }));
   });
-  it("lets only guest dancers set their public name, with bounded profile fields", async () => {
-    await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { ambassadorDisplayName: "Nickname" }));
-    await assertSucceeds(updateDoc(doc(db("amb"), "users", "amb"), { ambassadorDisplayName: "Salsa Crew" }));
-    await assertFails(updateDoc(doc(db("amb"), "users", "amb"), { ambassadorDisplayName: "x".repeat(81) }));
+  it("lets only promoters set their public name, with bounded profile fields", async () => {
+    await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { promoterDisplayName: "Nickname" }));
+    await assertSucceeds(updateDoc(doc(db("amb"), "users", "amb"), { promoterDisplayName: "Salsa Crew" }));
+    await assertFails(updateDoc(doc(db("amb"), "users", "amb"), { promoterDisplayName: "x".repeat(81) }));
     await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { displayName: "x".repeat(151) }));
     await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { applicationNotified: "yes" }));
     await assertSucceeds(updateDoc(doc(db("owner"), "users", "owner"), { applicationNotified: true }));
     await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { email: "victim@example.com" }));
+  });
+  it("still treats the legacy ambassador role as a promoter until the rename migration has run", async () => {
+    await assertSucceeds(updateDoc(doc(db("legacy"), "users", "legacy"), { promoterDisplayName: "Old Crew" }));
+    await assertSucceeds(getDoc(doc(db("legacy"), "rooms", "room-a")));
+    await assertFails(getDoc(doc(db("owner"), "rooms", "room-a")));
   });
   it("blocks forged tickets, free payments, ownership transfers and paid deletions", async () => {
     await assertFails(setDoc(doc(db("owner"), "tickets", "forged"), ticket));
@@ -122,7 +127,7 @@ suite("Firestore authorization (real emulator)", () => {
     }
     await assertFails(updateDoc(doc(db("amb"), "contact_messages", "message"), { status: "read" }));
     await assertFails(deleteDoc(doc(db("amb"), "contact_messages", "message")));
-    // Ambassadors read only their own passes.
+    // Promoters read only their own passes.
     await assertFails(getDocs(collection(db("amb"), "tickets")));
     await assertFails(getDoc(doc(db("amb"), "tickets", "paid")));
     await assertSucceeds(getDocs(query(collection(db("amb"), "tickets"), where("userId", "==", "amb"))));
@@ -145,23 +150,23 @@ suite("Firestore authorization (real emulator)", () => {
     for (const uid of ["scanner", "admin"]) await assertFails(getDoc(doc(db(uid), "rooms", "room-a")));
   });
 
-  it("lets a user apply as a guest dancer once, and only a superadmin decide (audit F2)", async () => {
+  it("lets a user apply as a promoter once, and only a superadmin decide (audit F2)", async () => {
     const application = { userId: "owner", name: "Test Dancer", email: "owner@example.com", phone: "", pitch: "Festival dancer", mainStyle: "salsa", status: "pending", createdAt: new Date().toISOString() };
-    await assertFails(setDoc(doc(db("other"), "ambassador_requests", "owner"), application));
-    await assertFails(setDoc(doc(db("owner"), "ambassador_requests", "owner"), { ...application, status: "approved" }));
-    await assertFails(setDoc(doc(db("owner"), "ambassador_requests", "owner"), { ...application, role: "ambassador" }));
-    await assertFails(setDoc(doc(db("owner"), "ambassador_requests", "owner"), { ...application, pitch: "x".repeat(2001) }));
-    await assertSucceeds(setDoc(doc(db("owner"), "ambassador_requests", "owner"), application));
-    await assertSucceeds(getDoc(doc(db("owner"), "ambassador_requests", "owner")));
-    await assertFails(getDoc(doc(db("other"), "ambassador_requests", "owner")));
-    await assertFails(getDoc(doc(db("amb"), "ambassador_requests", "owner")));
-    await assertFails(updateDoc(doc(db("owner"), "ambassador_requests", "owner"), { status: "approved" }));
-    await assertFails(setDoc(doc(db("owner"), "ambassador_requests", "owner"), application));
+    await assertFails(setDoc(doc(db("other"), "promoter_requests", "owner"), application));
+    await assertFails(setDoc(doc(db("owner"), "promoter_requests", "owner"), { ...application, status: "approved" }));
+    await assertFails(setDoc(doc(db("owner"), "promoter_requests", "owner"), { ...application, role: "promoter" }));
+    await assertFails(setDoc(doc(db("owner"), "promoter_requests", "owner"), { ...application, pitch: "x".repeat(2001) }));
+    await assertSucceeds(setDoc(doc(db("owner"), "promoter_requests", "owner"), application));
+    await assertSucceeds(getDoc(doc(db("owner"), "promoter_requests", "owner")));
+    await assertFails(getDoc(doc(db("other"), "promoter_requests", "owner")));
+    await assertFails(getDoc(doc(db("amb"), "promoter_requests", "owner")));
+    await assertFails(updateDoc(doc(db("owner"), "promoter_requests", "owner"), { status: "approved" }));
+    await assertFails(setDoc(doc(db("owner"), "promoter_requests", "owner"), application));
     // The decision goes through the audited /api/admin/applications; the inbox may still add replies.
-    await assertSucceeds(getDocs(collection(db("root"), "ambassador_requests")));
-    await assertFails(updateDoc(doc(db("root"), "ambassador_requests", "owner"), { status: "approved" }));
-    await assertFails(updateDoc(doc(db("root"), "users", "owner"), { role: "ambassador", applicationStatus: "approved", ambassadorDisplayName: "Test Dancer" }));
-    await assertSucceeds(updateDoc(doc(db("root"), "ambassador_requests", "owner"), { adminReplies: [{ text: "Welcome", repliedAt: new Date().toISOString() }], repliedAt: new Date().toISOString() }));
-    await assertSucceeds(deleteDoc(doc(db("root"), "ambassador_requests", "owner")));
+    await assertSucceeds(getDocs(collection(db("root"), "promoter_requests")));
+    await assertFails(updateDoc(doc(db("root"), "promoter_requests", "owner"), { status: "approved" }));
+    await assertFails(updateDoc(doc(db("root"), "users", "owner"), { role: "promoter", applicationStatus: "approved", promoterDisplayName: "Test Dancer" }));
+    await assertSucceeds(updateDoc(doc(db("root"), "promoter_requests", "owner"), { adminReplies: [{ text: "Welcome", repliedAt: new Date().toISOString() }], repliedAt: new Date().toISOString() }));
+    await assertSucceeds(deleteDoc(doc(db("root"), "promoter_requests", "owner")));
   });
 });

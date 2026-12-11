@@ -21,6 +21,13 @@ const nextConfig = {
     '/api/send-ticket': ['./assets/ticket-pdf/**', './app/fonts/BebasNeueCyrillic.ttf'],
     '/api/tickets/pdf': ['./assets/ticket-pdf/**', './app/fonts/BebasNeueCyrillic.ttf'],
   },
+  // The promoter dashboard used to live at /guest-dancer; keep old bookmarks and links working.
+  async redirects() {
+    return [
+      { source: '/:locale(en|bg)/guest-dancer', destination: '/:locale/promoter', permanent: true },
+      { source: '/guest-dancer', destination: '/promoter', permanent: true },
+    ];
+  },
   // Security headers, including the Content-Security-Policy: see lib/security-headers.mjs.
   async headers() {
     return [

@@ -49,7 +49,7 @@ Do this review once a year, about two months before ticket sales open, and again
 - [ ] Nobody edited rules in the console (check the rules history there).
 
 ### 3. People and roles
-- [ ] Review the Users tab: every `superadmin`, `admin`, `scanner` and guest dancer (`ambassador`) is still someone who needs that role this season. Set everyone else back to `user`.
+- [ ] Review the Users tab: every `superadmin`, `admin`, `scanner` and promoter is still someone who needs that role this season. Set everyone else back to `user`.
 - [ ] Read last season's `audit_log` (Firebase console → Firestore) for role changes or ticket edits you don't recognize.
 - [ ] Disable or delete accounts of former staff in Firebase Authentication.
 

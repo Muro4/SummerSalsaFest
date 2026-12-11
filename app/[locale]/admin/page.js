@@ -107,7 +107,7 @@ export default function AdminDashboard() {
                setIsAdmin(true);
 
                unsubUsers = onSnapshot(collection(db, "users"), (uS) => setData(prev => ({ ...prev, users: uS.docs.map(d => ({ id: d.id, ...d.data() })) })));
-               unsubRequests = onSnapshot(collection(db, "ambassador_requests"), (rS) => setData(prev => ({ ...prev, requests: rS.docs.map(d => ({ id: d.id, ...d.data() })) })));
+               unsubRequests = onSnapshot(collection(db, "promoter_requests"), (rS) => setData(prev => ({ ...prev, requests: rS.docs.map(d => ({ id: d.id, ...d.data() })) })));
 
                const unreadQuery = query(collection(db, "contact_messages"), where("status", "==", "unread"));
                unsubMessages = onSnapshot(unreadQuery, (mS) => setUnreadInboxCount(mS.docs.length));

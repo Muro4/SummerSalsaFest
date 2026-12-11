@@ -16,7 +16,7 @@ vi.mock("firebase/firestore", () => ({
 vi.mock("@/lib/room-client", () => ({ roomRequest: state.request, roomError: (_t, error) => error.message }));
 vi.mock("@/components/PopupProvider", () => ({ usePopup: () => ({ showPopup: state.popup }) }));
 
-import DraftTab from "@/components/ambassador/DraftTab";
+import DraftTab from "@/components/promoter/DraftTab";
 import RoomsTab from "@/components/admin/RoomsTab";
 
 const row = { id: "draft-a", name: "ANNA IVANOVA", email: "", type: "Full Pass", accommodation: "None" };
@@ -141,8 +141,8 @@ describe("compact draft table and room modal", () => {
     unmount();
     expect(fetch).toHaveBeenCalledWith("/api/rooms/lock", expect.objectContaining({ keepalive: true, body: JSON.stringify({ action: "unlock", draftIds: ["draft-a"] }) }));
   });
-  it("charges and shows the ambassador price, not the hotel rate", () => {
-    state.rooms[0] = { ...room, ambassadorRate: 70, locks: [{ draftId: "draft-a", ownerId: "amb-a", name: row.name, expiresAt: state.now + 600000 }] };
+  it("charges and shows the promoter price, not the hotel rate", () => {
+    state.rooms[0] = { ...room, promoterRate: 70, locks: [{ draftId: "draft-a", ownerId: "amb-a", name: row.name, expiresAt: state.now + 600000 }] };
     render(wrap(<Roster initial={[{ ...withEmail, roomId: "room-a", accommodation: "Detelina" }]} />));
     expect(within(table().getByRole("button", { name: "Room 101 10:00" }).closest("tr")).getByText("€210.00")).toBeTruthy();
     expect(screen.getAllByText("Accommodation").find(node => node.tagName === "DT").nextElementSibling.textContent).toBe("€210.00");
@@ -172,8 +172,8 @@ describe("compact draft table and room modal", () => {
 });
 
 describe("hotel rooms admin", () => {
-  const ticketA = { id: "ticket-a", ticketID: "ABC123", userName: "ANNA IVANOVA", passType: "Full Pass", status: "active", roomId: "room-a", ambassadorId: "amb-a" };
-  const users = [{ id: "amb-a", ambassadorDisplayName: "Maria" }];
+  const ticketA = { id: "ticket-a", ticketID: "ABC123", userName: "ANNA IVANOVA", passType: "Full Pass", status: "active", roomId: "room-a", promoterId: "amb-a" };
+  const users = [{ id: "amb-a", promoterDisplayName: "Maria" }];
   const openHotel = name => fireEvent.click(screen.getByRole("tab", { name }));
   const panel = () => within(screen.getByRole("tabpanel"));
 
@@ -297,27 +297,27 @@ describe("hotel rooms admin", () => {
     fireEvent.click(modal.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", { action: "financials", hotels: expect.arrayContaining([{ hotelId: "Detelina", defaultRate: 65, deposit: 80, adjustments: -25 }]) }));
   });
-  it("sets ambassador prices separately and warns while a hotel has none", async () => {
+  it("sets promoter prices separately and warns while a hotel has none", async () => {
     render(wrap(<RoomsTab />));
     openHotel("Detelina");
-    expect(panel().getByText("No ambassador price is set for Detelina, so ambassadors pay the hotel rate.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Ambassador prices" }));
-    const modal = within(screen.getByRole("dialog", { name: "Ambassador prices" }));
-    const price = modal.getByLabelText("Detelina · Ambassador price / night (€)");
+    expect(panel().getByText("No promoter price is set for Detelina, so promoters pay the hotel rate.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Promoter prices" }));
+    const modal = within(screen.getByRole("dialog", { name: "Promoter prices" }));
+    const price = modal.getByLabelText("Detelina · Promoter price / night (€)");
     fireEvent.change(price, { target: { value: "50" } });
     expect(modal.getByText("€150.00")).toBeTruthy();
     expect(modal.getByText("Below the hotel rate")).toBeTruthy();
     fireEvent.change(price, { target: { value: "70" } });
     expect(modal.queryByText("Below the hotel rate")).toBeNull();
     fireEvent.click(modal.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", { action: "ambassadorRates", hotels: [{ hotelId: "Detelina", ambassadorRate: 70 }] }));
+    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", { action: "promoterRates", hotels: [{ hotelId: "Detelina", promoterRate: 70 }] }));
   });
-  it("never shows the ambassador price in the hotel table", () => {
-    state.financials = { Detelina: { defaultRate: 65, adjustments: 0, ambassadorRate: 70 } };
-    state.rooms[0] = { ...room, ambassadorRate: 70, occupants: [{ id: "ticket-a", ticketId: "ticket-a", days: 3 }] };
+  it("never shows the promoter price in the hotel table", () => {
+    state.financials = { Detelina: { defaultRate: 65, adjustments: 0, promoterRate: 70 } };
+    state.rooms[0] = { ...room, promoterRate: 70, occupants: [{ id: "ticket-a", ticketId: "ticket-a", days: 3 }] };
     render(wrap(<RoomsTab tickets={[ticketA]} />));
     openHotel("Detelina");
-    expect(panel().queryByText(/No ambassador price/)).toBeNull();
+    expect(panel().queryByText(/No promoter price/)).toBeNull();
     expect(within(panel().getByRole("table")).getByText("€180.00")).toBeTruthy();
     expect(panel().queryByText(/€210|€70/)).toBeNull();
   });
@@ -353,7 +353,7 @@ describe("hotel rooms admin", () => {
     fireEvent.click(screen.getByRole("button", { name: "Цени и депозити на хотелите" }));
     expect(within(screen.getByRole("dialog")).getByLabelText("Detelina · Корекции (€)")).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Цени за посланици" }));
-    expect(within(screen.getByRole("dialog")).getByLabelText("Detelina · Цена за посланици / нощ (€)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Цени за промоутъри" }));
+    expect(within(screen.getByRole("dialog")).getByLabelText("Detelina · Цена за промоутъри / нощ (€)")).toBeTruthy();
   });
 });

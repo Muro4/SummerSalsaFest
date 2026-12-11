@@ -8,7 +8,7 @@ import { audit, pick } from "@/lib/audit";
 // Saves the admin dashboard's staged edits: user roles, ticket status, pass-type corrections
 // and ticket deletions. Everything is validated against current data, applied in one
 // transaction and recorded in audit_log. Admins may only switch tickets between active and used.
-const ROLES = ["user", "ambassador", "scanner", "admin", "superadmin"];
+const ROLES = ["user", "promoter", "scanner", "admin", "superadmin"];
 const PAID = ["active", "used"];
 // Each change writes the document plus an audit entry (and a deleted ticket frees its code),
 // so 150 changes stay under Firestore's 500 writes per transaction.

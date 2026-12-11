@@ -1,7 +1,7 @@
 "use client";
 import { useState, useMemo, cloneElement, isValidElement } from "react";
 import { Search, Filter, Ticket, Users, Trash2, CheckCircle2, AlertTriangle, XCircle, Mail, UserPen, AtSign, CalendarDays } from "lucide-react";
-import NameChangeDialog from "@/components/ambassador/NameChangeDialog";
+import NameChangeDialog from "@/components/promoter/NameChangeDialog";
 import CustomDropdown from "@/components/CustomDropdown";
 import { usePopup } from "@/components/PopupProvider";
 import { useTranslations } from 'next-intl';
@@ -11,8 +11,9 @@ import TicketModal from "@/components/TicketModal";
 import { getPassStyle, passOptions, euro } from "@/lib/passes";
 import { accommodationPrice, hasAccommodation, isPaid, ticketTotals } from "@/lib/ticket-totals";
 import { nameChangeCount } from "@/lib/name-change";
+import { promoterDisplayNameOf } from "@/lib/promoter-compat";
 
-// A group's money, the same sums the guest dancer sees in their history (paid passes only):
+// A group's money, the same sums the promoter sees in their history (paid passes only):
 // passes + accommodation + name-change fees − commission = amount owed.
 function GroupSummary({ stats, direct, t, th, className = "", totalAtEnd = false }) {
    const items = [
@@ -86,12 +87,12 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
      // 1. Filter Tickets
      const filtered = safeTickets.filter(ticket => {
         const purchaser = usersById.get(ticket.userId);
-        const ambTag = purchaser?.ambassadorDisplayName || "";
+        const promoterTag = promoterDisplayNameOf(purchaser);
         const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
         const matchesSearch = ticket.userName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                               ticket.ticketID?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                              ambTag.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                              promoterTag.toLowerCase().includes(searchTerm.toLowerCase()) ||
                               (ticket.guestEmail ?? ticket.email ?? "").toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus = statusFilter === "all" || displayStatus === statusFilter;
@@ -100,23 +101,23 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
         return matchesSearch && matchesStatus && matchesPass;
      });
 
-     // 2. Group by Ambassador
+     // 2. Group by Promoter
      const groupsObj = {};
      filtered.forEach(ticket => {
         const purchaser = usersById.get(ticket.userId);
-        const ambTag = purchaser?.ambassadorDisplayName || "Direct";
+        const promoterTag = promoterDisplayNameOf(purchaser) || "Direct";
 
-        if (!groupsObj[ambTag]) {
-           groupsObj[ambTag] = {
-              name: ambTag,
+        if (!groupsObj[promoterTag]) {
+           groupsObj[promoterTag] = {
+              name: promoterTag,
               tickets: [],
               stats: { count: 0, pending: 0, pass: 0, stay: 0, stays: 0, fees: 0, changes: 0, commission: 0, owed: 0 }
            };
         }
-        groupsObj[ambTag].tickets.push(ticket);
+        groupsObj[promoterTag].tickets.push(ticket);
 
-        // Update Summary Stats: money counts paid passes only, like the guest dancer's history
-        const stats = groupsObj[ambTag].stats;
+        // Update Summary Stats: money counts paid passes only, like the promoter's history
+        const stats = groupsObj[promoterTag].stats;
         const status = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
         stats.count += 1;
         if (!isPaid({ status })) { stats.pending += 1; return; }
@@ -152,7 +153,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
      setSearchTerm(e.target.value);
    };
 
-   // Hotel and stay price on the first line, the guest dancer's commission under it.
+   // Hotel and stay price on the first line, the promoter's commission under it.
    const hasStayOrCommission = ticket => hasAccommodation(ticket) || (ticket.commission || 0) > 0;
    const stayCell = ticket => hasStayOrCommission(ticket) ? (
       <span className="flex flex-col gap-1 normal-case">
@@ -294,7 +295,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                         {/* THE TICKETS INSIDE THE GROUP */}
                         {group.tickets.map((ticket) => {
                            const purchaser = usersById.get(ticket.userId);
-                           const ambTag = purchaser?.ambassadorDisplayName;
+                           const promoterTag = promoterDisplayNameOf(purchaser) || undefined;
                            const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
                            return (
@@ -388,7 +389,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                   <div className="grid gap-4 @[44rem]:grid-cols-2">
                   {group.tickets.map((ticket, index) => {
                      const purchaser = usersById.get(ticket.userId);
-                     const ambTag = purchaser?.ambassadorDisplayName;
+                     const promoterTag = promoterDisplayNameOf(purchaser) || undefined;
                      const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
                      return (
@@ -420,7 +421,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                               <div className="flex-grow border-b-2 border-dotted border-gray-200 mx-3 relative top-[1px]"></div>
                               <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-700 shrink-0">
                                  <Users size={12} className="text-slate-400" />
-                                 {ambTag ? ambTag : <span className="text-slate-300">{t('lblDirect')}</span>}
+                                 {promoterTag ? promoterTag : <span className="text-slate-300">{t('lblDirect')}</span>}
                               </span>
                            </div>
 

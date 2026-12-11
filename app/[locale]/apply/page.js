@@ -10,6 +10,7 @@ import {
   MessageSquare, AtSign, Mail
 } from "lucide-react";
 import { useTranslations } from 'next-intl';
+import { isPromoterRole } from "@/lib/promoter-compat";
 
 export default function ApplyPage() {
   const t = useTranslations('Apply');
@@ -19,7 +20,7 @@ export default function ApplyPage() {
 
   // Form State
   const [formData, setFormData] = useState({
-    guestDancerTag: "",
+    promoterTag: "",
     email: "",
     phone: "",
     motivation: "",
@@ -42,15 +43,15 @@ export default function ApplyPage() {
         setFormData(prev => ({ ...prev, email: currentUser.email || "" }));
 
         try {
-          // Check if already an approved ambassador
+          // Check if already an approved promoter
           const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-          if (userDoc.exists() && (userDoc.data().role === 'ambassador' || userDoc.data().role === 'superadmin')) {
+          if (userDoc.exists() && (isPromoterRole(userDoc.data().role) || userDoc.data().role === 'superadmin')) {
              router.push("/account");
              return;
           }
 
           // Check if already applied
-          const appDoc = await getDoc(doc(db, "ambassador_requests", currentUser.uid));
+          const appDoc = await getDoc(doc(db, "promoter_requests", currentUser.uid));
           if (appDoc.exists()) {
              showPopup({ type: "info", title: t('popupPendingTitle'), message: t('popupPendingMsg'), confirmText: t('btnGoBack'), onConfirm: () => router.push("/account") });
              router.push("/account");
@@ -71,7 +72,7 @@ export default function ApplyPage() {
   // --- VALIDATION ENGINE ---
   const validateField = (name, value) => {
     const trimmed = value.trim();
-    if (name === "guestDancerTag") {
+    if (name === "promoterTag") {
       if (!trimmed) return t('errTagReq');
       if (trimmed.length < 2) return t('errTagMin');
     }
@@ -134,9 +135,9 @@ export default function ApplyPage() {
 
     setSubmitting(true);
     try {
-      await setDoc(doc(db, "ambassador_requests", user.uid), {
+      await setDoc(doc(db, "promoter_requests", user.uid), {
         userId: user.uid,
-        name: formData.guestDancerTag.trim(),
+        name: formData.promoterTag.trim(),
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         pitch: formData.motivation.trim(),
@@ -191,18 +192,18 @@ export default function ApplyPage() {
                 <div className="relative flex items-center">
                   <AtSign className="absolute left-4 text-slate-400" size={16} />
                   <input
-                    type="text" name="guestDancerTag" placeholder={t('placeholderTag')}
+                    type="text" name="promoterTag" placeholder={t('placeholderTag')}
                     maxLength={20}
-                    value={formData.guestDancerTag}
+                    value={formData.promoterTag}
                     onChange={handleInputChange}
                     onBlur={handleBlur}
                     autoComplete="off"
                     autoCapitalize="words"
                     spellCheck="false"
-                    className={`w-full bg-gray-50 border ${errors.guestDancerTag ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'} text-slate-900 font-bold rounded-2xl px-4 py-4 pl-12 outline-none transition-colors text-[12px] tracking-wide`}
+                    className={`w-full bg-gray-50 border ${errors.promoterTag ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-slate-900'} text-slate-900 font-bold rounded-2xl px-4 py-4 pl-12 outline-none transition-colors text-[12px] tracking-wide`}
                   />
                 </div>
-                {errors.guestDancerTag && <p className="text-[9px] font-black text-red-500 uppercase tracking-widest ml-2 animate-in fade-in">{errors.guestDancerTag}</p>}
+                {errors.promoterTag && <p className="text-[9px] font-black text-red-500 uppercase tracking-widest ml-2 animate-in fade-in">{errors.promoterTag}</p>}
               </div>
 
               <div className="space-y-2">

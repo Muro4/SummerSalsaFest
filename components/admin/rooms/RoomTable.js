@@ -14,7 +14,7 @@ function GuestLine({ guest, now, busy, onManage }) {
   const name = guest.name || t("unnamed");
   const details = held
     ? [t("held"), remainingTime(guest.expiresAt, now)]
-    : [guest.code, guest.passType, guest.ambassador, t("nightsCount", { count: guest.nights })];
+    : [guest.code, guest.passType, guest.promoter, t("nightsCount", { count: guest.nights })];
   return (
     <li className="flex min-h-10 items-center gap-3">
       <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${held ? "bg-amber-400" : "bg-emerald-400"}`} />

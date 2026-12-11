@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib/room-server";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
+import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 export async function POST(req) {
   try {
-    const actor = await authenticate(req, ["ambassador", "superadmin"]);
+    const actor = await authenticate(req, [...PROMOTER_ROLES, "superadmin"]);
     const body = await requestBody(req);
     const ticketId = documentId(body.ticketId);
     if (typeof body.email !== "string" || !isOptionalEmail(body.email)) throw new ApiError("invalidInput");
-    // Attendee email is required for ambassadors; only a superadmin may clear a recipient.
+    // Attendee email is required for promoters; only a superadmin may clear a recipient.
     if (actor.role !== "superadmin" && !isEmail(body.email)) throw new ApiError("invalidInput");
     const email = body.email.trim().toLowerCase();
     const ref = adminDb.collection("tickets").doc(ticketId);

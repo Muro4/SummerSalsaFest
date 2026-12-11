@@ -15,7 +15,7 @@ import { roomState } from "@/lib/rooms";
 const req = (body, owner = "amb-a") => new Request("http://localhost/api/test", { method: "POST", headers: { authorization: "Bearer " + owner, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const reserve = (owner = "amb-a", draftId = "draft-a", roomId = "room-a") => lock(req({ action: "lock", roomId, draftId, name: "Test Dancer", gender: "female" }, owner));
 const ticket = (draftId = "draft-a", roomId = "room-a") => ({ draftId, roomId, userName: "Test Dancer", passType: "Full Pass", accommodation: roomId ? "Detelina" : "None", attendeeEmail: "dancer@example.com" });
-const finalize = (tickets = [ticket()], owner = "amb-a") => createTickets(req({ tickets, isAmbassadorRegistration: true }, owner));
+const finalize = (tickets = [ticket()], owner = "amb-a") => createTickets(req({ tickets, isPromoterRegistration: true }, owner));
 const read = async (collection, id) => (await mocked.db.collection(collection).doc(id).get()).data();
 const seed = (collection, id, data) => mocked.db.collection(collection).doc(id).set(data);
 const sweepReq = () => new Request("http://localhost/api/rooms/sweep", { headers: { authorization: "Bearer admin" } });
@@ -26,7 +26,7 @@ beforeEach(async () => {
     if (token === "invalid") throw new Error("Invalid token");
     return { uid: token, email: token + "@example.com" };
   });
-  await Promise.all(["amb-a", "amb-b", "admin", "attendee"].map(uid => seed("users", uid, { role: uid === "admin" ? "superadmin" : uid === "attendee" ? "user" : "ambassador", displayName: uid })));
+  await Promise.all(["amb-a", "amb-b", "admin", "attendee"].map(uid => seed("users", uid, { role: uid === "admin" ? "superadmin" : uid === "attendee" ? "user" : "promoter", displayName: uid })));
   await seed("rooms", "room-a", { hotelId: "Detelina", roomNumber: "101", capacity: 1, pricePerPersonPerNight: 60, occupants: [], locks: [], isBlocked: false });
 });
 
@@ -38,7 +38,7 @@ describe("ticket recipient editing", () => {
     expect(await response.json()).toEqual({ success: true, email: "new@example.com" });
     expect(await read("tickets", "ticket-a")).toEqual({ userId: "amb-a", guestEmail: "new@example.com", email: "new@example.com", status: "active", roomId: "room-a" });
   });
-  it("rejects other ambassadors, attendees, missing tickets and malformed emails", async () => {
+  it("rejects other promoters, attendees, missing tickets and malformed emails", async () => {
     await seed("tickets", "ticket-a", { userId: "amb-a", guestEmail: "old@example.com" });
     expect((await updateEmail(req({ ticketId: "ticket-a", email: "new@example.com" }, "amb-b"))).status).toBe(403);
     expect((await updateEmail(req({ ticketId: "ticket-a", email: "new@example.com" }, "attendee"))).status).toBe(403);
@@ -75,7 +75,7 @@ describe("room authorization and concurrent allocation", () => {
     expect((await manage(req({ action: "delete", roomId: "room-a" }))).status).toBe(403);
     expect((await sweep(new Request("http://localhost/api/rooms/sweep"))).status).toBe(401);
   });
-  it("allows only one of two simultaneous ambassadors to take the last bed", async () => {
+  it("allows only one of two simultaneous promoters to take the last bed", async () => {
     const responses = await Promise.all([reserve(), reserve("amb-b", "draft-b")]);
     expect(responses.map(response => response.status).sort()).toEqual([200, 409]);
     expect((await read("rooms", "room-a")).locks).toHaveLength(1);
@@ -133,7 +133,7 @@ describe("atomic ticket confirmation and cleanup", () => {
     const issued = (await mocked.db.collection("tickets").get()).docs[0].data();
     expect(issued).toMatchObject({ guestEmail: "anna@example.com", userId: "amb-a", isGuest: false, roomId: "room-a", status: "active" });
   });
-  it("requires a valid attendee email before creating ambassador tickets", async () => {
+  it("requires a valid attendee email before creating promoter tickets", async () => {
     expect((await finalize([{ ...ticket("bad-email", null), attendeeEmail: "not-an-email" }])).status).toBe(400);
     expect((await mocked.db.collection("tickets").get()).size).toBe(0);
     for (const attendeeEmail of [undefined, "", "   "]) {
@@ -141,7 +141,7 @@ describe("atomic ticket confirmation and cleanup", () => {
     }
     expect((await mocked.db.collection("tickets").get()).size).toBe(0);
   });
-  it("does not let an ambassador clear a recipient email", async () => {
+  it("does not let a promoter clear a recipient email", async () => {
     await seed("tickets", "ticket-a", { userId: "amb-a", guestEmail: "old@example.com" });
     expect((await updateEmail(req({ ticketId: "ticket-a", email: " " }))).status).toBe(400);
     expect((await read("tickets", "ticket-a")).guestEmail).toBe("old@example.com");
@@ -257,7 +257,7 @@ describe("admin capacity and allocation", () => {
     const after = await read("rooms", "room-a");
     expect(roomState(after).used).toBeLessThanOrEqual(after.capacity);
   });
-  it("counts ambassador holds when admins allocate the last bed", async () => {
+  it("counts promoter holds when admins allocate the last bed", async () => {
     await seed("tickets", "manual", { userName: "Manual Guest", ticketID: "MANUAL", passType: "Full Pass", status: "used", roomId: null, days: 0 });
     const results = await Promise.all([reserve(), manage(req({ action: "assign", ticketId: "manual", roomId: "room-a" }, "admin"))]);
     expect(results.map(r => r.status).sort()).toEqual([200, 409]);
@@ -308,61 +308,61 @@ describe("admin capacity and allocation", () => {
   });
 });
 
-describe("two prices: hotel rate and ambassador rate", () => {
-  const setRates = (hotels, user = "admin") => manage(req({ action: "ambassadorRates", hotels }, user));
+describe("two prices: hotel rate and promoter rate", () => {
+  const setRates = (hotels, user = "admin") => manage(req({ action: "promoterRates", hotels }, user));
 
-  it("saves ambassador prices per hotel, mirrors them onto rooms and keeps hotel rates", async () => {
+  it("saves promoter prices per hotel, mirrors them onto rooms and keeps hotel rates", async () => {
     await seed("rooms", "room-k", { hotelId: "Kabakum", roomNumber: "1", capacity: 2, pricePerPersonPerNight: 40, occupants: [], locks: [] });
     await seed("settings", "hotel_financials", { Detelina: { defaultRate: 60, adjustments: 5 } });
-    expect((await setRates([{ hotelId: "Detelina", ambassadorRate: 70 }])).status).toBe(200);
-    expect(await read("rooms", "room-a")).toMatchObject({ pricePerPersonPerNight: 60, ambassadorRate: 70 });
-    expect((await read("rooms", "room-k")).ambassadorRate).toBeUndefined();
-    expect(await read("settings", "hotel_financials")).toEqual({ Detelina: { defaultRate: 60, adjustments: 5, ambassadorRate: 70 } });
-    // Saving hotel financials afterwards keeps the ambassador price.
+    expect((await setRates([{ hotelId: "Detelina", promoterRate: 70 }])).status).toBe(200);
+    expect(await read("rooms", "room-a")).toMatchObject({ pricePerPersonPerNight: 60, promoterRate: 70 });
+    expect((await read("rooms", "room-k")).promoterRate).toBeUndefined();
+    expect(await read("settings", "hotel_financials")).toEqual({ Detelina: { defaultRate: 60, adjustments: 5, promoterRate: 70 } });
+    // Saving hotel financials afterwards keeps the promoter price.
     await manage(req({ action: "financials", hotels: [{ hotelId: "Detelina", defaultRate: 62, deposit: 0, adjustments: 0 }] }, "admin"));
-    expect((await read("settings", "hotel_financials")).Detelina).toEqual({ defaultRate: 62, adjustments: 0, ambassadorRate: 70 });
+    expect((await read("settings", "hotel_financials")).Detelina).toEqual({ defaultRate: 62, adjustments: 0, promoterRate: 70 });
   });
-  it("rejects invalid or unauthorized ambassador prices", async () => {
-    expect((await setRates([{ hotelId: "Detelina", ambassadorRate: 70 }], "amb-a")).status).toBe(403);
-    for (const hotels of [[], [{ hotelId: "Nowhere", ambassadorRate: 70 }], [{ hotelId: "Detelina", ambassadorRate: -1 }], [{ hotelId: "Detelina", ambassadorRate: "70" }], [{ hotelId: "Detelina", ambassadorRate: 1 }, { hotelId: "Detelina", ambassadorRate: 2 }]]) {
+  it("rejects invalid or unauthorized promoter prices", async () => {
+    expect((await setRates([{ hotelId: "Detelina", promoterRate: 70 }], "amb-a")).status).toBe(403);
+    for (const hotels of [[], [{ hotelId: "Nowhere", promoterRate: 70 }], [{ hotelId: "Detelina", promoterRate: -1 }], [{ hotelId: "Detelina", promoterRate: "70" }], [{ hotelId: "Detelina", promoterRate: 1 }, { hotelId: "Detelina", promoterRate: 2 }]]) {
       expect((await setRates(hotels)).status).toBe(400);
     }
-    expect((await read("rooms", "room-a")).ambassadorRate).toBeUndefined();
+    expect((await read("rooms", "room-a")).promoterRate).toBeUndefined();
   });
-  it("charges ambassadors the ambassador price when they register", async () => {
-    await setRates([{ hotelId: "Detelina", ambassadorRate: 70 }]);
+  it("charges promoters the promoter price when they register", async () => {
+    await setRates([{ hotelId: "Detelina", promoterRate: 70 }]);
     await reserve();
     expect((await finalize()).status).toBe(200);
     const issued = (await mocked.db.collection("tickets").get()).docs[0].data();
     expect(issued).toMatchObject({ accommodationPrice: 210, days: 3 });
-    expect((await read("rooms", "room-a")).occupants[0]).toMatchObject({ ticketID: issued.ticketID, ambassadorId: "amb-a", days: 3 });
+    expect((await read("rooms", "room-a")).occupants[0]).toMatchObject({ ticketID: issued.ticketID, promoterId: "amb-a", days: 3 });
   });
-  it("gives new rooms the hotel's ambassador price", async () => {
-    await setRates([{ hotelId: "Detelina", ambassadorRate: 75 }]);
+  it("gives new rooms the hotel's promoter price", async () => {
+    await setRates([{ hotelId: "Detelina", promoterRate: 75 }]);
     const response = await manage(req({ action: "create", hotelId: "Detelina", roomNumber: "500", capacity: 2, roomType: "double", pricePerPersonPerNight: 55 }, "admin"));
     const { roomId } = await response.json();
-    expect(await read("rooms", roomId)).toMatchObject({ pricePerPersonPerNight: 55, ambassadorRate: 75, isBlocked: false });
+    expect(await read("rooms", roomId)).toMatchObject({ pricePerPersonPerNight: 55, promoterRate: 75, isBlocked: false });
   });
-  it("reprices active passes in the hotel when the ambassador price changes, but not checked-in ones", async () => {
-    await setRates([{ hotelId: "Detelina", ambassadorRate: 70 }]);
+  it("reprices active passes in the hotel when the promoter price changes, but not checked-in ones", async () => {
+    await setRates([{ hotelId: "Detelina", promoterRate: 70 }]);
     await seed("tickets", "checked-in", { accommodation: "Detelina", status: "used", days: 3, accommodationPrice: 210 });
     await seed("tickets", "elsewhere", { accommodation: "Kabakum", status: "active", days: 3, accommodationPrice: 120 });
     await reserve(); await finalize();
     const issued = (await mocked.db.collection("tickets").get()).docs.find(doc => doc.data().ticketID);
     expect(issued.data().accommodationPrice).toBe(210);
-    expect((await setRates([{ hotelId: "Detelina", ambassadorRate: 90 }])).status).toBe(200);
+    expect((await setRates([{ hotelId: "Detelina", promoterRate: 90 }])).status).toBe(200);
     expect((await read("tickets", issued.id)).accommodationPrice).toBe(270);
     expect((await read("tickets", "checked-in")).accommodationPrice).toBe(210);
     expect((await read("tickets", "elsewhere")).accommodationPrice).toBe(120);
   });
   it("keeps the current nightly price when nights change, and reprices a move to another hotel", async () => {
-    await setRates([{ hotelId: "Detelina", ambassadorRate: 70 }]);
+    await setRates([{ hotelId: "Detelina", promoterRate: 70 }]);
     await reserve(); await finalize();
     const issued = (await mocked.db.collection("tickets").get()).docs[0];
-    await setRates([{ hotelId: "Detelina", ambassadorRate: 90 }]);
+    await setRates([{ hotelId: "Detelina", promoterRate: 90 }]);
     expect((await manage(req({ action: "days", ticketId: issued.id, days: 4 }, "admin"))).status).toBe(200);
     expect(await read("tickets", issued.id)).toMatchObject({ days: 4, accommodationPrice: 360 });
-    await seed("rooms", "room-k", { hotelId: "Kabakum", roomNumber: "1", capacity: 2, pricePerPersonPerNight: 40, ambassadorRate: 55, occupants: [], locks: [] });
+    await seed("rooms", "room-k", { hotelId: "Kabakum", roomNumber: "1", capacity: 2, pricePerPersonPerNight: 40, promoterRate: 55, occupants: [], locks: [] });
     expect((await manage(req({ action: "assign", ticketId: issued.id, roomId: "room-k", days: 2 }, "admin"))).status).toBe(200);
     expect(await read("tickets", issued.id)).toMatchObject({ accommodation: "Kabakum", days: 2, accommodationPrice: 110 });
   });
@@ -379,7 +379,7 @@ describe("two prices: hotel rate and ambassador rate", () => {
   });
 });
 
-describe("one ambassador cannot hold every bed", () => {
+describe("one promoter cannot hold every bed", () => {
   // Seeds holds directly so the test does not need 100 rooms; only the draft records count.
   const seedHolds = async (owner, count, expiresAt = Date.now() + 5 * 60 * 1000) => {
     for (let i = 0; i < count; i++) await seed("room_drafts", draftKey(owner, `held-${i}`), { ownerId: owner, draftId: `held-${i}`, roomId: "elsewhere", state: "held", expiresAt, updatedAt: Date.now() });
@@ -401,7 +401,7 @@ describe("one ambassador cannot hold every bed", () => {
     expect((await reserve("amb-a", "draft-101", "room-a")).status).toBe(429);
   });
 
-  it("does not count expired, released or finalized holds, or other ambassadors' holds", async () => {
+  it("does not count expired, released or finalized holds, or other promoters' holds", async () => {
     await seedHolds("amb-a", 100, Date.now() - 1000);
     await seedHolds("amb-b", 100);
     await seed("room_drafts", draftKey("amb-a", "done"), { ownerId: "amb-a", draftId: "done", state: "finalized", expiresAt: null });

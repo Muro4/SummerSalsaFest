@@ -3,11 +3,12 @@ import { adminDb } from "@/lib/firebase-admin";
 import { calculateFinalPrice, isSalesOpen } from "@/lib/pricing";
 import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
-import { GENDERS, STAY_NIGHTS, ambassadorStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
+import { GENDERS, STAY_NIGHTS, promoterStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
 import { deleteAt } from "@/lib/retention";
 import { verifyAppCheck } from "@/lib/app-check-server";
 import { LIMITED_STATUSES, PASS_TYPES, PUBLIC_PASSES, PURCHASE_LIMIT, commissionFor } from "@/lib/passes";
+import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 
 export async function POST(req) {
@@ -16,10 +17,10 @@ export async function POST(req) {
     await verifyAppCheck(req, "/api/tickets/create");
     const actor = await authenticate(req);
 
-    const { tickets, isAmbassadorRegistration } = await requestBody(req);
-    const staff = ["ambassador", "superadmin"].includes(actor.role);
-    if (isAmbassadorRegistration && !staff) throw new ApiError("forbidden", 403);
-    const registration = !!isAmbassadorRegistration && staff;
+    const { tickets, isPromoterRegistration } = await requestBody(req);
+    const staff = [...PROMOTER_ROLES, "superadmin"].includes(actor.role);
+    if (isPromoterRegistration && !staff) throw new ApiError("forbidden", 403);
+    const registration = !!isPromoterRegistration && staff;
     if (!Array.isArray(tickets) || !tickets.length || tickets.length > (staff ? 100 : PURCHASE_LIMIT)) throw new ApiError("invalidInput");
     const year = getActiveFestivalYear();
     const seenDrafts = new Set();
@@ -125,12 +126,12 @@ export async function POST(req) {
           commission,
           accommodation: entry?.room.hotelId || "None",
           roomId: item.roomId,
-          // Ambassadors pay the ambassador rate; the hotel rate stays internal to admins.
-          accommodationPrice: entry ? ambassadorStayPrice(entry.room) : 0,
+          // Promoters pay the promoter rate; the hotel rate stays internal to admins.
+          accommodationPrice: entry ? promoterStayPrice(entry.room) : 0,
           days: entry ? STAY_NIGHTS : 0,
           gender: input.gender || "unspecified",
-          ambassadorId: registration ? actor.uid : null,
-          ambassadorName: registration ? actor.name : null,
+          promoterId: registration ? actor.uid : null,
+          promoterName: registration ? actor.name : null,
           draftId: item.draftId,
           status,
           festivalYear: year,

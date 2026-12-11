@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody, requestTime, requireRoom } from "@/lib/room-server";
 import { PASS_TYPES, commissionFor } from "@/lib/passes";
-import { STAY_NIGHTS, ambassadorRate, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
+import { STAY_NIGHTS, promoterRate, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { passPriceAt, ticketEditsOpen } from "@/lib/ticket-edit";
+import { PROMOTER_ROLES, promoterIdOf } from "@/lib/promoter-compat";
 
-// A guest dancer changes the pass type or the accommodation of a pass they registered,
+// A promoter changes the pass type or the accommodation of a pass they registered,
 // until the edit deadline (lib/ticket-edit). Prices and commission are recomputed here:
 // - pass type: the new pass's price on the day of the change, and its commission;
-// - accommodation: the chosen room's current ambassador price for the guest's nights.
+// - accommodation: the chosen room's current promoter price for the guest's nights.
 
 const roomRef = id => adminDb.collection("rooms").doc(id);
 const holdsTicket = (occupant, id, code) => !!occupant && typeof occupant === "object" && (occupant.ticketId === id || occupant.id === id || (!!code && occupant.id === code));
@@ -47,7 +48,7 @@ function moveGuest(tx, ref, ticket, source, target) {
     roomId: target ? target.id : null,
     accommodation: room?.hotelId || "None",
     days: room ? days : 0,
-    accommodationPrice: room ? days * ambassadorRate(room) : 0,
+    accommodationPrice: room ? days * promoterRate(room) : 0,
   };
   tx.update(ref, update);
   return update;
@@ -55,7 +56,7 @@ function moveGuest(tx, ref, ticket, source, target) {
 
 export async function POST(req) {
   try {
-    const actor = await authenticate(req, ["ambassador", "superadmin"]);
+    const actor = await authenticate(req, [...PROMOTER_ROLES, "superadmin"]);
     const body = await requestBody(req);
     const ref = adminDb.collection("tickets").doc(documentId(body.ticketId));
     if (body.action === "passType" ? !PASS_TYPES.includes(body.passType) : body.action !== "room") throw new ApiError("invalidInput");
@@ -66,7 +67,7 @@ export async function POST(req) {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) throw new ApiError("ticketMissing", 404);
       const ticket = snapshot.data();
-      if (ticket.userId !== actor.uid || !ticket.ambassadorId) throw new ApiError("forbidden", 403);
+      if (ticket.userId !== actor.uid || !promoterIdOf(ticket)) throw new ApiError("forbidden", 403);
       if (ticket.status !== "active") throw new ApiError("ticketEditInactive", 409);
       if (!ticketEditsOpen(ticket.festivalYear, now)) throw new ApiError("ticketEditClosed", 403);
 

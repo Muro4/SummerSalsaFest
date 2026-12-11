@@ -70,9 +70,9 @@
     {
       "id": "ticket_accommodation_001",
       "ticketID": "ABC123",
-      "userId": "ambassador_001",
+      "userId": "promoter_001",
       "userName": "SARAH TAYLOR",
-      "guestEmail": "ambassador@example.com",
+      "guestEmail": "promoter@example.com",
       "isGuest": false,
       "passType": "Full Pass",
       "price": 125,
@@ -82,8 +82,8 @@
       "days": 3,
       "accommodationPrice": 180,
       "gender": "female",
-      "ambassadorId": "ambassador_001",
-      "ambassadorName": "Festival Ambassador",
+      "promoterId": "promoter_001",
+      "promoterName": "Festival Promoter",
       "draftId": "confirmed-attendee-uuid",
       "status": "active",
       "festivalYear": 2026,
@@ -126,7 +126,7 @@
       "createdAt": "2024-01-12T15:30:00.000Z"
     }
   ],
-  "ambassador_requests": [
+  "promoter_requests": [
     {
       "id": "req_001",
       "userId": "user_bg_001",
@@ -167,14 +167,14 @@
           "name": "SARAH TAYLOR",
           "gender": "female",
           "passType": "Full Pass",
-          "ambassadorId": "ambassador_001",
-          "ambassadorName": "Festival Ambassador",
+          "promoterId": "promoter_001",
+          "promoterName": "Festival Promoter",
           "days": 3
         }
       ],
       "locks": [
         {
-          "ownerId": "ambassador_002",
+          "ownerId": "promoter_002",
           "draftId": "uuid-per-attendee",
           "name": "ELENA PETROVA",
           "gender": "female",
@@ -189,7 +189,7 @@
   "room_drafts": [
     {
       "id": "sha256-of-json-ownerId-and-draftId",
-      "ownerId": "ambassador_002",
+      "ownerId": "promoter_002",
       "draftId": "uuid-per-attendee",
       "roomId": "room_detelina_201",
       "state": "held",
@@ -198,7 +198,7 @@
     },
     {
       "id": "sha256-of-confirmed-ownerId-and-draftId",
-      "ownerId": "ambassador_001",
+      "ownerId": "promoter_001",
       "draftId": "confirmed-attendee-uuid",
       "roomId": "room_detelina_201",
       "state": "finalized",

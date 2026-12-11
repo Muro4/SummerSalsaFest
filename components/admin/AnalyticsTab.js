@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { PASS_TYPES, passLabel, euro } from "@/lib/passes";
 import { accommodationPrice, hasAccommodation, isPaid } from "@/lib/ticket-totals";
 import { nameChangeFees } from "@/lib/name-change";
+import { promoterIdOf } from "@/lib/promoter-compat";
 
 // Spacing, type and radii follow a 4-point scale.
 
@@ -184,7 +185,7 @@ export default function AnalyticsTab({ tickets }) {
 
    const passCounts = PASS_TYPES.map(type => ({ type, count: sales.filter(event => event.ticket.passType === type).length }));
    const otherCount = sales.length - passCounts.reduce((sum, pass) => sum + pass.count, 0);
-   const viaGuestDancers = sales.filter(event => event.ticket.ambassadorId).length;
+   const viaPromoters = sales.filter(event => promoterIdOf(event.ticket)).length;
    const withStay = sales.filter(event => hasAccommodation(event.ticket)).length;
 
    const getChartData = () => {
@@ -286,7 +287,7 @@ export default function AnalyticsTab({ tickets }) {
             <Card className="flex flex-col justify-center">
                <Label className="mb-4">{t('commissions')}</Label>
                <p className="font-bebas tracking-wide text-4xl xl:text-5xl text-slate-900 leading-none tabular-nums">{euro(-totals.commission)}</p>
-               <p className="mt-4 text-xs font-bold text-slate-400">{t('commissionsHint', { count: viaGuestDancers })}</p>
+               <p className="mt-4 text-xs font-bold text-slate-400">{t('commissionsHint', { count: viaPromoters })}</p>
             </Card>
          </div>
 
@@ -326,8 +327,8 @@ export default function AnalyticsTab({ tickets }) {
                   {otherCount > 0 && <p className="text-xs font-bold text-slate-400">{t('otherPasses', { count: otherCount })}</p>}
                </div>
                <div className="mt-6 pt-4 border-t border-gray-100 grid grid-cols-3 gap-4 text-center">
-                  <div><p className="text-lg font-black text-slate-900 tabular-nums">{sales.length - viaGuestDancers}</p><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-1">{t('channelOnline')}</p></div>
-                  <div><p className="text-lg font-black text-slate-900 tabular-nums">{viaGuestDancers}</p><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-1">{t('channelGuest')}</p></div>
+                  <div><p className="text-lg font-black text-slate-900 tabular-nums">{sales.length - viaPromoters}</p><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-1">{t('channelOnline')}</p></div>
+                  <div><p className="text-lg font-black text-slate-900 tabular-nums">{viaPromoters}</p><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-1">{t('channelGuest')}</p></div>
                   <div><p className="text-lg font-black text-slate-900 tabular-nums">{withStay}</p><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-1">{t('withStay')}</p></div>
                </div>
             </Card>

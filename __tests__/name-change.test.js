@@ -36,7 +36,7 @@ describe("POST /api/tickets/name", () => {
     at("2027-03-01T12:00:00Z");
     mocked.db = new MemoryFirestore();
     mocked.verify.mockImplementation(async token => ({ uid: token, email: token + "@example.com" }));
-    for (const [uid, role] of [["amb-a", "ambassador"], ["amb-b", "ambassador"], ["admin", "superadmin"], ["attendee", "user"]]) await seed("users", uid, { role, displayName: uid });
+    for (const [uid, role] of [["amb-a", "promoter"], ["amb-b", "promoter"], ["admin", "superadmin"], ["attendee", "user"]]) await seed("users", uid, { role, displayName: uid });
     await seed("tickets", "ticket-a", pass);
   });
   afterEach(() => { vi.useRealTimers(); });
@@ -59,7 +59,7 @@ describe("POST /api/tickets/name", () => {
     expect(ticket.nameChanges.map(change => change.fee)).toEqual([25, 25]);
   });
 
-  it("refuses a fee the ambassador did not confirm", async () => {
+  it("refuses a fee the promoter did not confirm", async () => {
     at("2027-07-08T00:00:01+03:00");
     const response = await rename(req({ ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 0 }));
     expect(response.status).toBe(409);
@@ -107,7 +107,7 @@ describe("POST /api/tickets/name", () => {
     expect((await rename(req({ ticketId: "ticket-a", name: "MARIA PETROVA", expectedFee: 0 }))).status).toBe(409);
   });
 
-  it("charges a superadmin the fee on their own guest dancer passes, as the dashboard shows", async () => {
+  it("charges a superadmin the fee on their own promoter passes, as the dashboard shows", async () => {
     await seed("tickets", "ticket-own", { ...pass, userId: "admin" });
     at("2027-07-10T10:00:00+03:00");
     const response = await rename(req({ ticketId: "ticket-own", name: "MARIA PETROVA", expectedFee: 25 }, "admin"));

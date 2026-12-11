@@ -4,18 +4,19 @@ import { ApiError, apiError, authenticate, documentId, requestBody, requestTime 
 import { isAttendeeName } from "@/lib/validation";
 import { nameChangePolicy } from "@/lib/name-change";
 import { assertRenamable, renameTicket } from "@/lib/name-change-server";
+import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 // Changes the attendee (pass owner) on an active ticket. The fee is decided here,
-// from the server clock, and accumulated on the ticket so the ambassador's amount owed
+// from the server clock, and accumulated on the ticket so the promoter's amount owed
 // includes it. The client sends the fee it displayed; a mismatch is refused so nobody
 // is charged an amount they did not confirm (e.g. when a request crosses 8 July).
 // An admin change (superadmin, sent from the admin panel with asAdmin) is not charged and is
 // not bound by the July dates: admins fix names for the organisers, including at the check-in
-// desk. A superadmin using the guest dancer dashboard is charged like any guest dancer.
+// desk. A superadmin using the promoter dashboard is charged like any promoter.
 // Attendees who bought their own pass pay by card instead: /api/tickets/name-checkout.
 export async function POST(req) {
   try {
-    const actor = await authenticate(req, ["ambassador", "superadmin"]);
+    const actor = await authenticate(req, [...PROMOTER_ROLES, "superadmin"]);
     const body = await requestBody(req);
     const ticketId = documentId(body.ticketId);
     if (!isAttendeeName(body.name) || !Number.isFinite(body.expectedFee)) throw new ApiError("invalidInput");

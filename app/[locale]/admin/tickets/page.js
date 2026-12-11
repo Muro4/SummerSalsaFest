@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { getPassStyle, passLabel, passOptions } from "@/lib/passes";
 import { useTranslations } from "next-intl";
+import { promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 // --- SHARED PASS STYLING ---
 
@@ -212,14 +213,14 @@ export default function AdminTicketsReadOnly() {
   // --- FILTERED LIST ---
   const search = searchTerm.toLowerCase();
   const filteredTickets = data.tickets.filter(t => {
-    const ambTag = usersById.get(t.userId)?.ambassadorDisplayName || "";
+    const promoterTag = promoterDisplayNameOf(usersById.get(t.userId));
 
     const displayStatus = stagedChanges[t.id] || t.status;
 
     const matchesSearch =
       t.userName?.toLowerCase().includes(search) ||
       t.ticketID?.toLowerCase().includes(search) ||
-      ambTag.toLowerCase().includes(search);
+      promoterTag.toLowerCase().includes(search);
 
     const matchesStatus = statusFilter === "all" || displayStatus === statusFilter;
     const matchesPass = passFilter === "all" || t.passType === passFilter;
@@ -340,7 +341,7 @@ export default function AdminTicketsReadOnly() {
             ============================================== */}
         <div className="md:hidden flex flex-col gap-4">
           {filteredTickets.map((t) => {
-            const ambTag = usersById.get(t.userId)?.ambassadorDisplayName;
+            const promoterTag = promoterDisplayNameOf(usersById.get(t.userId)) || undefined;
             const displayStatus = stagedChanges[t.id] || t.status;
 
             return (
@@ -358,13 +359,13 @@ export default function AdminTicketsReadOnly() {
                   </span>
                 </div>
 
-                {/* Left-Aligned Ambassador Row (Dotted Line Design) */}
+                {/* Left-Aligned Promoter Row (Dotted Line Design) */}
                 <div className="flex items-center w-full mt-1">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 shrink-0">{tr("thGuest")}</span>
                   <div className="flex-grow border-b-2 border-dotted border-gray-200 mx-3 relative top-[1px]"></div>
                   <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-700 shrink-0">
                     <Users size={12} className="text-slate-400" />
-                    {ambTag ? ambTag : <span className="text-slate-300">{tr("lblDirect")}</span>}
+                    {promoterTag ? promoterTag : <span className="text-slate-300">{tr("lblDirect")}</span>}
                   </span>
                 </div>
 
@@ -406,15 +407,15 @@ export default function AdminTicketsReadOnly() {
               </thead>
               <tbody className="uppercase text-xs">
                 {filteredTickets.map((t) => {
-                  const ambTag = usersById.get(t.userId)?.ambassadorDisplayName;
+                  const promoterTag = promoterDisplayNameOf(usersById.get(t.userId)) || undefined;
                   const displayStatus = stagedChanges[t.id] || t.status;
 
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/50 transition-colors group">
 
                       <td className="p-6 pl-10 align-middle border-b border-gray-50">
-                        {ambTag ? (
-                          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-widest"><Users size={12} className="text-slate-400" /> {ambTag}</span>
+                        {promoterTag ? (
+                          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-widest"><Users size={12} className="text-slate-400" /> {promoterTag}</span>
                         ) : (
                           <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">{tr("lblDirect")}</span>
                         )}

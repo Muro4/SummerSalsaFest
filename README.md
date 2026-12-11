@@ -15,9 +15,9 @@ A full-stack, real-time web application built to handle ticket sales, user manag
 * Admin Dashboard: A comprehensive, persistent control panel featuring:
   - Analytics: Real-time metrics on ticket sales and revenue generation.
   - Live Data Tables: Manage users, tickets, and artists with instant Firebase syncing. Includes a local Undo/Redo staging engine that protects live data until changes are explicitly saved.
-  - Inbox Manager: Handle ambassador requests and contact form submissions directly from the platform.
+  - Inbox Manager: Handle promoter requests and contact form submissions directly from the platform.
   - Dev Tools & Time Machine: A developer panel that allows administrators to simulate future dates to test pricing schedules, toggle global ticket sales on/off, and run live system diagnostics.
-* Ambassador System: Allows designated users to generate tracking links, promote the event, and manage their specific guest lists.
+* Promoter System: Allows designated users to generate tracking links, promote the event, and manage their specific guest lists.
 * Internationalization (i18n): Full multi-language support (English and Bulgarian) implemented throughout the application.
 
 ### Tech Stack
@@ -85,9 +85,9 @@ This application is optimized for deployment on Vercel. Ensure all environment v
 * Административен Панел (Admin Dashboard): Изчерпателен контролен панел, включващ:
   - Анализи (Analytics): Статистика в реално време за продажби и приходи.
   - Таблици с данни на живо: Управление на потребители, билети и артисти с мигновена синхронизация с Firebase. Включва локална система за отмяна/връщане на промените (Undo/Redo), която предпазва базата данни до окончателно запазване.
-  - Управление на съобщения (Inbox): Обработка на заявки от посланици (ambassadors) и контактни форми.
+  - Управление на съобщения (Inbox): Обработка на заявки от промоутъри и контактни форми.
   - Инструменти за разработка (Dev Tools): Панел, който позволява симулиране на бъдещи дати за тестване на ценовите периоди, глобално спиране/пускане на продажбите и диагностика на системата.
-* Посланическа Система (Ambassador System): Позволява на определени потребители да генерират проследяващи линкове и да управляват своите списъци с гости.
+* Система за промоутъри (Promoter System): Позволява на определени потребители да генерират проследяващи линкове и да управляват своите списъци с гости.
 * Многоезичност (i18n): Пълна поддръжка на английски и български език в цялото приложение.
 
 ### Технологичен Стек

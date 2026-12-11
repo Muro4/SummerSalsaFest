@@ -7,11 +7,11 @@ import CustomDropdown from "@/components/CustomDropdown";
 import { usePopup } from "@/components/PopupProvider";
 import { auth } from "@/lib/firebase";
 import { getPriceAtDate } from "@/lib/pricing";
-import { HOTELS, ambassadorStayPrice, remainingTime, roomState } from "@/lib/rooms";
+import { HOTELS, promoterStayPrice, remainingTime, roomState } from "@/lib/rooms";
 import { isAttendeeName as validName, isEmail } from "@/lib/validation";
 import { roomError, roomRequest } from "@/lib/room-client";
 import useRooms from "@/lib/useRooms";
-import RoomPicker from "@/components/ambassador/RoomPicker";
+import RoomPicker from "@/components/promoter/RoomPicker";
 import { getPassStyle, euro, commissionFor } from "@/lib/passes";
 
 // --- Core Logic & Helpers ---
@@ -139,10 +139,10 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
 
   const visibleRows = groupRows.filter(row => (row.name || "").toLowerCase().includes(search.toLowerCase()) && (passFilter === "all" || row.type === passFilter));
 
-  // Ambassadors see and pay the ambassador price, never the hotel rate.
+  // Promoters see and pay the promoter price, never the hotel rate.
   const accommodationCost = row => {
     const room = row.roomId && rooms.find(candidate => candidate.id === row.roomId);
-    return room ? ambassadorStayPrice(room) : 0;
+    return room ? promoterStayPrice(room) : 0;
   };
   const passSales = groupRows.reduce((sum, row) => sum + price(row.type), 0);
   const accommodationSales = groupRows.reduce((sum, row) => sum + accommodationCost(row), 0);

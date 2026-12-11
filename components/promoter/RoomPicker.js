@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import Button from "@/components/Button";
 import RoomModal from "@/components/rooms/RoomModal";
 import { BOARD_OPTIONS } from "@/lib/constants";
-import { STAY_NIGHTS, ambassadorStayPrice, byRoomNumber, remainingTime, roomState, roomType } from "@/lib/rooms";
+import { STAY_NIGHTS, promoterStayPrice, byRoomNumber, remainingTime, roomState, roomType } from "@/lib/rooms";
 import { isAttendeeName } from "@/lib/validation";
 import { euro } from "@/lib/passes";
 
@@ -19,7 +19,7 @@ function BedGlyph({ kind }) {
   return <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${styles[kind]}`}><Icon size={16} /></span>;
 }
 
-// Room choice for one attendee. Prices shown are the ambassador price for the whole stay.
+// Room choice for one attendee. Prices shown are the promoter price for the whole stay.
 // hint replaces the hold explanation (the history tab books the bed directly, without a hold).
 export default function RoomPicker({ hotelId, attendee, rooms, now, uid, nights = STAY_NIGHTS, hint, loading, roomsError, error, busy, onRetry, onAssign, onClose }) {
   const t = useTranslations("DraftTab");
@@ -65,7 +65,7 @@ export default function RoomPicker({ hotelId, attendee, rooms, now, uid, nights 
                   <p className="text-xs text-slate-500">{r(`types.${roomType(room)}`)} · {r(`board.${board}`)}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <span className="block text-xl font-bold leading-8 tabular-nums text-slate-900">{euro(ambassadorStayPrice(room, nights))}</span>
+                  <span className="block text-xl font-bold leading-8 tabular-nums text-slate-900">{euro(promoterStayPrice(room, nights))}</span>
                   <span className="block text-xs text-slate-500">{t("stayTotal")}</span>
                 </div>
               </div>

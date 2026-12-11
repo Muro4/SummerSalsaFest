@@ -3,10 +3,11 @@ import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { deleteAt } from "@/lib/retention";
 import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, roomState, roomUpdate } from "@/lib/rooms";
+import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 export async function POST(req) {
   try {
-    const actor = await authenticate(req, ["ambassador", "superadmin"]);
+    const actor = await authenticate(req, [...PROMOTER_ROLES, "superadmin"]);
     const body = await requestBody(req);
     if (!["lock", "unlock", "details"].includes(body.action)) throw new ApiError("invalidInput");
     const ids = body.action === "unlock" ? (body.draftIds || [body.draftId]) : [body.draftId];
@@ -22,7 +23,7 @@ export async function POST(req) {
       drafts.forEach(snap => { if (snap.data()?.state === "held" && snap.data().roomId) roomIds.add(snap.data().roomId); });
       const snapshots = roomIds.size ? await tx.getAll(...[...roomIds].map(id => adminDb.collection("rooms").doc(id))) : [];
       const now = Date.now(); // Re-evaluated on every transaction retry.
-      // A new hold may not take an ambassador past MAX_ACTIVE_HOLDS live holds. Moving an existing
+      // A new hold may not take a promoter past MAX_ACTIVE_HOLDS live holds. Moving an existing
       // hold to another room does not count twice; expired holds do not count at all.
       if (body.action === "lock" && actor.role !== "superadmin") {
         const held = await tx.get(adminDb.collection("room_drafts").where("ownerId", "==", actor.uid).where("state", "==", "held"));

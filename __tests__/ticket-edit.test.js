@@ -12,7 +12,7 @@ const read = async (collection, id) => (await mocked.db.collection(collection).d
 const seed = (collection, id, data) => mocked.db.collection(collection).doc(id).set(data);
 const at = iso => vi.setSystemTime(new Date(iso));
 const pass = {
-  userId: "amb-a", ambassadorId: "amb-a", userName: "ANNA IVANOVA", ticketID: "ABC123", status: "active", festivalYear: 2027,
+  userId: "amb-a", promoterId: "amb-a", userName: "ANNA IVANOVA", ticketID: "ABC123", status: "active", festivalYear: 2027,
   passType: "Full Pass", price: 110, commission: 10, accommodation: "Detelina", roomId: "room-d", days: 3, accommodationPrice: 210,
   purchaseDate: "2027-02-01T10:00:00.000Z",
 };
@@ -25,23 +25,23 @@ describe("edit deadline (festival-local)", () => {
     expect(ticketEditsOpen(2027, new Date("2027-07-19T00:00:00+03:00"))).toBe(false);
     expect(ticketEditsOpen(undefined, new Date("2027-01-01"))).toBe(false);
   });
-  it("applies only to active passes registered by a guest dancer", () => {
+  it("applies only to active passes registered by a promoter", () => {
     const now = new Date("2027-05-01T12:00:00Z");
     expect(canEditTicket(pass, now)).toBe(true);
     expect(canEditTicket({ ...pass, status: "used" }, now)).toBe(false);
-    expect(canEditTicket({ ...pass, ambassadorId: null }, now)).toBe(false);
+    expect(canEditTicket({ ...pass, promoterId: null }, now)).toBe(false);
   });
 });
 
 describe("admin pass-type change", () => {
   const july = new Date("2027-07-10T10:00:00+03:00");
-  it("reprices guest dancer passes at today's price with the new commission, whatever the status", () => {
+  it("reprices promoter passes at today's price with the new commission, whatever the status", () => {
     expect(passTypeChange(pass, "Performers Pass", "active", july)).toEqual({ passType: "Performers Pass", price: 90, commission: 5 });
     expect(passTypeChange({ ...pass, status: "used" }, "Full Pass", "used", july)).toEqual({ passType: "Full Pass", price: 140, commission: 10 });
     expect(passTypeChange(pass, "Free Full Pass", "active", july)).toEqual({ passType: "Free Full Pass", price: 0, commission: 0 });
   });
   it("keeps the old behaviour for website purchases: only pending tickets are repriced, with the markup", () => {
-    const web = { ...pass, ambassadorId: null, commission: 0 };
+    const web = { ...pass, promoterId: null, commission: 0 };
     expect(passTypeChange(web, "Full Pass", "pending", july)).toEqual({ passType: "Full Pass", price: 145 });
     expect(passTypeChange(web, "Performers Pass", "active", july)).toEqual({ passType: "Performers Pass" });
   });
@@ -53,10 +53,10 @@ describe("POST /api/tickets/edit", () => {
     at("2027-07-10T10:00:00+03:00");
     mocked.db = new MemoryFirestore();
     mocked.verify.mockImplementation(async token => ({ uid: token, email: token + "@example.com" }));
-    for (const [uid, role] of [["amb-a", "ambassador"], ["amb-b", "ambassador"], ["admin", "superadmin"]]) await seed("users", uid, { role, displayName: uid });
+    for (const [uid, role] of [["amb-a", "promoter"], ["amb-b", "promoter"], ["admin", "superadmin"]]) await seed("users", uid, { role, displayName: uid });
     await seed("tickets", "ticket-a", pass);
-    await seed("rooms", "room-d", room("Detelina", "101", { ambassadorRate: 70, occupants: [guest] }));
-    await seed("rooms", "room-k", room("Kabakum", "7", { ambassadorRate: 55 }));
+    await seed("rooms", "room-d", room("Detelina", "101", { promoterRate: 70, occupants: [guest] }));
+    await seed("rooms", "room-k", room("Kabakum", "7", { promoterRate: 55 }));
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
@@ -73,7 +73,7 @@ describe("POST /api/tickets/edit", () => {
     expect(await read("tickets", "ticket-a")).toMatchObject({ price: 0, commission: 0 });
   });
 
-  it("moves the guest to another hotel at that room's current ambassador price", async () => {
+  it("moves the guest to another hotel at that room's current promoter price", async () => {
     const response = await edit(req({ ticketId: "ticket-a", action: "room", roomId: "room-k" }));
     expect(response.status).toBe(200);
     expect(await read("tickets", "ticket-a")).toMatchObject({ roomId: "room-k", accommodation: "Kabakum", days: 3, accommodationPrice: 165 });
@@ -83,7 +83,7 @@ describe("POST /api/tickets/edit", () => {
 
   it("adds a stay to a pass without one and removes it again", async () => {
     await seed("tickets", "ticket-a", { ...pass, accommodation: "None", roomId: null, days: 0, accommodationPrice: 0 });
-    await seed("rooms", "room-d", room("Detelina", "101", { ambassadorRate: 70 }));
+    await seed("rooms", "room-d", room("Detelina", "101", { promoterRate: 70 }));
     expect((await edit(req({ ticketId: "ticket-a", action: "room", roomId: "room-d" }))).status).toBe(200);
     expect(await read("tickets", "ticket-a")).toMatchObject({ roomId: "room-d", accommodation: "Detelina", days: 3, accommodationPrice: 210 });
     expect((await edit(req({ ticketId: "ticket-a", action: "room", roomId: null }))).status).toBe(200);
@@ -111,9 +111,9 @@ describe("POST /api/tickets/edit", () => {
     expect((await edit(req(travelled))).status).toBe(200);
   });
 
-  it("only lets the guest dancer who registered an active pass change it", async () => {
+  it("only lets the promoter who registered an active pass change it", async () => {
     expect((await edit(req({ ticketId: "ticket-a", action: "passType", passType: "Performers Pass" }, "amb-b"))).status).toBe(403);
-    await seed("tickets", "web", { ...pass, ambassadorId: null });
+    await seed("tickets", "web", { ...pass, promoterId: null });
     expect((await edit(req({ ticketId: "web", action: "passType", passType: "Performers Pass" }))).status).toBe(403);
     await seed("tickets", "used", { ...pass, status: "used" });
     expect(await (await edit(req({ ticketId: "used", action: "passType", passType: "Performers Pass" }))).json()).toEqual({ error: "ticketEditInactive" });

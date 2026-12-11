@@ -7,7 +7,7 @@
 web
 
 ## Users
-Several audiences, weighted equally: festival attendees buying tickets, admins and gate staff running the event dashboard and QR check-in scanner, and ambassadors promoting the event with tracking links and guest lists.
+Several audiences, weighted equally: festival attendees buying tickets, admins and gate staff running the event dashboard and QR check-in scanner, and promoters promoting the event with tracking links and guest lists.
 
 ## Product Purpose
 A ticketing and management platform for Summer Salsa Fest. It sells passes (Full, Party, Day) through Stripe checkout, scans guests in at the door, and gives administrators live analytics and data management. Success means smooth ticket sales and reliable check-in on event day.
@@ -24,7 +24,7 @@ Open: not yet confirmed.
 - Ticket checkout via Stripe, with pricing tiers based on the current date.
 - QR gate scanner with manual ID fallback; prevents double scans in real time.
 - Admin dashboard: analytics, live data tables with undo/redo staging, inbox manager, dev tools.
-- Ambassador system with tracking links and guest lists.
+- Promoter system with tracking links and guest lists.
 - Full English and Bulgarian support (next-intl).
 - Stack: Next.js (App Router), Firebase (Firestore, Auth), Stripe, Tailwind CSS, Lucide icons.
 

@@ -10,7 +10,10 @@ service cloud.firestore {
     function isAdmin() { return getRole() == 'admin' || getRole() == 'superadmin'; }
     function isSuperAdmin() { return getRole() == 'superadmin'; }
     function isScanner() { return getRole() == 'scanner'; }
-    function isRoomStaff() { return getRole() in ['ambassador', 'superadmin']; }
+    // TEMPORARY (Phase B of the ambassador -> promoter rename removes 'ambassador' and the legacy blocks below):
+    // accounts and documents are migrated by scripts/migrate-promoter-rename.mjs after this deploy.
+    function isPromoterRole(role) { return role in ['promoter', 'ambassador']; }
+    function isRoomStaff() { return isPromoterRole(getRole()) || getRole() == 'superadmin'; }
 
     // A field that is either absent or a string of at most `max` characters.
     function optionalText(data, key, max) { return !(key in data) || (data[key] is string && data[key].size() <= max); }
@@ -34,13 +37,13 @@ service cloud.firestore {
 
       // Roles and application decisions change only through the audited admin API
       // (/api/admin/changes, /api/admin/applications). Users can only update safe profile fields;
-      // guest dancers (and superadmins on that dashboard) may also set their public name.
+      // promoters (and superadmins on that dashboard) may also set their public name.
       allow update: if (isSuperAdmin() && !changed().hasAny(['role', 'applicationStatus']))
         || (isOwner(userId)
-          && changed().hasOnly(['displayName', 'applicationNotified', 'phone', 'country', 'ambassadorDisplayName'])
-          && (!changed().hasAny(['ambassadorDisplayName']) || resource.data.role in ['ambassador', 'superadmin'])
+          && changed().hasOnly(['displayName', 'applicationNotified', 'phone', 'country', 'promoterDisplayName'])
+          && (!changed().hasAny(['promoterDisplayName']) || isPromoterRole(resource.data.role) || resource.data.role == 'superadmin')
           && optionalText(request.resource.data, 'displayName', 150)
-          && optionalText(request.resource.data, 'ambassadorDisplayName', 80)
+          && optionalText(request.resource.data, 'promoterDisplayName', 80)
           && optionalText(request.resource.data, 'phone', 40)
           && optionalText(request.resource.data, 'country', 80)
           && (!('applicationNotified' in request.resource.data) || request.resource.data.applicationNotified is bool));
@@ -50,7 +53,7 @@ service cloud.firestore {
 
     // 2. TICKETS: Block Free Tickets & Data Tampering
     match /tickets/{ticketId} {
-      // Ambassadors see only the passes they registered (userId == their uid).
+      // Promoters see only the passes they registered (userId == their uid).
       // Scanners look passes up by code at the door; check-in itself goes through the API.
       allow read: if isOwner(resource.data.userId) || isAdmin() || isScanner();
       allow create: if false; // Strictly backend-only
@@ -64,8 +67,8 @@ service cloud.firestore {
       allow delete: if isOwner(resource.data.userId) && resource.data.status == 'pending';
     }
 
-    // Guest-dancer applications: written by the applicant, decided by a superadmin.
-    match /ambassador_requests/{requestId} {
+    // Promoter applications: written by the applicant, decided by a superadmin.
+    match /promoter_requests/{requestId} {
       allow read: if isOwner(requestId) || isAdmin();
       allow create: if isOwner(requestId)
         && request.resource.data.keys().hasOnly(['userId', 'name', 'email', 'phone', 'pitch', 'mainStyle', 'status', 'createdAt'])
@@ -80,6 +83,13 @@ service cloud.firestore {
       // Superadmins add replies here; the decision itself goes through /api/admin/applications.
       allow update: if isSuperAdmin() && !changed().hasAny(['status', 'decidedAt', 'decidedBy']);
       allow delete: if isSuperAdmin();
+    }
+
+    // TEMPORARY: the collection before the rename. Read and clean-up only (no new applications), so
+    // applications not yet copied by the migration stay visible to their owner and to admins.
+    match /ambassador_requests/{requestId} {
+      allow read: if isOwner(requestId) || isAdmin();
+      allow update, delete: if isSuperAdmin();
     }
 
     // Who changed roles, applications and tickets, and how. Written only by the admin API routes.

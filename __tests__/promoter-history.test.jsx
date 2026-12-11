@@ -9,11 +9,11 @@ vi.mock("@/lib/useRooms", () => ({ default: () => ({ rooms: mocks.rooms, loading
 vi.mock("@/lib/room-client", () => ({ roomRequest: mocks.request, roomError: (t, error) => t(`errors.${error.message}`) }));
 vi.mock("@/lib/firebase", () => ({ auth: { currentUser: { getIdToken: async () => "token" } } }));
 vi.mock("@/components/PopupProvider", () => ({ usePopup: () => ({ showPopup: mocks.popup }) }));
-import HistoryTab from "@/components/ambassador/HistoryTab";
-import SendTicketButton from "@/components/ambassador/SendTicketButton";
-import EditableEmail from "@/components/ambassador/EditableEmail";
+import HistoryTab from "@/components/promoter/HistoryTab";
+import SendTicketButton from "@/components/promoter/SendTicketButton";
+import EditableEmail from "@/components/promoter/EditableEmail";
 
-const ticket = { id: "ticket-a", ticketID: "ABC123", userName: "TEST DANCER", passType: "Full Pass", festivalYear: 2027, status: "active", guestEmail: "dancer@example.com", ambassadorId: "amb-a" };
+const ticket = { id: "ticket-a", ticketID: "ABC123", userName: "TEST DANCER", passType: "Full Pass", festivalYear: 2027, status: "active", guestEmail: "dancer@example.com", promoterId: "amb-a" };
 const wrap = children => render(<NextIntlClientProvider locale="en" messages={english}>{children}</NextIntlClientProvider>);
 beforeEach(() => { vi.clearAllMocks(); mocks.rooms = []; vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true }))); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -221,8 +221,8 @@ describe("history totals and name changes", () => {
 });
 
 describe("editing pass type and accommodation", () => {
-  const room = { id: "room-1", hotelId: "Detelina", roomNumber: "101", capacity: 2, pricePerPersonPerNight: 60, ambassadorRate: 70, occupants: [{ id: "ticket-a", ticketId: "ticket-a" }], locks: [] };
-  const other = { id: "room-2", hotelId: "Kabakum", roomNumber: "7", capacity: 2, pricePerPersonPerNight: 40, ambassadorRate: 50, occupants: [], locks: [] };
+  const room = { id: "room-1", hotelId: "Detelina", roomNumber: "101", capacity: 2, pricePerPersonPerNight: 60, promoterRate: 70, occupants: [{ id: "ticket-a", ticketId: "ticket-a" }], locks: [] };
+  const other = { id: "room-2", hotelId: "Kabakum", roomNumber: "7", capacity: 2, pricePerPersonPerNight: 40, promoterRate: 50, occupants: [], locks: [] };
   const stayed = { ...ticket, price: 140, commission: 10, accommodation: "Detelina", roomId: "room-1", days: 3, accommodationPrice: 210 };
   const history = (tickets, updated = vi.fn()) => wrap(<HistoryTab paidTickets={tickets} selectedYear="2027" setSelectedYear={vi.fn()} setFullScreenTicket={vi.fn()} onTicketUpdated={updated} />);
   const table = () => within(screen.getByRole("table"));
@@ -302,7 +302,7 @@ describe("editing pass type and accommodation", () => {
   });
 
   it("leaves out passes bought on the website, which were paid by card", () => {
-    history([stayed, { ...ticket, id: "ticket-web", userName: "WEB BUYER", ambassadorId: null, price: 145 }]);
+    history([stayed, { ...ticket, id: "ticket-web", userName: "WEB BUYER", promoterId: null, price: 145 }]);
     expect(table().queryByText("WEB BUYER")).toBeNull();
     expect(screen.getAllByText("Passes").find(node => node.tagName === "DT").nextElementSibling.textContent).toBe("€140.00");
   });

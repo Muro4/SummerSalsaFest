@@ -6,7 +6,7 @@ import { NAME_CHANGE_FEE, nameChangePolicy } from "@/lib/name-change";
 import { COMMISSIONS } from "@/lib/passes";
 import { getActiveFestivalYear, getNow } from "@/lib/utils";
 
-// Compact reference strip for ambassadors: prices, name-change rules and commission.
+// Compact reference strip for promoters: prices, name-change rules and commission.
 // Each section highlights the phase that applies today, so the strip answers
 // "what applies right now" at a glance instead of listing every rule in full.
 
@@ -44,7 +44,7 @@ function SectionTitle({ icon: Icon, children, aside }) {
 }
 
 export default function QuickInfo() {
-  const t = useTranslations("AmbassadorDashboard");
+  const t = useTranslations("PromoterDashboard");
   const now = getNow();
   const year = festivalYearFor(now);
   const currentPrice = pricePhase(now, year);

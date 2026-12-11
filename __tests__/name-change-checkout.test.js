@@ -38,7 +38,7 @@ describe("paid name change", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "test-key");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "test-webhook");
     vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://festival.example");
-    for (const [uid, role] of [["owner", "user"], ["other", "user"], ["unverified", "user"], ["amb", "ambassador"]]) await seed("users", uid, { role });
+    for (const [uid, role] of [["owner", "user"], ["other", "user"], ["unverified", "user"], ["amb", "promoter"]]) await seed("users", uid, { role });
     await seed("tickets", "ticket", pass);
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); });

@@ -21,7 +21,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   state.db = new MemoryFirestore();
   state.verify.mockImplementation(async token => ({ uid: token, email: `${token}@example.com`, email_verified: true, firebase: { sign_in_provider: "password" } }));
-  for (const [uid, role] of [["owner", "user"], ["amb", "ambassador"], ["admin", "admin"], ["root", "superadmin"], ["root2", "superadmin"]]) {
+  for (const [uid, role] of [["owner", "user"], ["amb", "promoter"], ["admin", "admin"], ["root", "superadmin"], ["root2", "superadmin"]]) {
     await seed("users", uid, { role, displayName: "Name " + uid, email: `${uid}@example.com` });
   }
   await seed("tickets", "paid", ticket());
@@ -83,9 +83,9 @@ describe("POST /api/admin/changes", () => {
   });
 
   it("lets a superadmin change roles, but not their own, and logs before and after", async () => {
-    expect((await changes(request({ changes: [{ collection: "users", id: "owner", role: "ambassador" }] }, "root"))).status).toBe(200);
-    expect((await read("users", "owner")).role).toBe("ambassador");
-    expect(await auditLog()).toMatchObject([{ action: "user.role", actor: { uid: "root" }, target: { collection: "users", id: "owner" }, before: { role: "user" }, after: { role: "ambassador" } }]);
+    expect((await changes(request({ changes: [{ collection: "users", id: "owner", role: "promoter" }] }, "root"))).status).toBe(200);
+    expect((await read("users", "owner")).role).toBe("promoter");
+    expect(await auditLog()).toMatchObject([{ action: "user.role", actor: { uid: "root" }, target: { collection: "users", id: "owner" }, before: { role: "user" }, after: { role: "promoter" } }]);
     expect((await changes(request({ changes: [{ collection: "users", id: "root", role: "user" }] }, "root"))).status).toBe(403);
     expect((await read("users", "root")).role).toBe("superadmin");
     expect((await changes(request({ changes: [{ collection: "users", id: "owner", role: "owner" }] }, "root"))).status).toBe(400);
@@ -93,7 +93,7 @@ describe("POST /api/admin/changes", () => {
   });
 
   it("prices a pass-type change on the server and ignores prices sent by the browser", async () => {
-    await seed("tickets", "guest", ticket({ ambassadorId: "amb", ticketID: "AMB001", commission: commissionFor("Full Pass") }));
+    await seed("tickets", "guest", ticket({ promoterId: "amb", ticketID: "AMB001", commission: commissionFor("Full Pass") }));
     const response = await changes(request({ changes: [
       { collection: "tickets", id: "guest", passType: "Performers Pass", price: 0, commission: 999 },
       { collection: "tickets", id: "paid", passType: "Performers Pass", price: 0 },
@@ -142,31 +142,31 @@ describe("POST /api/admin/changes", () => {
 
 describe("POST /api/admin/applications", () => {
   const application = { userId: "owner", name: "Test Dancer", email: "owner@example.com", pitch: "I dance", mainStyle: "Salsa", status: "pending", createdAt: "2027-01-01T00:00:00.000Z" };
-  beforeEach(async () => { await seed("ambassador_requests", "owner", application); });
+  beforeEach(async () => { await seed("promoter_requests", "owner", application); });
 
   it("is for superadmins only", async () => {
     const body = { requestId: "owner", decision: "approve" };
     expect((await applications(request(body))).status).toBe(401);
     for (const uid of ["owner", "amb", "admin"]) expect((await applications(request(body, uid))).status).toBe(403);
     expect((await read("users", "owner")).role).toBe("user");
-    expect((await read("ambassador_requests", "owner")).status).toBe("pending");
+    expect((await read("promoter_requests", "owner")).status).toBe("pending");
   });
 
   it("approves: the role, the application and the audit entry change together", async () => {
     const response = await applications(request({ requestId: "owner", decision: "approve" }, "root"));
-    expect(await response.json()).toEqual({ success: true, status: "approved", role: "ambassador" });
-    expect(await read("users", "owner")).toMatchObject({ role: "ambassador", applicationStatus: "approved", ambassadorDisplayName: "Test Dancer" });
-    expect(await read("ambassador_requests", "owner")).toMatchObject({ status: "approved", decidedBy: "root" });
+    expect(await response.json()).toEqual({ success: true, status: "approved", role: "promoter" });
+    expect(await read("users", "owner")).toMatchObject({ role: "promoter", applicationStatus: "approved", promoterDisplayName: "Test Dancer" });
+    expect(await read("promoter_requests", "owner")).toMatchObject({ status: "approved", decidedBy: "root" });
     expect(await auditLog()).toMatchObject([{
       action: "application.approve", actor: { uid: "root", role: "superadmin" },
-      target: { collection: "ambassador_requests", id: "owner" },
+      target: { collection: "promoter_requests", id: "owner" },
       before: { status: "pending", role: "user", applicationStatus: null },
-      after: { status: "approved", role: "ambassador", applicationStatus: "approved" },
+      after: { status: "approved", role: "promoter", applicationStatus: "approved" },
     }]);
   });
 
   it("never lowers a staff member's role on approval", async () => {
-    await seed("ambassador_requests", "admin", { ...application, userId: "admin" });
+    await seed("promoter_requests", "admin", { ...application, userId: "admin" });
     expect((await applications(request({ requestId: "admin", decision: "approve" }, "root"))).status).toBe(200);
     expect(await read("users", "admin")).toMatchObject({ role: "admin", applicationStatus: "approved" });
   });
@@ -174,14 +174,14 @@ describe("POST /api/admin/applications", () => {
   it("rejects: the role stays, the decision is logged", async () => {
     expect((await applications(request({ requestId: "owner", decision: "reject" }, "root"))).status).toBe(200);
     expect(await read("users", "owner")).toMatchObject({ role: "user", applicationStatus: "rejected" });
-    expect((await read("ambassador_requests", "owner")).status).toBe("declined");
+    expect((await read("promoter_requests", "owner")).status).toBe("declined");
     expect(await auditLog()).toMatchObject([{ action: "application.reject", after: { status: "declined", applicationStatus: "rejected" } }]);
   });
 
   it("refuses unknown decisions, missing applications and applications filed for someone else", async () => {
     expect((await applications(request({ requestId: "owner", decision: "promote" }, "root"))).status).toBe(400);
     expect((await applications(request({ requestId: "nobody", decision: "approve" }, "root"))).status).toBe(404);
-    await seed("ambassador_requests", "amb", { ...application, userId: "owner" });
+    await seed("promoter_requests", "amb", { ...application, userId: "owner" });
     expect((await applications(request({ requestId: "amb", decision: "approve" }, "root"))).status).toBe(400);
     expect(await auditLog()).toEqual([]);
   });

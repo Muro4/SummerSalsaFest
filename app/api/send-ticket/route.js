@@ -16,7 +16,8 @@ import { mailConfigured, sendMail } from "@/lib/mailer";
 // The PDF is built here from the ticket in the database (lib/ticket-pdf.js); the browser only
 // names the ticket, the recipient and the language, so no file from outside is ever emailed.
 const MAX_RECIPIENTS = 5;
-const DAILY_SENDS = { user: 10, scanner: 10, ambassador: 100, admin: 200, superadmin: 200 };
+// `ambassador` is the pre-rename role value; drop it with lib/promoter-compat.js in Phase B.
+const DAILY_SENDS = { user: 10, scanner: 10, promoter: 100, ambassador: 100, admin: 200, superadmin: 200 };
 const COOLDOWN_MS = 30_000;
 
 const lower = value => (typeof value === "string" ? value.trim().toLowerCase() : "");

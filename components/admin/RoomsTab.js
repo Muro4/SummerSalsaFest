@@ -10,7 +10,7 @@ import { roomError, roomRequest } from "@/lib/room-client";
 import { HOTELS, hotelRate } from "@/lib/rooms";
 import useHotelSettings from "@/lib/useHotelSettings";
 import useRooms from "@/lib/useRooms";
-import { AmbassadorPricesDialog, HotelRatesDialog } from "./rooms/PriceDialogs";
+import { PromoterPricesDialog, HotelRatesDialog } from "./rooms/PriceDialogs";
 import RoomEditor from "./rooms/RoomEditor";
 import RoomTable from "./rooms/RoomTable";
 import StayEditor from "./rooms/StayEditor";
@@ -131,7 +131,7 @@ export default function RoomsTab({ tickets = [], users = [] }) {
           <p className="text-xs font-bold text-slate-500">{t("managerIntro")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" icon={Tag} disabled={settingsDisabled} onClick={() => open({ kind: "ambassador" })}>{t("ambassadorPrices")}</Button>
+          <Button size="sm" variant="outline" icon={Tag} disabled={settingsDisabled} onClick={() => open({ kind: "promoter" })}>{t("promoterPrices")}</Button>
           <Button size="sm" variant="outline" icon={Settings2} disabled={settingsDisabled} onClick={() => open({ kind: "rates" })}>{t("financialsAndRates")}</Button>
         </div>
       </header>
@@ -165,10 +165,10 @@ export default function RoomsTab({ tickets = [], users = [] }) {
           </div>
         </header>
 
-        {settings.ready && hotel.ambassadorRate === null && (
+        {settings.ready && hotel.promoterRate === null && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 bg-amber-50 px-6 py-3">
-            <p className="text-xs font-bold text-amber-800">{t("ambassadorPriceMissing", { hotel: name })}</p>
-            <Button size="sm" variant="ghost" className="!text-amber-800 hover:!text-amber-900" disabled={settingsDisabled} onClick={() => open({ kind: "ambassador" })}>{t("setPrices")}</Button>
+            <p className="text-xs font-bold text-amber-800">{t("promoterPriceMissing", { hotel: name })}</p>
+            <Button size="sm" variant="ghost" className="!text-amber-800 hover:!text-amber-900" disabled={settingsDisabled} onClick={() => open({ kind: "promoter" })}>{t("setPrices")}</Button>
           </div>
         )}
 
@@ -217,7 +217,7 @@ export default function RoomsTab({ tickets = [], users = [] }) {
         />
       )}
       {dialog?.kind === "rates" && <HotelRatesDialog hotels={priceHotels} busy={busy} error={error} onClose={close} onSave={body => mutate(body)} />}
-      {dialog?.kind === "ambassador" && <AmbassadorPricesDialog hotels={priceHotels} busy={busy} error={error} onClose={close} onSave={body => mutate(body)} />}
+      {dialog?.kind === "promoter" && <PromoterPricesDialog hotels={priceHotels} busy={busy} error={error} onClose={close} onSave={body => mutate(body)} />}
     </div>
   );
 }

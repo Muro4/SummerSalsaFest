@@ -9,22 +9,22 @@ import { columnName, zip } from "@/lib/xlsx";
 const t = createTranslator({ locale: "en", messages: english, namespace: "RoomSystem" });
 const now = 1_000_000;
 const rooms = [
-  { id: "r10", hotelId: "Detelina", roomNumber: "10", capacity: 2, board: "breakfast", pricePerPersonPerNight: 60, ambassadorRate: 75, occupants: [], locks: [], isBlocked: true },
-  { id: "r9", hotelId: "Detelina", roomNumber: "9", capacity: 3, pricePerPersonPerNight: 50, ambassadorRate: 75,
+  { id: "r10", hotelId: "Detelina", roomNumber: "10", capacity: 2, board: "breakfast", pricePerPersonPerNight: 60, promoterRate: 75, occupants: [], locks: [], isBlocked: true },
+  { id: "r9", hotelId: "Detelina", roomNumber: "9", capacity: 3, pricePerPersonPerNight: 50, promoterRate: 75,
     occupants: [{ id: "t1", ticketId: "t1", days: 4 }, { id: "legacy", name: "OLD GUEST" }],
     locks: [{ ownerId: "amb", draftId: "d1", name: "HELD <B>", expiresAt: now + 60_000 }] },
   { id: "k1", hotelId: "Kabakum", roomNumber: "1", capacity: 1, pricePerPersonPerNight: 40, occupants: [], locks: [] },
 ];
-const tickets = [{ id: "t1", ticketID: "ABC123", userName: "АННА ИВАНОВА", passType: "Full Pass", ambassadorId: "amb" }];
-const users = [{ id: "amb", ambassadorDisplayName: "Maria & Co" }];
-const report = hotelReport({ hotelId: "Detelina", rooms, now, tickets, users, financials: { Detelina: { adjustments: -20, ambassadorRate: 75 } }, deposits: { Detelina: 100 } });
+const tickets = [{ id: "t1", ticketID: "ABC123", userName: "АННА ИВАНОВА", passType: "Full Pass", promoterId: "amb" }];
+const users = [{ id: "amb", promoterDisplayName: "Maria & Co" }];
+const report = hotelReport({ hotelId: "Detelina", rooms, now, tickets, users, financials: { Detelina: { adjustments: -20, promoterRate: 75 } }, deposits: { Detelina: 100 } });
 const decode = bytes => new TextDecoder().decode(bytes);
 
 describe("hotel report model", () => {
-  it("orders rooms numerically and resolves guests, ambassadors and nights", () => {
+  it("orders rooms numerically and resolves guests, promoters and nights", () => {
     expect(report.rooms.map(room => room.roomNumber)).toEqual(["9", "10"]);
     const [nine, ten] = report.rooms;
-    expect(nine.guests.map(guest => [guest.kind, guest.name, guest.code, guest.ambassador, guest.nights])).toEqual([
+    expect(nine.guests.map(guest => [guest.kind, guest.name, guest.code, guest.promoter, guest.nights])).toEqual([
       ["occupied", "АННА ИВАНОВА", "ABC123", "Maria & Co", 4],
       ["occupied", "OLD GUEST", "legacy", "", 3],
       ["held", "HELD <B>", "", "", 3],
@@ -32,7 +32,7 @@ describe("hotel report model", () => {
     expect(nine).toMatchObject({ vacant: 0, rate: 50, total: 350 });
     expect(ten).toMatchObject({ vacant: 2, isBlocked: true, board: "breakfast", total: 0 });
   });
-  it("totals confirmed stays only and keeps the ambassador price out of the figures", () => {
+  it("totals confirmed stays only and keeps the promoter price out of the figures", () => {
     expect(report.summary).toMatchObject({ guests: 2, held: 1, beds: 5, free: 0, total: 350, remaining: 230 });
     expect(JSON.stringify(report.rooms.map(({ source, ...room }) => room))).not.toContain("75");
   });
@@ -51,7 +51,7 @@ describe("hotel files", () => {
   it("lays out one row per bed with the room cells merged", () => {
     const sheet = hotelSheet(report, t, "5 Dec 2026");
     const header = sheet.rows[sheet.headerRow - 1].map(cell => cell.value);
-    expect(header).toEqual(["No.", "Room", "Room type", "Board / Meals", "Guest", "Status", "Ticket ID", "Pass type", "Responsible ambassador", "Nights", "Hotel rate / night (€)", "Room total (€)"]);
+    expect(header).toEqual(["No.", "Room", "Room type", "Board / Meals", "Guest", "Status", "Ticket ID", "Pass type", "Responsible promoter", "Nights", "Hotel rate / night (€)", "Room total (€)"]);
     const body = sheet.rows.slice(sheet.headerRow).map(row => row.map(cell => cell?.value));
     expect(body).toHaveLength(5);
     expect(body[0]).toEqual([1, "9", "Triple · 3 beds", "None", "АННА ИВАНОВА", "Confirmed", "ABC123", "Full Pass", "Maria & Co", 4, 50, 350]);

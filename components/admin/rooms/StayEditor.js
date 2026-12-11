@@ -60,7 +60,7 @@ export default function StayEditor({ stay, reports, tickets, busy, error, onSave
             <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-50 text-salsa-pink"><BedSingle size={20} /></span>
             <span className="min-w-0">
               <span className="block break-words text-base font-bold uppercase text-slate-900">{guest.name || t("unnamed")}</span>
-              <span className="block text-xs text-slate-500">{[t("roomName", { number: room.roomNumber }), guest.code, guest.passType, guest.ambassador].filter(Boolean).join(" · ")}</span>
+              <span className="block text-xs text-slate-500">{[t("roomName", { number: room.roomNumber }), guest.code, guest.passType, guest.promoter].filter(Boolean).join(" · ")}</span>
             </span>
           </div>
         )}

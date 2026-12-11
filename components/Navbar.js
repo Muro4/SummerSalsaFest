@@ -10,11 +10,12 @@ import { Link, usePathname, useRouter } from "@/routing";
 import { getActiveFestivalYear } from "@/lib/utils";
 import { NAV_LINKS } from "@/lib/nav";
 import logoImg from "../assets/logo.png";
+import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 // roles: who sees the link; null means every signed-in user.
 const ACCOUNT_LINKS = [
   { href: "/account", label: "myAccount", icon: UserIcon, roles: null },
-  { href: "/guest-dancer", label: "dashboard", icon: Shield, roles: ["ambassador", "superadmin"] },
+  { href: "/promoter", label: "dashboard", icon: Shield, roles: [...PROMOTER_ROLES, "superadmin"] },
   { href: "/admin/tickets", label: "ticketsDb", icon: Ticket, roles: ["admin", "superadmin"] },
   { href: "/admin/scanner", label: "gateScanner", icon: QrCode, roles: ["admin", "superadmin", "scanner"] },
   { href: "/admin", label: "adminPanel", icon: ShieldAlert, roles: ["superadmin"] },
@@ -109,11 +110,11 @@ export default function Navbar() {
         const data = profile.data();
         setUserData(data);
 
-        // Tell the applicant once that their guest dancer application was decided.
+        // Tell the applicant once that their promoter application was decided.
         if (["approved", "rejected"].includes(data.applicationStatus) && !data.applicationNotified) {
           updateDoc(profileRef, { applicationNotified: true }).catch(console.error);
           if (data.applicationStatus === "approved") {
-            showPopup({ type: "success", title: t("appApprovedTitle"), message: t("appApprovedMsg"), confirmText: t("appApprovedBtn"), cancelText: t("appDismissBtn"), onConfirm: () => router.push("/guest-dancer") });
+            showPopup({ type: "success", title: t("appApprovedTitle"), message: t("appApprovedMsg"), confirmText: t("appApprovedBtn"), cancelText: t("appDismissBtn"), onConfirm: () => router.push("/promoter") });
           } else {
             showPopup({ type: "info", title: t("appRejectedTitle"), message: t("appRejectedMsg"), confirmText: t("appOkBtn") });
           }

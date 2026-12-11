@@ -15,7 +15,7 @@ describe("POST /api/tickets/check-in", () => {
   beforeEach(async () => {
     mocked.db = new MemoryFirestore();
     mocked.verify.mockImplementation(async token => ({ uid: token, email: token + "@example.com" }));
-    for (const [uid, role] of [["scanner", "scanner"], ["admin", "admin"], ["amb", "ambassador"]]) await seed("users", uid, { role });
+    for (const [uid, role] of [["scanner", "scanner"], ["admin", "admin"], ["amb", "promoter"]]) await seed("users", uid, { role });
     const year = getActiveFestivalYear();
     await seed("tickets", "active", { status: "active", festivalYear: year, userName: "ANNA" });
     await seed("tickets", "pending", { status: "pending", festivalYear: year });

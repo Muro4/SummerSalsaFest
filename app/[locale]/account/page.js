@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import { getActiveFestivalYear } from "@/lib/utils";
 import AccountView from "./AccountView";
+import { isPromoterRole, promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 export default function AccountPage() {
   const t = useTranslations('Account');
@@ -25,8 +26,8 @@ export default function AccountPage() {
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState("");
 
-  const [isEditingAmbName, setIsEditingAmbName] = useState(false);
-  const [editAmbNameValue, setEditAmbNameValue] = useState("");
+  const [isEditingPromoterName, setIsEditingPromoterName] = useState(false);
+  const [editPromoterNameValue, setEditPromoterNameValue] = useState("");
 
   const [resetCooldown, setResetCooldown] = useState(0);
 
@@ -41,11 +42,11 @@ export default function AccountPage() {
 
   // --- VALIDATION LOGIC ---
   const isValidNameStr = (str) => /^[\p{L}\s\-']+$/u.test(str);
-  const isValidAmbTagStr = (str) => /^[\p{L}\p{N}\s\-']+$/u.test(str);
+  const isValidPromoterTagStr = (str) => /^[\p{L}\p{N}\s\-']+$/u.test(str);
   const isWithinWordLimit = (str) => str.trim().split(/\s+/).length <= 5;
 
   const isNameInvalid = editNameValue.length > 0 && (!isValidNameStr(editNameValue) || !isWithinWordLimit(editNameValue));
-  const isAmbNameInvalid = editAmbNameValue.length > 0 && (!isValidAmbTagStr(editAmbNameValue) || !isWithinWordLimit(editAmbNameValue));
+  const isPromoterNameInvalid = editPromoterNameValue.length > 0 && (!isValidPromoterTagStr(editPromoterNameValue) || !isWithinWordLimit(editPromoterNameValue));
 
 
   useEffect(() => {
@@ -105,11 +106,11 @@ export default function AccountPage() {
           const profile = uDoc.data();
           setUserData(profile);
           setEditNameValue(profile.displayName || "");
-          setEditAmbNameValue(profile.ambassadorDisplayName || "");
+          setEditPromoterNameValue(promoterDisplayNameOf(profile));
         }
 
         try {
-          const appDoc = await getDoc(doc(db, "ambassador_requests", user.uid));
+          const appDoc = await getDoc(doc(db, "promoter_requests", user.uid));
           if (appDoc.exists()) setHasApplied(true);
         } catch (err) {
           console.warn("Could not fetch request status:", err.message);
@@ -141,14 +142,14 @@ export default function AccountPage() {
     setLoading(false);
   };
 
-  const handleUpdateAmbassadorName = async () => {
-    if (!editAmbNameValue.trim() || isAmbNameInvalid) return;
+  const handleUpdatePromoterName = async () => {
+    if (!editPromoterNameValue.trim() || isPromoterNameInvalid) return;
     setLoading(true);
     try {
-      await setDoc(doc(db, "users", auth.currentUser.uid), { ambassadorDisplayName: editAmbNameValue.trim() }, { merge: true });
-      setUserData(prev => ({ ...prev, ambassadorDisplayName: editAmbNameValue.trim() }));
-      setIsEditingAmbName(false);
-      showPopup({ type: "success", title: t('popSaveTitle'), message: t('popSaveAmbMsg'), confirmText: t('popDoneBtn') });
+      await setDoc(doc(db, "users", auth.currentUser.uid), { promoterDisplayName: editPromoterNameValue.trim() }, { merge: true });
+      setUserData(prev => ({ ...prev, promoterDisplayName: editPromoterNameValue.trim() }));
+      setIsEditingPromoterName(false);
+      showPopup({ type: "success", title: t('popSaveTitle'), message: t('popSavePromoterMsg'), confirmText: t('popDoneBtn') });
     } catch { showPopup({ type: "error", title: t('popErrTitle'), message: t('popErrMsg'), confirmText: t('popCloseBtn') }); }
     setLoading(false);
   };
@@ -184,8 +185,8 @@ export default function AccountPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [fullScreenTicket, filteredTickets]);
 
-  // Guest dancers and admins rename from their own dashboards; attendees pay the fee here.
-  const isPromoter = userData?.role === "ambassador" || userData?.role === "superadmin";
+  // Promoters and admins rename from their own dashboards; attendees pay the fee here.
+  const isPromoter = isPromoterRole(userData?.role) || userData?.role === "superadmin";
   const renamable = renamableTickets(tickets).sort((a, b) => new Date(b.purchaseDate) - new Date(a.purchaseDate));
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-salsa-white" role="status"><Loader2 className="animate-spin text-salsa-pink" size={48} /></div>;
@@ -213,7 +214,7 @@ export default function AccountPage() {
         canRename={!isPromoter && renamable.length > 0}
         onRename={() => setRenameOpen(true)}
         name={{ editing: isEditingName, setEditing: setIsEditingName, value: editNameValue, setValue: setEditNameValue, invalid: isNameInvalid, onSave: handleUpdateName }}
-        ambName={{ editing: isEditingAmbName, setEditing: setIsEditingAmbName, value: editAmbNameValue, setValue: setEditAmbNameValue, invalid: isAmbNameInvalid, onSave: handleUpdateAmbassadorName }}
+        promoterName={{ editing: isEditingPromoterName, setEditing: setIsEditingPromoterName, value: editPromoterNameValue, setValue: setEditPromoterNameValue, invalid: isPromoterNameInvalid, onSave: handleUpdatePromoterName }}
         resetCooldown={resetCooldown}
         onResetPassword={handleResetPassword}
         onSignOut={handleSignOut}

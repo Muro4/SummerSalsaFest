@@ -134,7 +134,7 @@ export default function InboxManager({ requests = [] }) {
     showPopup({
       type: "info", title: isQuestion ? t('delTitleQ') : t('delTitleR'), message: t('delMsgSingle'), confirmText: t('btnDelYes'), cancelText: t('btnCancel'),
       onConfirm: async () => {
-        await deleteDoc(doc(db, isQuestion ? "contact_messages" : "ambassador_requests", id));
+        await deleteDoc(doc(db, isQuestion ? "contact_messages" : "promoter_requests", id));
         if (selectedItem?.id === id) { setSelectedId(null); setIsReplying(false); }
       }
     });
@@ -144,7 +144,7 @@ export default function InboxManager({ requests = [] }) {
     showPopup({
       type: "info", title: t('massDelTitle'), message: t('massDelMsg', { count: selectedIds.length }), confirmText: t('btnMassDelYes'), cancelText: t('btnCancel'),
       onConfirm: async () => {
-        const targetCollection = view === 'questions' ? "contact_messages" : "ambassador_requests";
+        const targetCollection = view === 'questions' ? "contact_messages" : "promoter_requests";
         await Promise.all(selectedIds.map(id => deleteDoc(doc(db, targetCollection, id))));
         setSelectedIds([]);
         showPopup({ type: "success", title: t('massDelSuccess'), message: t('massDelSuccessMsg', { count: selectedIds.length }) });
@@ -167,7 +167,7 @@ export default function InboxManager({ requests = [] }) {
     const isQuestion = view === 'questions';
     const emailSubject = isQuestion ? (selectedItem.subject || selectedItem.category) : t('replySubjDefault');
     const originalContent = isQuestion ? selectedItem.message : selectedItem.pitch;
-    const targetCollection = isQuestion ? "contact_messages" : "ambassador_requests";
+    const targetCollection = isQuestion ? "contact_messages" : "promoter_requests";
 
     try {
       // 🔒 SECURITY UPDATE: Fetch the Admin ID Token

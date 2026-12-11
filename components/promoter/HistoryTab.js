@@ -2,10 +2,10 @@
 import { useRef, useState } from "react";
 import { Bed, CalendarClock, ChevronDown, PencilLine, Search, Ticket, UserPen } from "lucide-react";
 import { useTranslations } from "next-intl";
-import EditableEmail from "@/components/ambassador/EditableEmail";
-import NameChangeDialog from "@/components/ambassador/NameChangeDialog";
-import RoomPicker from "@/components/ambassador/RoomPicker";
-import SendTicketButton from "@/components/ambassador/SendTicketButton";
+import EditableEmail from "@/components/promoter/EditableEmail";
+import NameChangeDialog from "@/components/promoter/NameChangeDialog";
+import RoomPicker from "@/components/promoter/RoomPicker";
+import SendTicketButton from "@/components/promoter/SendTicketButton";
 import CustomDropdown from "@/components/CustomDropdown";
 import { usePopup } from "@/components/PopupProvider";
 import { formatChangeDate, nameChangeCount, nameChangePolicy } from "@/lib/name-change";
@@ -16,6 +16,7 @@ import { canEditTicket, passPriceAt, ticketEditsOpen } from "@/lib/ticket-edit";
 import { accommodationPrice, hasAccommodation, ticketTotals } from "@/lib/ticket-totals";
 import useRooms from "@/lib/useRooms";
 import { devClock, getActiveFestivalYear, getNow } from "@/lib/utils";
+import { promoterIdOf } from "@/lib/promoter-compat";
 
 // Spacing, type and radii in this view follow a 4-point scale:
 // spacing 4/8/12/16/24/32, type 12/16/20/24/36, radii 8/12/16/24.
@@ -62,8 +63,8 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
    // Promoters only work with the current festival; earlier years are not shown.
    const selectedYear = String(getActiveFestivalYear(now));
 
-   // Passes the guest dancer bought on the website were paid by card and are not owed.
-   const registrations = paidTickets.filter(ticket => ticket.ambassadorId);
+   // Passes the promoter bought on the website were paid by card and are not owed.
+   const registrations = paidTickets.filter(ticket => promoterIdOf(ticket));
 
    const search = searchQuery.toLowerCase();
    const filteredHistory = registrations.filter(ticket => {

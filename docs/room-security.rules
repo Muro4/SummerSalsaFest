@@ -5,7 +5,7 @@
 function roomStaff() {
   return request.auth != null
     && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
-       in ['ambassador', 'superadmin'];
+       in ['promoter', 'superadmin'];
 }
 
 match /rooms/{roomId} {
@@ -36,7 +36,7 @@ match /settings/{settingId} {
 function ticketAllocationUnchanged() {
   return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
     'roomId', 'accommodation', 'days', 'accommodationPrice', 'draftId',
-    'ambassadorId', 'ambassadorName',
+    'promoterId', 'promoterName',
     // Name changes are charged by POST /api/tickets/name; clients must not
     // rename tickets directly or rewrite the accumulated fees.
     'userName', 'nameChangeFees', 'nameChanges'

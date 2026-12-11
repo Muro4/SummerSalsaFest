@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requireRoom, requestBody } from "@/lib/room-server";
-import { CONFIRMED_TICKET_STATUSES, HOTELS, MAX_PRICE, ROOM_TYPES, STAY_NIGHTS, ambassadorRate, isPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
+import { CONFIRMED_TICKET_STATUSES, HOTELS, MAX_PRICE, ROOM_TYPES, STAY_NIGHTS, promoterRate, isPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { BOARD_OPTIONS } from "@/lib/constants";
+import { promoterRateOf } from "@/lib/promoter-compat";
 
 // Superadmin room management. Each action has its own handler; every write that touches
 // rooms or tickets runs in a transaction against current data.
@@ -28,14 +29,14 @@ function hotelList(hotels, valid) {
   return hotels;
 }
 
-// The ambassador rate a room of this hotel should carry; null falls back to the hotel rate.
-const savedAmbassadorRate = (financials, hotelId) => isPrice(financials?.[hotelId]?.ambassadorRate) ? financials[hotelId].ambassadorRate : null;
+// The promoter rate a room of this hotel should carry; null falls back to the hotel rate.
+const savedPromoterRate = (financials, hotelId) => isPrice(promoterRateOf(financials?.[hotelId])) ? promoterRateOf(financials[hotelId]) : null;
 
 // A guest keeps the nightly price they were sold at while they stay in the same hotel.
-// Moving them to another hotel charges that hotel's current ambassador rate.
+// Moving them to another hotel charges that hotel's current promoter rate.
 function nightlyPrice(ticket, room) {
   const sameHotel = ticket.accommodation === room.hotelId && ticket.days > 0 && Number.isFinite(ticket.accommodationPrice);
-  return sameHotel ? ticket.accommodationPrice / ticket.days : ambassadorRate(room);
+  return sameHotel ? ticket.accommodationPrice / ticket.days : promoterRate(room);
 }
 
 async function saveFinancials(body) {
@@ -54,19 +55,19 @@ async function saveFinancials(body) {
   });
 }
 
-// Saves what ambassadors pay per person per night and mirrors it onto every room of the hotel.
-// Active passes staying there are repriced, so guest dancers always owe the current price;
+// Saves what promoters pay per person per night and mirrors it onto every room of the hotel.
+// Active passes staying there are repriced, so promoters always owe the current price;
 // checked-in passes keep the price they had.
-async function saveAmbassadorRates(body) {
-  const hotels = hotelList(body.hotels, hotel => isPrice(hotel.ambassadorRate));
+async function savePromoterRates(body) {
+  const hotels = hotelList(body.hotels, hotel => isPrice(hotel.promoterRate));
   await adminDb.runTransaction(async tx => {
     const financials = await tx.get(settingsDoc("hotel_financials"));
     const roomPages = await Promise.all(hotels.map(hotel => tx.get(adminDb.collection("rooms").where("hotelId", "==", hotel.hotelId))));
     const ticketPages = await Promise.all(hotels.map(hotel => tx.get(adminDb.collection("tickets").where("accommodation", "==", hotel.hotelId).where("status", "==", "active"))));
     const next = { ...financials.data() };
-    hotels.forEach(({ hotelId, ambassadorRate: rate }, index) => {
-      next[hotelId] = { ...next[hotelId], ambassadorRate: rate };
-      for (const room of roomPages[index].docs) tx.update(room.ref, { ambassadorRate: rate });
+    hotels.forEach(({ hotelId, promoterRate: rate }, index) => {
+      next[hotelId] = { ...next[hotelId], promoterRate: rate };
+      for (const room of roomPages[index].docs) tx.update(room.ref, { promoterRate: rate });
       for (const ticket of ticketPages[index].docs) {
         const days = ticket.data().days > 0 ? ticket.data().days : STAY_NIGHTS;
         tx.update(ticket.ref, { accommodationPrice: days * rate });
@@ -83,7 +84,7 @@ async function createRoom(body) {
     const financials = await tx.get(settingsDoc("hotel_financials"));
     tx.create(ref, {
       ...fields, ...roomUpdate(fields, { occupants: [], locks: [] }),
-      isBlocked: body.isBlocked === true, ambassadorRate: savedAmbassadorRate(financials.data(), fields.hotelId),
+      isBlocked: body.isBlocked === true, promoterRate: savedPromoterRate(financials.data(), fields.hotelId),
     });
   });
   return { roomId: ref.id };
@@ -108,7 +109,7 @@ async function changeRoom(body) {
       if (state.used && fields.hotelId !== room.hotelId) throw new ApiError("roomInUse", 409);
       tx.update(ref, {
         ...fields, ...roomUpdate(fields, state),
-        ambassadorRate: savedAmbassadorRate(financials.data(), fields.hotelId),
+        promoterRate: savedPromoterRate(financials.data(), fields.hotelId),
         ...(typeof body.isBlocked === "boolean" ? { isBlocked: body.isBlocked } : {}),
       });
     }
@@ -175,7 +176,7 @@ async function evictOrphan(body) {
 
 const HANDLERS = {
   financials: saveFinancials,
-  ambassadorRates: saveAmbassadorRates,
+  promoterRates: savePromoterRates,
   create: createRoom,
   update: changeRoom,
   block: changeRoom,

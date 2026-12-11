@@ -53,19 +53,19 @@ export function HotelRatesDialog({ hotels, busy, error, onSave, onClose }) {
   );
 }
 
-// What ambassadors pay per person per night. Hotels never see these prices.
-export function AmbassadorPricesDialog({ hotels, busy, error, onSave, onClose }) {
+// What promoters pay per person per night. Hotels never see these prices.
+export function PromoterPricesDialog({ hotels, busy, error, onSave, onClose }) {
   const t = useTranslations("RoomSystem");
-  const [values, setValues] = useState(() => Object.fromEntries(hotels.map(hotel => [hotel.hotelId, hotel.ambassadorRate ?? ""])));
+  const [values, setValues] = useState(() => Object.fromEntries(hotels.map(hotel => [hotel.hotelId, hotel.promoterRate ?? ""])));
   const filled = hotels.filter(hotel => String(values[hotel.hotelId]).trim() !== "");
   const submit = event => {
     event.preventDefault();
-    onSave({ action: "ambassadorRates", hotels: filled.map(hotel => ({ hotelId: hotel.hotelId, ambassadorRate: Number(values[hotel.hotelId]) })) });
+    onSave({ action: "promoterRates", hotels: filled.map(hotel => ({ hotelId: hotel.hotelId, promoterRate: Number(values[hotel.hotelId]) })) });
   };
   return (
-    <RoomModal title={t("ambassadorPrices")} wide busy={busy} onClose={onClose}>
+    <RoomModal title={t("promoterPrices")} wide busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-6">
-        <p className="text-xs text-slate-500">{t("ambassadorPricesHint")}</p>
+        <p className="text-xs text-slate-500">{t("promoterPricesHint")}</p>
         {error && <Alert>{error}</Alert>}
         <fieldset disabled={busy} className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse">
@@ -73,8 +73,8 @@ export function AmbassadorPricesDialog({ hotels, busy, error, onSave, onClose })
               <tr>
                 <th className={`${headCell} pl-0`}>{t("hotel")}</th>
                 <th className={headCell}>{t("hotelRateColumn")}</th>
-                <th className={headCell}>{t("ambassadorPrice")}</th>
-                <th className={`${headCell} text-right`}>{t("ambassadorStay", { nights: STAY_NIGHTS })}</th>
+                <th className={headCell}>{t("promoterPrice")}</th>
+                <th className={`${headCell} text-right`}>{t("promoterStay", { nights: STAY_NIGHTS })}</th>
               </tr>
             </thead>
             <tbody>
@@ -87,7 +87,7 @@ export function AmbassadorPricesDialog({ hotels, busy, error, onSave, onClose })
                     <th scope="row" className={hotelCell}>{hotel.name}</th>
                     <td className="px-4 py-3 text-base tabular-nums leading-10 text-slate-500">{hotel.hotelRates ? rateRange(hotel.hotelRates) : "—"}</td>
                     <td className="px-4 py-3">
-                      <input aria-label={t("hotelFinancialField", { hotel: hotel.name, field: t("ambassadorPrice") })} className={inputClass} type="number" min="0" step="0.01" required={hotel.ambassadorRate !== null} placeholder={t("notSet")} value={values[hotel.hotelId]} onChange={event => setValues(previous => ({ ...previous, [hotel.hotelId]: event.target.value }))} />
+                      <input aria-label={t("hotelFinancialField", { hotel: hotel.name, field: t("promoterPrice") })} className={inputClass} type="number" min="0" step="0.01" required={hotel.promoterRate !== null} placeholder={t("notSet")} value={values[hotel.hotelId]} onChange={event => setValues(previous => ({ ...previous, [hotel.hotelId]: event.target.value }))} />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="block text-base font-bold leading-10 tabular-nums text-slate-900">{price === null || !Number.isFinite(price) ? "—" : euro(price * STAY_NIGHTS)}</span>
