@@ -13,7 +13,6 @@
   "dependencies": {
     "firebase": "^11.10.0",
     "firebase-admin": "^14.5.0",
-    "html-to-image": "^1.11.13",
     "html5-qrcode": "^2.3.8",
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^4.2.0",
@@ -21,6 +20,7 @@
     "next": "^15.5.29",
     "next-intl": "^4.8.3",
     "nodemailer": "^10.2.1",
+    "qrcode": "^1.5.4",
     "qrcode.react": "^4.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

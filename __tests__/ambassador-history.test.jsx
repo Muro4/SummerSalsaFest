@@ -4,13 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { NextIntlClientProvider } from "next-intl";
 import english from "@/messages/en.json";
 
-const mocks = vi.hoisted(() => ({ popup: vi.fn(), capture: vi.fn(async () => "data:image/png;base64,image"), request: vi.fn(), rooms: [] }));
+const mocks = vi.hoisted(() => ({ popup: vi.fn(), request: vi.fn(), rooms: [] }));
 vi.mock("@/lib/useRooms", () => ({ default: () => ({ rooms: mocks.rooms, loading: false, error: false, now: Date.now(), retry: vi.fn() }) }));
 vi.mock("@/lib/room-client", () => ({ roomRequest: mocks.request, roomError: (t, error) => t(`errors.${error.message}`) }));
 vi.mock("@/lib/firebase", () => ({ auth: { currentUser: { getIdToken: async () => "token" } } }));
 vi.mock("@/components/PopupProvider", () => ({ usePopup: () => ({ showPopup: mocks.popup }) }));
-vi.mock("html-to-image", () => ({ toPng: mocks.capture }));
-vi.mock("jspdf", () => ({ default: class { addImage() {} output() { return "data:application/pdf;base64,pdf"; } } }));
 import HistoryTab from "@/components/ambassador/HistoryTab";
 import SendTicketButton from "@/components/ambassador/SendTicketButton";
 import EditableEmail from "@/components/ambassador/EditableEmail";
@@ -31,7 +29,7 @@ it("shows next festival year records with Send instead of View, including disabl
   expect(table.querySelector("tbody tr").className).toContain("hover:bg-gray-100");
 });
 
-it("sends the attached email once without triggering the row action", async () => {
+it("asks the server to send the pass once, without a file, and without triggering the row action", async () => {
   const rowAction = vi.fn();
   wrap(<div onClick={rowAction}><SendTicketButton roster={{ ...ticket, email: ticket.guestEmail }} /></div>);
   const button = screen.getByRole("button", { name: "Send" });
@@ -39,7 +37,7 @@ it("sends the attached email once without triggering the row action", async () =
   fireEvent.click(button);
   await waitFor(() => expect(mocks.popup).toHaveBeenCalledWith(expect.objectContaining({ type: "success" })));
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ email: ticket.guestEmail, ticket: { id: ticket.id }, pdfAttachment: "data:application/pdf;base64,pdf" });
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ email: ticket.guestEmail, ticket: { id: ticket.id }, locale: "en" });
   expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer token");
   expect(rowAction).not.toHaveBeenCalled();
 });

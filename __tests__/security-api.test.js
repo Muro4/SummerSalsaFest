@@ -15,6 +15,7 @@ import { GET as sweepTickets } from "@/app/api/tickets/sweep/route";
 import { POST as contact } from "@/app/api/contact/route";
 import { GET as health } from "@/app/api/health/route";
 import { POST as wallet } from "@/app/api/google-wallet/route";
+import { POST as ticketPdf } from "@/app/api/tickets/pdf/route";
 import { getActiveFestivalYear } from "@/lib/utils";
 import { calculateFinalPrice, getPriceAtDate } from "@/lib/pricing";
 
@@ -63,9 +64,9 @@ it("email requires ownership, payment, validated content, and limits duplicate s
   await seed("tickets", "ticket", { ...pass(), status: "active", userName: "<script>bad</script>" });
   expect((await send(request(mailBody, "other"))).status).toBe(403);
   expect((await send(request({ ...mailBody, email: "a@example.com,b@example.com" }))).status).toBe(400);
-  expect((await send(request({ ...mailBody, pdfAttachment: "bad" }))).status).toBe(400);
   expect((await send(request(mailBody))).status).toBe(200);
   expect(state.mail.mock.calls[0][0].html).toContain("&lt;script&gt;");
+  expect(state.mail.mock.calls[0][0].html).not.toContain("<script>bad");
   expect((await read("tickets", "ticket")).emailSentCount).toBe(1);
   expect((await send(request(mailBody))).status).toBe(429);
 });
@@ -104,17 +105,50 @@ describe("send-ticket cannot be used as an open mail relay", () => {
     expect(state.mail).toHaveBeenCalledTimes(10);
   });
 
-  it("rejects oversized attachments and non-PDF files before reading the ticket", async () => {
-    const big = "data:application/pdf;base64," + "A".repeat(4_000_000);
-    expect((await send(request({ ...mailBody, pdfAttachment: big }))).status).toBe(400);
-    const png = "data:application/pdf;base64," + Buffer.from("\x89PNG fake").toString("base64");
-    expect((await send(request({ ...mailBody, pdfAttachment: png }))).status).toBe(400);
-    expect(state.mail).not.toHaveBeenCalled();
+  it("ignores any file sent by the browser and attaches the pass built on the server (audit 4.5)", async () => {
+    const forged = "data:application/pdf;base64," + Buffer.from("%PDF-1.4\nmalware").toString("base64");
+    expect((await send(request({ ...mailBody, pdfAttachment: forged, ticket: { id: "ticket", userName: "Someone Else", ticketID: "FORGED" } }))).status).toBe(200);
+    const [attachment] = state.mail.mock.calls[0][0].attachments;
+    expect(attachment).toMatchObject({ filename: `SummerSalsaFest_${getActiveFestivalYear()}_ABC123.pdf`, contentType: "application/pdf" });
+    expect(attachment.content.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(attachment.content.toString("latin1")).not.toContain("malware");
+    // The email describes the stored ticket, not what the browser claimed.
+    expect(state.mail.mock.calls[0][0].html).toContain("ABC123");
+    expect(state.mail.mock.calls[0][0].html).not.toContain("FORGED");
+    expect(state.mail.mock.calls[0][0].text).toContain("TEST DANCER");
+  });
+
+  it("writes the email and the pass in the language asked for", async () => {
+    expect((await send(request({ ...mailBody, locale: "bg" }))).status).toBe(200);
+    expect(state.mail.mock.calls[0][0].subject).toContain("Вашият пас");
+    expect(state.mail.mock.calls[0][0].attachments[0].content.toString("latin1")).toContain("/Lang (bg)");
+    await wait();
+    expect((await send(request({ ...mailBody, locale: "xx" }))).status).toBe(200);
+    expect(state.mail.mock.calls[1][0].subject).toContain("Your Summer Salsa Fest");
   });
 
   it("refuses before sending when the ticket is someone else's, without using the owner's quota", async () => {
     expect((await send(request(mailBody, "other"))).status).toBe(403);
     expect(await read("ticket_email_quotas", `other_${new Date().toISOString().slice(0, 10)}`)).toBeUndefined();
+  });
+});
+
+describe("pass PDF download (audit 4.5)", () => {
+  it("serves the server-built PDF to the owner and admins only, for paid passes", async () => {
+    expect((await ticketPdf(request({ id: "ticket" }, null))).status).toBe(401);
+    expect((await ticketPdf(request({ id: "ticket" }))).status).toBe(409);
+    await seed("tickets", "ticket", { ...pass(), status: "active" });
+    expect((await ticketPdf(request({ id: "ticket" }, "other"))).status).toBe(403);
+    expect((await ticketPdf(request({ id: "missing" }))).status).toBe(404);
+    expect((await ticketPdf(request({ id: "../ticket" }))).status).toBe(400);
+    for (const uid of ["owner", "admin"]) {
+      const response = await ticketPdf(request({ id: "ticket", locale: "bg" }, uid));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/pdf");
+      expect(response.headers.get("content-disposition")).toBe(`attachment; filename="SummerSalsaFest_${getActiveFestivalYear()}_ABC123.pdf"`);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+    }
   });
 });
 
