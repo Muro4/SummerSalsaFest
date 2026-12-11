@@ -3,22 +3,16 @@ import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from 'next-intl';
 import { getPassStyle, passLabel, ticketDate, ticketNameSize } from "@/lib/passes";
 
-// A paid pass as the attendee sees it: QR stub, tear line with notches, then the pass details.
-// Phones: QR on top, tear line across at 15rem. md and up: QR on the left, tear line down at 19rem.
+// A paid pass as the attendee sees it: the pass details, tear line with notches, then the QR stub,
+// as on the tickets page, in the cart and in the PDF.
+// Phones: QR below, tear line across 15rem from the bottom. md and up: QR on the right, tear line 19rem from the right.
 export default function PassTicket({ ticket }) {
   const t = useTranslations('Success');
   const { date, time } = ticketDate(ticket.purchaseDate);
 
   return (
     <div className="w-full max-w-[22rem] md:max-w-[52rem] mx-auto [filter:drop-shadow(0_24px_30px_rgba(15,23,42,0.14))_drop-shadow(0_2px_4px_rgba(15,23,42,0.06))]">
-      <article className="ticket-notched [--n1x:0px] [--n1y:15rem] [--n2x:100%] [--n2y:15rem] md:[--notch:16px] md:[--n1x:19rem] md:[--n1y:0px] md:[--n2x:19rem] md:[--n2y:100%] grid grid-rows-[15rem_auto] md:grid-rows-none md:grid-cols-[19rem_minmax(0,1fr)] rounded-3xl bg-white">
-
-        {/* QR STUB */}
-        <div className="flex items-center justify-center rounded-t-3xl md:rounded-tr-none md:rounded-l-3xl bg-slate-50 border-b-2 md:border-b-0 md:border-r-2 border-dashed border-slate-300 p-6">
-          <div className="w-44 h-44 md:w-56 md:h-56 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-            <QRCodeSVG value={ticket.ticketID} size={256} style={{ width: "100%", height: "100%" }} level="H" />
-          </div>
-        </div>
+      <article className="ticket-notched [--n1x:0px] [--n1y:calc(100%_-_15rem)] [--n2x:100%] [--n2y:calc(100%_-_15rem)] md:[--notch:16px] md:[--n1x:calc(100%_-_19rem)] md:[--n1y:0px] md:[--n2x:calc(100%_-_19rem)] md:[--n2y:100%] grid grid-rows-[auto_15rem] md:grid-rows-none md:grid-cols-[minmax(0,1fr)_19rem] rounded-3xl bg-white">
 
         {/* DETAILS */}
         <div className="min-w-0 flex flex-col p-6 md:p-10">
@@ -48,6 +42,13 @@ export default function PassTicket({ ticket }) {
               <dd className="mt-1 text-sm font-semibold tabular-nums whitespace-nowrap text-slate-900">{date} · {time}</dd>
             </div>
           </dl>
+        </div>
+
+        {/* QR STUB */}
+        <div className="flex items-center justify-center rounded-b-3xl md:rounded-bl-none md:rounded-r-3xl bg-slate-50 border-t-2 md:border-t-0 md:border-l-2 border-dashed border-slate-300 p-6">
+          <div className="w-44 h-44 md:w-56 md:h-56 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <QRCodeSVG value={ticket.ticketID} size={256} style={{ width: "100%", height: "100%" }} level="H" />
+          </div>
         </div>
       </article>
     </div>

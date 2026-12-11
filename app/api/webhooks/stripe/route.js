@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, documentId } from "@/lib/room-server";
+import { completeNameChange } from "@/lib/name-change-server";
 
 export async function POST(req) {
   try {
@@ -36,7 +37,12 @@ export async function POST(req) {
         
         const checkout = snapshot.data();
         if (checkout.status !== "pending") return;
-        
+        // An unpaid name change leaves the pass as it was.
+        if (checkout.kind === "nameChange") {
+          tx.update(ref, { status: "expired", updatedAt: new Date().toISOString() });
+          return;
+        }
+
         const tickets = await tx.getAll(...checkout.ticketIds.map(ticketId => adminDb.collection("tickets").doc(ticketId)));
         for (const ticket of tickets) {
           // Delete abandoned tickets, unless the buyer has since started a newer checkout for them.
@@ -70,7 +76,14 @@ export async function POST(req) {
           if (checkout.amountTotal !== session.amount_total || checkout.currency !== session.currency) {
              throw new ApiError("paymentMismatch", 409);
           }
-          
+
+          // A paid name change: only now does the pass get the new name.
+          // A change it cannot apply is logged below for a refund.
+          if (checkout.kind === "nameChange") {
+            await completeNameChange(tx, ref, checkout, { stripeEventId: event.id });
+            return;
+          }
+
           const tickets = await tx.getAll(...checkout.ticketIds.map(ticketId => adminDb.collection("tickets").doc(ticketId)));
           for (const ticket of tickets) {
             if (!ticket.exists || ticket.data().userId !== checkout.userId || !["pending", "active", "used"].includes(ticket.data().status)) {

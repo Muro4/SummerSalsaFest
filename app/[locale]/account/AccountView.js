@@ -15,30 +15,21 @@ const PANEL_ID = "account-panel";
 const CARD = "rounded-3xl bg-white ring-1 ring-slate-900/5 shadow-[0_12px_32px_-20px_rgba(15,23,42,0.3)]";
 const SHADOW = "[filter:drop-shadow(0_18px_24px_rgba(15,23,42,0.10))_drop-shadow(0_1px_2px_rgba(15,23,42,0.06))]";
 
-// A paid pass in the list: QR stub on the left, tear line with notches, details on the right. Opens the full-screen ticket.
+// A paid pass in the list: details on the left, tear line with notches, QR stub on the right
+// (as on the tickets page, in the cart and in the PDF). Opens the full-screen ticket.
 function PassCard({ ticket, onOpen, t }) {
   const { date, time } = ticketDate(ticket.purchaseDate);
   const isActive = ticket.status === 'active';
 
   return (
-    <li className={`${SHADOW} ${isActive ? "" : "opacity-70 grayscale-[0.4]"}`}>
+    <li>
       <button
         type="button"
         onClick={() => onOpen(ticket)}
         aria-label={`${passLabel(ticket.passType, t)}: ${ticket.userName}. ${t('tapExpand')}`}
-        className="group block w-full text-left rounded-3xl outline-none focus-visible:ring-4 focus-visible:ring-salsa-pink focus-visible:ring-offset-2 focus-visible:ring-offset-salsa-white"
+        className={`${SHADOW} ${isActive ? "" : "opacity-70 grayscale-[0.4]"} group block w-full text-left rounded-3xl outline-none focus-visible:ring-4 focus-visible:ring-salsa-pink focus-visible:ring-offset-2 focus-visible:ring-offset-salsa-white`}
       >
-        <article className="ticket-notched [--stub:7.5rem] sm:[--stub:9.5rem] [--notch:12px] [--n1x:var(--stub)] [--n1y:0px] [--n2x:var(--stub)] [--n2y:100%] grid grid-cols-[var(--stub)_minmax(0,1fr)] rounded-3xl bg-white transition-transform duration-300 group-hover:-translate-y-0.5">
-
-          {/* QR STUB */}
-          <div className="flex flex-col items-center justify-center gap-2.5 rounded-l-3xl border-r-2 border-dashed border-slate-300 bg-slate-50 p-3 sm:p-4">
-            <div className="rounded-xl bg-white p-2 ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-[1.04]">
-              <QRCodeSVG value={ticket.ticketID} size={96} level="H" className="w-16 h-16 sm:w-20 sm:h-20" />
-            </div>
-            <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 transition-colors group-hover:text-slate-900">
-              <Expand size={12} aria-hidden="true" /> <span className="text-center leading-tight">{t('tapExpand')}</span>
-            </span>
-          </div>
+        <article className="ticket-notched [--stub:7.5rem] sm:[--stub:9.5rem] [--notch:12px] [--n1x:calc(100%_-_var(--stub))] [--n1y:0px] [--n2x:calc(100%_-_var(--stub))] [--n2y:100%] grid grid-cols-[minmax(0,1fr)_var(--stub)] rounded-3xl bg-white transition-transform duration-300 group-hover:-translate-y-0.5">
 
           {/* DETAILS */}
           <div className="min-w-0 p-5 sm:p-6">
@@ -61,6 +52,16 @@ function PassCard({ ticket, onOpen, t }) {
               <span className="inline-flex items-center gap-1"><Calendar size={12} aria-hidden="true" /> {date}</span>
               <span className="inline-flex items-center gap-1"><Clock size={12} aria-hidden="true" /> {time}</span>
             </p>
+          </div>
+
+          {/* QR STUB */}
+          <div className="flex flex-col items-center justify-center gap-2.5 rounded-r-3xl border-l-2 border-dashed border-slate-300 bg-slate-50 p-3 sm:p-4">
+            <div className="rounded-xl bg-white p-2 ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-[1.04]">
+              <QRCodeSVG value={ticket.ticketID} size={96} level="H" className="w-16 h-16 sm:w-20 sm:h-20" />
+            </div>
+            <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 transition-colors group-hover:text-slate-900">
+              <Expand size={12} aria-hidden="true" /> <span className="text-center leading-tight">{t('tapExpand')}</span>
+            </span>
           </div>
         </article>
       </button>
@@ -121,7 +122,7 @@ export default function AccountView({
   userData, tickets, hasApplied,
   activeTab, setActiveTab,
   selectedYear, setSelectedYear,
-  onOpenTicket, name, ambName,
+  onOpenTicket, canRename, onRename, name, ambName,
   resetCooldown, onResetPassword, onSignOut,
 }) {
   const t = useTranslations('Account');
@@ -142,7 +143,11 @@ export default function AccountView({
             <TabNavigation tabs={tabs} activeTab={activeTab} setActiveTab={setActiveTab} />
           </div>
           {activeTab === "tickets" && (
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              {/* one entry point for all passes; the dialog asks which pass to rename */}
+              {canRename && (
+                <Button variant="ghost" size="sm" icon={Pencil} onClick={onRename} aria-haspopup="dialog">{t('renameBtn')}</Button>
+              )}
               <CustomDropdown icon={Calendar} value={selectedYear} onChange={setSelectedYear} options={generateYearOptions()} variant="quiet" />
             </div>
           )}

@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody, requestTime } from "@/lib/room-server";
 import { isAttendeeName } from "@/lib/validation";
-import { NAME_CHANGE_LIMIT, nameChangeFees, nameChangePolicy } from "@/lib/name-change";
-
-const holdsTicket = (occupant, ticketId) => !!occupant && typeof occupant === "object" && (occupant.ticketId === ticketId || occupant.id === ticketId);
+import { nameChangePolicy } from "@/lib/name-change";
+import { assertRenamable, renameTicket } from "@/lib/name-change-server";
 
 // Changes the attendee (pass owner) on an active ticket. The fee is decided here,
 // from the server clock, and accumulated on the ticket so the ambassador's amount owed
@@ -13,6 +12,7 @@ const holdsTicket = (occupant, ticketId) => !!occupant && typeof occupant === "o
 // An admin change (superadmin, sent from the admin panel with asAdmin) is not charged and is
 // not bound by the July dates: admins fix names for the organisers, including at the check-in
 // desk. A superadmin using the guest dancer dashboard is charged like any guest dancer.
+// Attendees who bought their own pass pay by card instead: /api/tickets/name-checkout.
 export async function POST(req) {
   try {
     const actor = await authenticate(req, ["ambassador", "superadmin"]);
@@ -29,27 +29,15 @@ export async function POST(req) {
       if (!snapshot.exists) throw new ApiError("ticketMissing", 404);
       const ticket = snapshot.data();
       if (!byAdmin && ticket.userId !== actor.uid) throw new ApiError("forbidden", 403);
-      if (ticket.status !== "active") throw new ApiError("nameChangeInactive", 409);
-      if (name === ticket.userName) throw new ApiError("nameUnchanged");
-      const history = Array.isArray(ticket.nameChanges) ? ticket.nameChanges : [];
-      if (history.length >= NAME_CHANGE_LIMIT) throw new ApiError("nameChangeLimit", 409);
+      assertRenamable(ticket, name);
       const policy = byAdmin ? { allowed: true, fee: 0 } : nameChangePolicy(ticket.festivalYear, now);
       if (!policy.allowed) throw new ApiError("nameChangeClosed", 403);
       if (policy.fee !== body.expectedFee) throw new ApiError("nameChangeFeeChanged", 409);
 
-      // All reads must precede writes inside a Firestore transaction.
-      const roomRef = ticket.roomId ? adminDb.collection("rooms").doc(String(ticket.roomId)) : null;
-      const room = roomRef ? await tx.get(roomRef) : null;
-
-      const entry = { from: ticket.userName || "", to: name, fee: policy.fee, changedAt: new Date(now).toISOString(), changedBy: actor.uid, ...(byAdmin ? { byAdmin: true } : {}) };
-      const update = { userName: name, nameChangeFees: nameChangeFees(ticket) + policy.fee, nameChanges: [...history, entry] };
-      tx.update(ref, update);
-
-      // Keep the hotel allocation lists showing the new guest.
-      const occupants = room?.exists ? room.data().occupants || [] : [];
-      if (occupants.some(occupant => holdsTicket(occupant, ref.id))) {
-        tx.update(roomRef, { occupants: occupants.map(occupant => holdsTicket(occupant, ref.id) ? { ...occupant, name } : occupant) });
-      }
+      const update = await renameTicket(tx, ref, ticket, {
+        name, fee: policy.fee, changedBy: actor.uid, changedAt: new Date(now).toISOString(),
+        details: byAdmin ? { byAdmin: true } : {},
+      });
       return { ...update, fee: policy.fee };
     });
 

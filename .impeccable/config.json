@@ -36,6 +36,15 @@
         ],
         "createdAt": "2026-12-05T09:39:28.291Z",
         "reason": "Intentional: dashed tear-line perforation on the ticket stub (shared ticket look across tickets, cart and success pages)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "app/[locale]/account/AccountView.js"
+        ],
+        "createdAt": "2026-12-11T12:48:19.174Z",
+        "reason": "Claude triage: dashed tear line of the notched ticket QR stub (same pattern as cart/CartView.js), not an accent bar; moved to the right side at the user's request"
       }
     ]
   }
