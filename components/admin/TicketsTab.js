@@ -11,7 +11,6 @@ import TicketModal from "@/components/TicketModal";
 import { getPassStyle, passOptions, euro } from "@/lib/passes";
 import { accommodationPrice, hasAccommodation, isPaid, ticketTotals } from "@/lib/ticket-totals";
 import { nameChangeCount } from "@/lib/name-change";
-import { promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 // A group's money, the same sums the promoter sees in their history (paid passes only):
 // passes + accommodation + name-change fees − commission = amount owed.
@@ -87,7 +86,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
      // 1. Filter Tickets
      const filtered = safeTickets.filter(ticket => {
         const purchaser = usersById.get(ticket.userId);
-        const promoterTag = promoterDisplayNameOf(purchaser);
+        const promoterTag = purchaser?.promoterDisplayName || "";
         const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
         const matchesSearch = ticket.userName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -105,7 +104,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
      const groupsObj = {};
      filtered.forEach(ticket => {
         const purchaser = usersById.get(ticket.userId);
-        const promoterTag = promoterDisplayNameOf(purchaser) || "Direct";
+        const promoterTag = purchaser?.promoterDisplayName || "Direct";
 
         if (!groupsObj[promoterTag]) {
            groupsObj[promoterTag] = {
@@ -295,7 +294,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                         {/* THE TICKETS INSIDE THE GROUP */}
                         {group.tickets.map((ticket) => {
                            const purchaser = usersById.get(ticket.userId);
-                           const promoterTag = promoterDisplayNameOf(purchaser) || undefined;
+                           const promoterTag = purchaser?.promoterDisplayName;
                            const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
                            return (
@@ -389,7 +388,7 @@ export default function TicketsTab({ tickets = [], users = [], onStageChange, hi
                   <div className="grid gap-4 @[44rem]:grid-cols-2">
                   {group.tickets.map((ticket, index) => {
                      const purchaser = usersById.get(ticket.userId);
-                     const promoterTag = promoterDisplayNameOf(purchaser) || undefined;
+                     const promoterTag = purchaser?.promoterDisplayName;
                      const displayStatus = historyStagedData?.[`tickets_${ticket.id}`]?.status || ticket.status;
 
                      return (

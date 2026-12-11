@@ -8,7 +8,6 @@ import { isEmail, isOptionalEmail } from "@/lib/validation";
 import { deleteAt } from "@/lib/retention";
 import { verifyAppCheck } from "@/lib/app-check-server";
 import { LIMITED_STATUSES, PASS_TYPES, PUBLIC_PASSES, PURCHASE_LIMIT, commissionFor } from "@/lib/passes";
-import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 
 export async function POST(req) {
@@ -18,7 +17,7 @@ export async function POST(req) {
     const actor = await authenticate(req);
 
     const { tickets, isPromoterRegistration } = await requestBody(req);
-    const staff = [...PROMOTER_ROLES, "superadmin"].includes(actor.role);
+    const staff = ["promoter", "superadmin"].includes(actor.role);
     if (isPromoterRegistration && !staff) throw new ApiError("forbidden", 403);
     const registration = !!isPromoterRegistration && staff;
     if (!Array.isArray(tickets) || !tickets.length || tickets.length > (staff ? 100 : PURCHASE_LIMIT)) throw new ApiError("invalidInput");

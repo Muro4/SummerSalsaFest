@@ -3,7 +3,6 @@ import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requireRoom, requestBody } from "@/lib/room-server";
 import { CONFIRMED_TICKET_STATUSES, HOTELS, MAX_PRICE, ROOM_TYPES, STAY_NIGHTS, promoterRate, isPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { BOARD_OPTIONS } from "@/lib/constants";
-import { promoterRateOf } from "@/lib/promoter-compat";
 
 // Superadmin room management. Each action has its own handler; every write that touches
 // rooms or tickets runs in a transaction against current data.
@@ -30,7 +29,7 @@ function hotelList(hotels, valid) {
 }
 
 // The promoter rate a room of this hotel should carry; null falls back to the hotel rate.
-const savedPromoterRate = (financials, hotelId) => isPrice(promoterRateOf(financials?.[hotelId])) ? promoterRateOf(financials[hotelId]) : null;
+const savedPromoterRate = (financials, hotelId) => isPrice(financials?.[hotelId]?.promoterRate) ? financials[hotelId].promoterRate : null;
 
 // A guest keeps the nightly price they were sold at while they stay in the same hotel.
 // Moving them to another hotel charges that hotel's current promoter rate.

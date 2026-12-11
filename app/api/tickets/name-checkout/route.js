@@ -6,7 +6,6 @@ import { isAttendeeName } from "@/lib/validation";
 import { userNameChangePolicy } from "@/lib/name-change";
 import { assertRenamable } from "@/lib/name-change-server";
 import { deleteAt } from "@/lib/retention";
-import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 // An attendee asks to put their own pass in someone else's name. This only opens a Stripe
 // checkout for the fee: the requested name is kept on the checkout session, and the Stripe
@@ -16,7 +15,7 @@ import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 export async function POST(req) {
   try {
     const actor = await authenticate(req);
-    if ([...PROMOTER_ROLES, "superadmin"].includes(actor.role)) throw new ApiError("forbidden", 403);
+    if (["promoter", "superadmin"].includes(actor.role)) throw new ApiError("forbidden", 403);
     // The receipt goes to this address, as for pass purchases (/api/checkout).
     if (!actor.email || !actor.emailVerified) throw new ApiError("emailUnverified", 403);
 

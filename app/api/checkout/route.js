@@ -6,7 +6,6 @@ import { calculateFinalPrice, isSalesOpen } from "@/lib/pricing";
 import { getActiveFestivalYear } from "@/lib/utils";
 import { PUBLIC_PASSES, PURCHASE_LIMIT } from "@/lib/passes";
 import { deleteAt } from "@/lib/retention";
-import { PROMOTER_ROLES, promoterIdOf } from "@/lib/promoter-compat";
 
 export async function POST(req) {
   try {
@@ -38,7 +37,7 @@ export async function POST(req) {
       const snapshots = await tx.getAll(...ids.map(id => adminDb.collection("tickets").doc(id)));
       // Re-check the per-festival limit at payment time (it also covers carts filled before it counted
       // pending passes). Promoters and superadmins are not limited, as in /api/tickets/create.
-      if (![...PROMOTER_ROLES, "superadmin"].includes(actor.role)) {
+      if (!["promoter", "superadmin"].includes(actor.role)) {
         const paid = await tx.get(adminDb.collection("tickets")
           .where("userId", "==", actor.uid)
           .where("festivalYear", "==", getActiveFestivalYear())
@@ -53,7 +52,7 @@ export async function POST(req) {
         if (!PUBLIC_PASSES.includes(ticket.passType)) throw new ApiError("invalidInput");
 
         // PHASE 2 FIX: Use the single source of truth for pricing
-        const isDirectPurchase = !promoterIdOf(ticket);
+        const isDirectPurchase = !ticket.promoterId;
         const currentPrice = calculateFinalPrice(ticket.passType, isDirectPurchase);
 
         // THE FIX: Explicitly attach snapshot.id so lockedPrices can find it

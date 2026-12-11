@@ -10,7 +10,6 @@ import {
   MessageSquare, AtSign, Mail
 } from "lucide-react";
 import { useTranslations } from 'next-intl';
-import { isPromoterRole } from "@/lib/promoter-compat";
 
 export default function ApplyPage() {
   const t = useTranslations('Apply');
@@ -45,7 +44,7 @@ export default function ApplyPage() {
         try {
           // Check if already an approved promoter
           const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-          if (userDoc.exists() && (isPromoterRole(userDoc.data().role) || userDoc.data().role === 'superadmin')) {
+          if (userDoc.exists() && (userDoc.data().role === 'promoter' || userDoc.data().role === 'superadmin')) {
              router.push("/account");
              return;
           }

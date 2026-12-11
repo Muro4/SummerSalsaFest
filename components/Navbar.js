@@ -10,12 +10,11 @@ import { Link, usePathname, useRouter } from "@/routing";
 import { getActiveFestivalYear } from "@/lib/utils";
 import { NAV_LINKS } from "@/lib/nav";
 import logoImg from "../assets/logo.png";
-import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 // roles: who sees the link; null means every signed-in user.
 const ACCOUNT_LINKS = [
   { href: "/account", label: "myAccount", icon: UserIcon, roles: null },
-  { href: "/promoter", label: "dashboard", icon: Shield, roles: [...PROMOTER_ROLES, "superadmin"] },
+  { href: "/promoter", label: "dashboard", icon: Shield, roles: ["promoter", "superadmin"] },
   { href: "/admin/tickets", label: "ticketsDb", icon: Ticket, roles: ["admin", "superadmin"] },
   { href: "/admin/scanner", label: "gateScanner", icon: QrCode, roles: ["admin", "superadmin", "scanner"] },
   { href: "/admin", label: "adminPanel", icon: ShieldAlert, roles: ["superadmin"] },

@@ -16,7 +16,6 @@ import { canEditTicket, passPriceAt, ticketEditsOpen } from "@/lib/ticket-edit";
 import { accommodationPrice, hasAccommodation, ticketTotals } from "@/lib/ticket-totals";
 import useRooms from "@/lib/useRooms";
 import { devClock, getActiveFestivalYear, getNow } from "@/lib/utils";
-import { promoterIdOf } from "@/lib/promoter-compat";
 
 // Spacing, type and radii in this view follow a 4-point scale:
 // spacing 4/8/12/16/24/32, type 12/16/20/24/36, radii 8/12/16/24.
@@ -64,7 +63,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
    const selectedYear = String(getActiveFestivalYear(now));
 
    // Passes the promoter bought on the website were paid by card and are not owed.
-   const registrations = paidTickets.filter(ticket => promoterIdOf(ticket));
+   const registrations = paidTickets.filter(ticket => ticket.promoterId);
 
    const search = searchQuery.toLowerCase();
    const filteredHistory = registrations.filter(ticket => {

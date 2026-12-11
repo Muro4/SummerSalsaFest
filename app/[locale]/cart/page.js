@@ -12,7 +12,6 @@ import { useTranslations } from 'next-intl';
 import { calculateFinalPrice } from "@/lib/pricing";
 import CartView from "./CartView";
 import { getActiveFestivalYear } from "@/lib/utils";
-import { promoterIdOf } from "@/lib/promoter-compat";
 
 export default function Cart() {
   const t = useTranslations('Cart');
@@ -54,7 +53,7 @@ export default function Cart() {
   }, []);
 
   // Show what checkout will charge today, not the price stored when the pass was added.
-  const priceOf = item => calculateFinalPrice(item.passType, !promoterIdOf(item));
+  const priceOf = item => calculateFinalPrice(item.passType, !item.promoterId);
   const total = items.reduce((sum, item) => sum + priceOf(item), 0);
 
   const handleClearCart = () => {

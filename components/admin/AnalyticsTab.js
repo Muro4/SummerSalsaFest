@@ -7,7 +7,6 @@ import { useTranslations } from 'next-intl';
 import { PASS_TYPES, passLabel, euro } from "@/lib/passes";
 import { accommodationPrice, hasAccommodation, isPaid } from "@/lib/ticket-totals";
 import { nameChangeFees } from "@/lib/name-change";
-import { promoterIdOf } from "@/lib/promoter-compat";
 
 // Spacing, type and radii follow a 4-point scale.
 
@@ -185,7 +184,7 @@ export default function AnalyticsTab({ tickets }) {
 
    const passCounts = PASS_TYPES.map(type => ({ type, count: sales.filter(event => event.ticket.passType === type).length }));
    const otherCount = sales.length - passCounts.reduce((sum, pass) => sum + pass.count, 0);
-   const viaPromoters = sales.filter(event => promoterIdOf(event.ticket)).length;
+   const viaPromoters = sales.filter(event => event.ticket.promoterId).length;
    const withStay = sales.filter(event => hasAccommodation(event.ticket)).length;
 
    const getChartData = () => {

@@ -12,7 +12,6 @@ import { Loader2 } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import { getActiveFestivalYear } from "@/lib/utils";
 import AccountView from "./AccountView";
-import { isPromoterRole, promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 export default function AccountPage() {
   const t = useTranslations('Account');
@@ -106,7 +105,7 @@ export default function AccountPage() {
           const profile = uDoc.data();
           setUserData(profile);
           setEditNameValue(profile.displayName || "");
-          setEditPromoterNameValue(promoterDisplayNameOf(profile));
+          setEditPromoterNameValue(profile.promoterDisplayName || "");
         }
 
         try {
@@ -186,7 +185,7 @@ export default function AccountPage() {
   }, [fullScreenTicket, filteredTickets]);
 
   // Promoters and admins rename from their own dashboards; attendees pay the fee here.
-  const isPromoter = isPromoterRole(userData?.role) || userData?.role === "superadmin";
+  const isPromoter = userData?.role === "promoter" || userData?.role === "superadmin";
   const renamable = renamableTickets(tickets).sort((a, b) => new Date(b.purchaseDate) - new Date(a.purchaseDate));
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-salsa-white" role="status"><Loader2 className="animate-spin text-salsa-pink" size={48} /></div>;

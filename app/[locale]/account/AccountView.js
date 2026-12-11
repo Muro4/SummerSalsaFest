@@ -10,7 +10,6 @@ import TabNavigation from "@/components/TabNavigation";
 import CustomDropdown from "@/components/CustomDropdown";
 import { generateYearOptions } from "@/lib/constants";
 import { getPassStyle, passLabel, ticketDate } from "@/lib/passes";
-import { isPromoterRole, promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 const PANEL_ID = "account-panel";
 const CARD = "rounded-3xl bg-white ring-1 ring-slate-900/5 shadow-[0_12px_32px_-20px_rgba(15,23,42,0.3)]";
@@ -127,7 +126,7 @@ export default function AccountView({
   resetCooldown, onResetPassword, onSignOut,
 }) {
   const t = useTranslations('Account');
-  const isPromoter = isPromoterRole(userData?.role) || userData?.role === 'superadmin';
+  const isPromoter = userData?.role === 'promoter' || userData?.role === 'superadmin';
   const tabs = [
     { id: "tickets", label: t('tabPasses'), icon: Ticket },
     { id: "settings", label: t('tabSettings'), icon: Settings },
@@ -214,7 +213,7 @@ export default function AccountView({
                     ))}
                   >
                     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${isPromoter ? 'bg-salsa-mint/30 text-teal-800' : 'bg-slate-100 text-slate-600'}`}>
-                      {isPromoterRole(userData?.role) ? t('rolePromoter') : userData?.role === 'superadmin' ? t('roleAdmin') : t('roleUser')}
+                      {userData?.role === 'promoter' ? t('rolePromoter') : userData?.role === 'superadmin' ? t('roleAdmin') : t('roleUser')}
                     </span>
                   </ProfileRow>
 
@@ -224,7 +223,7 @@ export default function AccountView({
                       label={t('lblPromoterTag')}
                       action={!promoterName.editing && <Button variant="ghost" size="sm" icon={Pencil} onClick={() => promoterName.setEditing(true)} aria-label={t('btnEdit')} className="!px-2.5 sm:!px-4"><span className="hidden sm:inline">{t('btnEdit')}</span></Button>}
                     >
-                      <EditableName id="edit-promoter-name" label={t('lblPromoterTag')} {...promoterName} error={t('errPromoterName')} display={promoterDisplayNameOf(userData) || t('notSet')} t={t} />
+                      <EditableName id="edit-promoter-name" label={t('lblPromoterTag')} {...promoterName} error={t('errPromoterName')} display={userData?.promoterDisplayName || t('notSet')} t={t} />
                     </ProfileRow>
                   )}
                 </div>

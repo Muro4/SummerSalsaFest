@@ -3,11 +3,10 @@ import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { deleteAt } from "@/lib/retention";
 import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, roomState, roomUpdate } from "@/lib/rooms";
-import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 export async function POST(req) {
   try {
-    const actor = await authenticate(req, [...PROMOTER_ROLES, "superadmin"]);
+    const actor = await authenticate(req, ["promoter", "superadmin"]);
     const body = await requestBody(req);
     if (!["lock", "unlock", "details"].includes(body.action)) throw new ApiError("invalidInput");
     const ids = body.action === "unlock" ? (body.draftIds || [body.draftId]) : [body.draftId];

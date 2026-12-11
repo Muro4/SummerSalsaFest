@@ -3,13 +3,12 @@ import { useState, useMemo } from "react";
 import { Search, ShieldAlert, Users } from "lucide-react";
 import CustomDropdown from "@/components/CustomDropdown";
 import { useTranslations } from 'next-intl';
-import { isPromoterRole, promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 const getRoleStyle = (role) => {
    const r = (role || '').toLowerCase();
    if (r === 'superadmin') return 'bg-slate-600 text-white border-transparent';
    if (r === 'admin') return 'bg-salsa-pink text-white border-transparent';
-   if (r === 'promoter' || r === 'ambassador') return 'bg-teal-300 text-teal-950 border-transparent';
+   if (r === 'promoter') return 'bg-teal-300 text-teal-950 border-transparent';
    if (r === 'user') return 'bg-sky-200 text-sky-900 border-transparent';
    return 'bg-gray-200 text-slate-700 border-transparent'; 
 };
@@ -90,9 +89,9 @@ export default function UsersTab({ users, currentUserId, onStageChange, historyS
                                  </span>
                               </td>
                               <td className="p-6 align-middle border-b border-gray-50">
-                                 {isPromoterRole(u.role) && promoterDisplayNameOf(u) ? (
+                                 {u.role === 'promoter' && u.promoterDisplayName ? (
                                     <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-widest">
-                                       <Users size={12} className="text-slate-400" /> {promoterDisplayNameOf(u)}
+                                       <Users size={12} className="text-slate-400" /> {u.promoterDisplayName}
                                     </span>
                                  ) : (
                                     <span className="text-[11px] font-black text-slate-300 uppercase tracking-widest">-</span>
@@ -148,7 +147,7 @@ export default function UsersTab({ users, currentUserId, onStageChange, historyS
                         <div className="flex-grow border-b-2 border-dotted border-gray-200 mx-3 relative top-[1px]"></div>
                         <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-700 shrink-0">
                            <Users size={12} className="text-slate-400" />
-                           {isPromoterRole(u.role) && promoterDisplayNameOf(u) ? promoterDisplayNameOf(u) : <span className="text-slate-300">-</span>}
+                           {u.role === 'promoter' && u.promoterDisplayName ? u.promoterDisplayName : <span className="text-slate-300">-</span>}
                         </span>
                      </div>
                      <div className="flex items-center justify-between pt-4 border-t border-gray-50 w-full relative z-20">

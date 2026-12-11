@@ -14,7 +14,6 @@ import HistoryTab from "@/components/promoter/HistoryTab";
 import QuickInfo from "@/components/promoter/QuickInfo";
 import { roomError } from "@/lib/room-client";
 import { commissionFor } from "@/lib/passes";
-import { isPromoterRole, promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 export default function PromoterDashboard() {
    const t = useTranslations('PromoterDashboard');
@@ -47,7 +46,7 @@ export default function PromoterDashboard() {
       const unsubAuth = auth.onAuthStateChanged(async (user) => {
          if (user) {
             const uDoc = await getDoc(doc(db, "users", user.uid));
-            if (uDoc.exists() && (isPromoterRole(uDoc.data().role) || uDoc.data().role === 'superadmin')) {
+            if (uDoc.exists() && (uDoc.data().role === 'promoter' || uDoc.data().role === 'superadmin')) {
                setUserData(uDoc.data());
                setGroupRows([{ id: crypto.randomUUID(), name: "", email: "", type: "Full Pass", accommodation: "None" }]);
 
@@ -171,7 +170,7 @@ export default function PromoterDashboard() {
             <div className="mb-6 flex flex-col gap-3 relative z-30">
                <button onClick={() => setShowInfoModal(true)} className="self-start flex items-center gap-1.5 bg-white border border-gray-200 text-slate-500 px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-widest hover:bg-gray-50 hover:text-slate-900 transition-colors cursor-pointer shadow-sm"><Info size={14} /> {t('infoGuideBtn')}</button>
                <h1 className="font-bebas tracking-wide text-5xl md:text-6xl leading-none text-slate-900 uppercase">
-                  {promoterDisplayNameOf(userData) ? t('dashTitleUser', { name: promoterDisplayNameOf(userData) }) : t('dashTitleFallback')}
+                  {userData?.promoterDisplayName ? t('dashTitleUser', { name: userData?.promoterDisplayName }) : t('dashTitleFallback')}
                </h1>
             </div>
 

@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { getPassStyle, passLabel, passOptions } from "@/lib/passes";
 import { useTranslations } from "next-intl";
-import { promoterDisplayNameOf } from "@/lib/promoter-compat";
 
 // --- SHARED PASS STYLING ---
 
@@ -213,7 +212,7 @@ export default function AdminTicketsReadOnly() {
   // --- FILTERED LIST ---
   const search = searchTerm.toLowerCase();
   const filteredTickets = data.tickets.filter(t => {
-    const promoterTag = promoterDisplayNameOf(usersById.get(t.userId));
+    const promoterTag = usersById.get(t.userId)?.promoterDisplayName || "";
 
     const displayStatus = stagedChanges[t.id] || t.status;
 
@@ -341,7 +340,7 @@ export default function AdminTicketsReadOnly() {
             ============================================== */}
         <div className="md:hidden flex flex-col gap-4">
           {filteredTickets.map((t) => {
-            const promoterTag = promoterDisplayNameOf(usersById.get(t.userId)) || undefined;
+            const promoterTag = usersById.get(t.userId)?.promoterDisplayName;
             const displayStatus = stagedChanges[t.id] || t.status;
 
             return (
@@ -407,7 +406,7 @@ export default function AdminTicketsReadOnly() {
               </thead>
               <tbody className="uppercase text-xs">
                 {filteredTickets.map((t) => {
-                  const promoterTag = promoterDisplayNameOf(usersById.get(t.userId)) || undefined;
+                  const promoterTag = usersById.get(t.userId)?.promoterDisplayName;
                   const displayStatus = stagedChanges[t.id] || t.status;
 
                   return (

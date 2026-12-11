@@ -4,7 +4,6 @@ import { ApiError, apiError, authenticate, documentId, requestBody, requestTime,
 import { PASS_TYPES, commissionFor } from "@/lib/passes";
 import { STAY_NIGHTS, promoterRate, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
 import { passPriceAt, ticketEditsOpen } from "@/lib/ticket-edit";
-import { PROMOTER_ROLES, promoterIdOf } from "@/lib/promoter-compat";
 
 // A promoter changes the pass type or the accommodation of a pass they registered,
 // until the edit deadline (lib/ticket-edit). Prices and commission are recomputed here:
@@ -56,7 +55,7 @@ function moveGuest(tx, ref, ticket, source, target) {
 
 export async function POST(req) {
   try {
-    const actor = await authenticate(req, [...PROMOTER_ROLES, "superadmin"]);
+    const actor = await authenticate(req, ["promoter", "superadmin"]);
     const body = await requestBody(req);
     const ref = adminDb.collection("tickets").doc(documentId(body.ticketId));
     if (body.action === "passType" ? !PASS_TYPES.includes(body.passType) : body.action !== "room") throw new ApiError("invalidInput");
@@ -67,7 +66,7 @@ export async function POST(req) {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) throw new ApiError("ticketMissing", 404);
       const ticket = snapshot.data();
-      if (ticket.userId !== actor.uid || !promoterIdOf(ticket)) throw new ApiError("forbidden", 403);
+      if (ticket.userId !== actor.uid || !ticket.promoterId) throw new ApiError("forbidden", 403);
       if (ticket.status !== "active") throw new ApiError("ticketEditInactive", 409);
       if (!ticketEditsOpen(ticket.festivalYear, now)) throw new ApiError("ticketEditClosed", 403);
 

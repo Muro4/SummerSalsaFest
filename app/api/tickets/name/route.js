@@ -4,7 +4,6 @@ import { ApiError, apiError, authenticate, documentId, requestBody, requestTime 
 import { isAttendeeName } from "@/lib/validation";
 import { nameChangePolicy } from "@/lib/name-change";
 import { assertRenamable, renameTicket } from "@/lib/name-change-server";
-import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 
 // Changes the attendee (pass owner) on an active ticket. The fee is decided here,
 // from the server clock, and accumulated on the ticket so the promoter's amount owed
@@ -16,7 +15,7 @@ import { PROMOTER_ROLES } from "@/lib/promoter-compat";
 // Attendees who bought their own pass pay by card instead: /api/tickets/name-checkout.
 export async function POST(req) {
   try {
-    const actor = await authenticate(req, [...PROMOTER_ROLES, "superadmin"]);
+    const actor = await authenticate(req, ["promoter", "superadmin"]);
     const body = await requestBody(req);
     const ticketId = documentId(body.ticketId);
     if (!isAttendeeName(body.name) || !Number.isFinite(body.expectedFee)) throw new ApiError("invalidInput");

@@ -16,7 +16,7 @@ suite("Firestore authorization (real emulator)", () => {
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async context => {
       const store = context.firestore();
-      for (const [uid, role] of [["owner", "user"], ["other", "user"], ["amb", "promoter"], ["legacy", "ambassador"], ["scanner", "scanner"], ["admin", "admin"], ["root", "superadmin"]]) {
+      for (const [uid, role] of [["owner", "user"], ["other", "user"], ["amb", "promoter"], ["scanner", "scanner"], ["admin", "admin"], ["root", "superadmin"]]) {
         await setDoc(doc(store, "users", uid), { uid, role, displayName: "Test User", email: `${uid}@example.com` });
       }
       await setDoc(doc(store, "tickets", "paid"), ticket);
@@ -65,11 +65,6 @@ suite("Firestore authorization (real emulator)", () => {
     await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { applicationNotified: "yes" }));
     await assertSucceeds(updateDoc(doc(db("owner"), "users", "owner"), { applicationNotified: true }));
     await assertFails(updateDoc(doc(db("owner"), "users", "owner"), { email: "victim@example.com" }));
-  });
-  it("still treats the legacy ambassador role as a promoter until the rename migration has run", async () => {
-    await assertSucceeds(updateDoc(doc(db("legacy"), "users", "legacy"), { promoterDisplayName: "Old Crew" }));
-    await assertSucceeds(getDoc(doc(db("legacy"), "rooms", "room-a")));
-    await assertFails(getDoc(doc(db("owner"), "rooms", "room-a")));
   });
   it("blocks forged tickets, free payments, ownership transfers and paid deletions", async () => {
     await assertFails(setDoc(doc(db("owner"), "tickets", "forged"), ticket));
