@@ -55,7 +55,7 @@ Do this review once a year, about two months before ticket sales open, and again
 
 ### 4. Secrets and environments (Vercel)
 - [ ] Rotate yearly, and at once if anyone who had them leaves:
-  - `EMAIL_PASS` (Gmail app password)
+  - `RESEND_API_KEY` (create the new key first, deploy, then delete the old one in the Resend dashboard)
   - the Firebase service account key (`FIREBASE_PRIVATE_KEY`)
   - the Google Wallet key
   - `CRON_SECRET`
@@ -83,7 +83,8 @@ Do this review once a year, about two months before ticket sales open, and again
 - [ ] System Diagnostics shows **Security Alerts: pass** (the cron secret and email are configured).
 - [ ] Vercel → Settings → Cron Jobs lists the ticket sweep, the room sweep and the security digest, and their last runs succeeded.
 - [ ] The `ALERT_THRESHOLDS` in `lib/monitoring.js` still fit the expected traffic (sales days are busier).
-- [ ] The Gmail filter for bounced emails (`from:mailer-daemon`) still exists, and the sending quota is enough for the expected ticket volume.
+- [ ] Resend dashboard: the sending domain is still **Verified**, the bounce and complaint rates are low, and the plan's monthly quota covers the expected ticket volume.
+- [ ] The DMARC reports sent to the `rua` address of `_dmarc.<domain>` show only our own mail passing. Once they stay clean for a few weeks, tighten the policy from `p=none` to `p=quarantine`.
 
 ### 8. Payments
 - [ ] When a payment provider is added or changed, check that:

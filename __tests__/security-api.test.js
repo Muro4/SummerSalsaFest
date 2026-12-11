@@ -4,7 +4,7 @@ import { MemoryFirestore } from "./helpers/memory-firestore";
 
 const state = vi.hoisted(() => ({ db: null, verify: vi.fn(), custom: vi.fn(), mail: vi.fn(), checkout: vi.fn(), event: vi.fn() }));
 vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return state.db; }, adminAuth: { verifyIdToken: state.verify, createCustomToken: state.custom }, adminAppCheck: null }));
-vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: state.mail }) } }));
+vi.mock("resend", () => ({ Resend: class { emails = { send: state.mail }; } }));
 vi.mock("stripe", () => ({ default: class { checkout = { sessions: { create: state.checkout } }; webhooks = { constructEvent: state.event }; } }));
 import { POST as send } from "@/app/api/send-ticket/route";
 import { POST as reply } from "@/app/api/send-reply/route";
@@ -36,6 +36,9 @@ beforeEach(async () => {
   state.mail.mockResolvedValue({});
   state.checkout.mockResolvedValue({ id: "cs_test", url: "https://checkout.stripe.com/test" });
   state.custom.mockResolvedValue("custom-token");
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("MAIL_FROM", "Summer Salsa Fest <tickets@mail.example.com>");
+  vi.stubEnv("MAIL_REPLY_TO", "festival@example.com");
   vi.stubEnv("STRIPE_SECRET_KEY", "test-key");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "test-webhook");
   vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://festival.example");
@@ -127,6 +130,41 @@ describe("send-ticket cannot be used as an open mail relay", () => {
     expect(state.mail.mock.calls[1][0].subject).toContain("Your Summer Salsa Fest");
   });
 
+  it("sends from the festival's verified address with replies going to its inbox", async () => {
+    expect((await send(to("owner@example.com"))).status).toBe(200);
+    expect(state.mail.mock.calls[0][0]).toMatchObject({ from: "Summer Salsa Fest <tickets@mail.example.com>", replyTo: "festival@example.com", to: "owner@example.com" });
+    expect(state.mail.mock.calls[0][1].idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("gives back the quota, cooldown and new recipient when the email cannot be delivered", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.mail.mockResolvedValueOnce({ data: null, error: { name: "validation_error", message: "domain not verified" } });
+    const response = await send(to("new@example.com"));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "mailFailed" });
+    expect((await read("ticket_email_quotas", `owner_${new Date().toISOString().slice(0, 10)}`)).count).toBe(0);
+    expect((await read("ticket_email_guards", "ticket")).nextAllowedAt).toBe(0);
+    expect((await read("tickets", "ticket")).emailRecipients).toEqual(["owner@example.com"]);
+    expect((await read("tickets", "ticket")).emailSentCount).toBeUndefined();
+    // Nothing is waiting, so the owner can try again at once.
+    expect((await send(to("new@example.com"))).status).toBe(200);
+    expect((await read("tickets", "ticket")).emailSentCount).toBe(1);
+  });
+
+  it("also gives it back when the provider cannot be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.mail.mockRejectedValueOnce(new Error("fetch failed"));
+    expect((await send(to("owner@example.com"))).status).toBe(502);
+    expect((await read("ticket_email_quotas", `owner_${new Date().toISOString().slice(0, 10)}`)).count).toBe(0);
+  });
+
+  it("answers 503 before counting anything when mail is not configured", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect((await send(to("owner@example.com"))).status).toBe(503);
+    expect(state.mail).not.toHaveBeenCalled();
+    expect(await read("ticket_email_quotas", `owner_${new Date().toISOString().slice(0, 10)}`)).toBeUndefined();
+  });
+
   it("refuses before sending when the ticket is someone else's, without using the owner's quota", async () => {
     expect((await send(request(mailBody, "other"))).status).toBe(403);
     expect(await read("ticket_email_quotas", `other_${new Date().toISOString().slice(0, 10)}`)).toBeUndefined();
@@ -155,7 +193,7 @@ describe("pass PDF download (audit 4.5)", () => {
 it("does not mark a failed email as sent", async () => {
   await seed("tickets", "ticket", { ...pass(), status: "active" });
   state.mail.mockRejectedValueOnce(new Error("SMTP failed"));
-  expect((await send(request(mailBody))).status).toBe(500);
+  expect((await send(request(mailBody))).status).toBe(502);
   expect((await read("tickets", "ticket")).emailSentCount).toBeUndefined();
 });
 

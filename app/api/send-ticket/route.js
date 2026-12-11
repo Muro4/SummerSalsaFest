@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { createHash } from "node:crypto";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib/room-server";
 import { emailAddress } from "@/lib/server-validation";
 import { deleteAt } from "@/lib/retention";
 import { renderTicketPdf, ticketPdfFilename, ticketPdfLocale } from "@/lib/ticket-pdf";
 import { ticketEmail } from "@/lib/ticket-email-template";
+import { mailConfigured, sendMail } from "@/lib/mailer";
 
 // This route sends from the festival's own mailbox, so it is bounded three ways:
 // - a pass can be delivered to at most MAX_RECIPIENTS different addresses over its lifetime
@@ -28,6 +29,7 @@ export async function POST(req) {
     const id = documentId(body.ticket?.id);
     const locale = ticketPdfLocale(body.locale);
 
+    if (!mailConfigured()) throw new ApiError("unavailable", 503);
     const admin = ["admin", "superadmin"].includes(actor.role);
     const ref = adminDb.collection("tickets").doc(id);
     const guard = adminDb.collection("ticket_email_guards").doc(id);
@@ -36,7 +38,7 @@ export async function POST(req) {
     const quota = adminDb.collection("ticket_email_quotas").doc(`${actor.uid}_${day}`);
 
     // Every check and every counter moves together, before anything is sent.
-    const ticket = await adminDb.runTransaction(async tx => {
+    const { ticket, isNew } = await adminDb.runTransaction(async tx => {
       const [snapshot, previous, used] = await tx.getAll(ref, guard, quota);
       if (!snapshot.exists) throw new ApiError("ticketMissing", 404);
       const ticket = snapshot.data();
@@ -56,20 +58,37 @@ export async function POST(req) {
       tx.set(guard, { nextAllowedAt: now + COOLDOWN_MS, deleteAt: deleteAt("emailGuard", now) });
       tx.set(quota, { uid: actor.uid, day, count: sent + 1, deleteAt: deleteAt("emailQuota", now) });
       if (isNew || !Array.isArray(ticket.emailRecipients)) tx.update(ref, { emailRecipients: (isNew ? [...recipients, email] : recipients).slice(-20) });
-      return ticket;
+      return { ticket, isNew };
+    });
+
+    // Undo the counters taken above when the email could not be sent.
+    const release = () => adminDb.runTransaction(async tx => {
+      const [snapshot, previous, used] = await tx.getAll(ref, guard, quota);
+      if (used.exists) tx.update(quota, { count: Math.max(0, (used.data().count || 0) - 1) });
+      if (previous.exists) tx.update(guard, { nextAllowedAt: 0 });
+      if (isNew && snapshot.exists && Array.isArray(snapshot.data().emailRecipients)) {
+        tx.update(ref, { emailRecipients: snapshot.data().emailRecipients.filter(address => lower(address) !== email) });
+      }
     });
 
     const pdf = renderTicketPdf(ticket, { locale });
     const message = ticketEmail(ticket, locale);
-    const transporter = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
-    await transporter.sendMail({
-      from: `"Summer Salsa Fest" <${process.env.EMAIL_USER}>`,
-      replyTo: process.env.EMAIL_USER, to: email,
-      subject: message.subject.replace(/[\r\n]+/g, " "),
-      html: message.html,
-      text: message.text,
-      attachments: [{ filename: ticketPdfFilename(ticket), content: pdf, contentType: "application/pdf" }],
-    });
+    try {
+      await sendMail({
+        to: email,
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+        attachments: [{ filename: ticketPdfFilename(ticket), content: pdf, contentType: "application/pdf" }],
+        // A retry of the same send inside the cooldown window is delivered once, even if the
+        // first attempt timed out after the provider had accepted it.
+        idempotencyKey: createHash("sha256").update(`ticket|${id}|${email}|${Math.floor(now / COOLDOWN_MS)}`).digest("hex"),
+      });
+    } catch (error) {
+      // Nothing was delivered, so give back what the attempt counted.
+      await release().catch(() => {});
+      throw error;
+    }
     await adminDb.runTransaction(async tx => {
       const current = await tx.get(ref);
       if (current.exists) tx.update(ref, { emailSentCount: (current.data().emailSentCount || 0) + 1, guestEmail: email, ...(Object.hasOwn(current.data(), "email") ? { email } : {}) });

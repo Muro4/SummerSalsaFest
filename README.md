@@ -50,6 +50,17 @@ The project requires keys for Firebase and Stripe to function locally.
 
     cp .env.example .env.local
 
+#### Email setup
+Ticket emails, inbox replies and the daily security digest are sent through [Resend](https://resend.com) by `lib/mailer.js`. No mailbox password is stored anywhere.
+
+1. In Resend, add a **sending subdomain** of the festival's domain (for example `email.example.com`, EU region) and add the DNS records it shows (SPF, DKIM and a bounce MX) at the domain's DNS provider. Records under the subdomain do not affect the website or mailboxes on the main domain. Pick a name that has no DNS records yet: `mail.` is often already an alias used for webmail and mail-client settings, and a name that is an alias cannot also hold the records Resend needs.
+2. Add a DMARC record at `_dmarc.example.com`, starting with `v=DMARC1; p=none; rua=mailto:<an inbox>`, unless one already exists.
+3. Create a Resend API key with **Sending access** limited to that domain.
+4. Set `RESEND_API_KEY`, `MAIL_FROM` (for example `Summer Salsa Fest <tickets@mail.example.com>`) and `MAIL_REPLY_TO` in Vercel for Production and Preview, using a separate key for each.
+5. Locally you can set `MAIL_TRANSPORT=console` to print emails to the terminal instead of sending them.
+
+System Diagnostics in the admin dashboard shows **Email Config: pass** when the key and sender are set.
+
 #### 4. Run the Development Server
 Start the local Next.js server:
 

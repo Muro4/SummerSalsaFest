@@ -6,7 +6,7 @@ import { MemoryFirestore } from "./helpers/memory-firestore";
 
 const state = vi.hoisted(() => ({ db: null, verify: vi.fn(), mail: vi.fn() }));
 vi.mock("@/lib/firebase-admin", () => ({ get adminDb() { return state.db; }, adminAuth: { verifyIdToken: state.verify }, adminAppCheck: null }));
-vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: state.mail }) } }));
+vi.mock("resend", () => ({ Resend: class { emails = { send: state.mail }; } }));
 import { ApiError, apiError } from "@/lib/room-server";
 import { ALERT_THRESHOLDS, categoryOf, securitySummary, statsDay } from "@/lib/monitoring";
 import { GET as digest } from "@/app/api/security/digest/route";
@@ -25,8 +25,9 @@ beforeEach(async () => {
   state.verify.mockImplementation(async token => ({ uid: token, email: `${token}@example.com`, email_verified: true, firebase: { sign_in_provider: "password" } }));
   state.mail.mockResolvedValue({});
   vi.stubEnv("CRON_SECRET", CRON);
-  vi.stubEnv("EMAIL_USER", "festival@example.com");
-  vi.stubEnv("EMAIL_PASS", "app-password");
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("MAIL_FROM", "Summer Salsa Fest <alerts@mail.example.com>");
+  vi.stubEnv("MAIL_REPLY_TO", "festival@example.com");
   for (const [uid, role] of [["owner", "user"], ["root", "superadmin"]]) await state.db.collection("users").doc(uid).set({ role });
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -113,7 +114,7 @@ describe("daily digest", () => {
     await shard(1, overLimit);
     vi.spyOn(console, "error").mockImplementation(() => {});
     state.mail.mockRejectedValueOnce(new Error("Daily user sending quota exceeded"));
-    expect((await digest(req(`/api/security/digest?day=${DAY}`, { authorization: `Bearer ${CRON}` }))).status).toBe(500);
+    expect((await digest(req(`/api/security/digest?day=${DAY}`, { authorization: `Bearer ${CRON}` }))).status).toBe(502);
     const retry = await (await digest(req(`/api/security/digest?day=${DAY}`, { authorization: `Bearer ${CRON}` }))).json();
     expect(retry.emailed).toBe(true);
     expect(state.mail.mock.calls[1][0].to).toBe("festival@example.com");

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { mailConfigured, mailReplyTo, sendMail } from "@/lib/mailer";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authorizeJob } from "@/lib/room-server";
 import { securitySummary, statsDay } from "@/lib/monitoring";
@@ -21,8 +21,8 @@ export async function GET(req) {
     const summary = await securitySummary(day);
 
     let emailed = false;
-    const recipient = process.env.SECURITY_ALERT_EMAIL || process.env.EMAIL_USER;
-    if (summary.alerts.length && recipient && process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+    const recipient = process.env.SECURITY_ALERT_EMAIL || mailReplyTo();
+    if (summary.alerts.length && recipient && mailConfigured()) {
       // Claim the day first, so a retried cron run does not send the same alert twice.
       try {
         await adminDb.collection("security_digests").doc(day).create({ day, alerts: summary.alerts, at: new Date(), deleteAt: deleteAt("securityDigest") });
@@ -48,9 +48,7 @@ export async function GET(req) {
 
 async function sendDigest(to, { day, totals, alerts, top }) {
   const row = (a, b) => `<tr><td style="padding:2px 12px 2px 0">${escapeHtml(a)}</td><td style="text-align:right">${escapeHtml(String(b))}</td></tr>`;
-  const transporter = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
-  await transporter.sendMail({
-    from: `"Summer Salsa Fest" <${process.env.EMAIL_USER}>`,
+  await sendMail({
     to,
     subject: `Security alert for ${day} - Summer Salsa Fest`,
     html: [

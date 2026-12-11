@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { sendMail } from "@/lib/mailer";
 import { apiError, authenticate, requestBody } from "@/lib/room-server";
 import { emailAddress, boundedText, escapeHtml } from "@/lib/server-validation";
 
@@ -12,10 +12,10 @@ export async function POST(req) {
     const subject = boundedText(body.subject, 200, true);
     const reply = boundedText(body.replyText, 10_000);
     const original = boundedText(body.originalMessage, 10_000, true);
-    const transporter = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
-    await transporter.sendMail({
-      from: `"Summer Salsa Fest" <${process.env.EMAIL_USER}>`, to: email,
-      subject: `Re: ${subject.replace(/[\r\n]/g, " ")} - Summer Salsa Fest`,
+    await sendMail({
+      to: email,
+      subject: `Re: ${subject} - Summer Salsa Fest`,
+      text: `Hi ${name},\n\n${reply}\n\nSummer Salsa Fest\n\n--\n${original.replace(/^/gm, "> ")}`,
       html: `<p>Hi <strong>${escapeHtml(name)}</strong>,</p><p style="white-space:pre-wrap">${escapeHtml(reply)}</p><p>Summer Salsa Fest</p><hr><blockquote style="white-space:pre-wrap">${escapeHtml(original)}</blockquote>`,
     });
     return NextResponse.json({ success: true });

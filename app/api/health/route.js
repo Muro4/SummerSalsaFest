@@ -4,6 +4,7 @@ import { adminDb, adminAuth } from "@/lib/firebase-admin";
 
 import { apiError, authenticate } from "@/lib/room-server";
 import { securitySummary, statsDay } from "@/lib/monitoring";
+import { mailConfigured, mailReplyTo } from "@/lib/mailer";
 
 export async function GET(req) {
   try { await authenticate(req, ["superadmin"]); } catch (error) { return apiError(error, req); }
@@ -57,10 +58,10 @@ export async function GET(req) {
     }
 
     // 6. Test Email Server Credentials
-    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-      results["Email Config"] = { status: "pass", message: "Email Credentials Loaded" };
+    if (mailConfigured()) {
+      results["Email Config"] = { status: "pass", message: "Email sending configured" };
     } else {
-      results["Email Config"] = { status: "warn", message: "Missing Email Credentials (Receipts won't send)" };
+      results["Email Config"] = { status: "warn", message: "Missing RESEND_API_KEY or MAIL_FROM (ticket and reply emails won't send)" };
     }
 
     // 7. Refused requests so far today (UTC), from the monitoring counters (lib/monitoring.js)
@@ -75,12 +76,12 @@ export async function GET(req) {
     }
 
     // 8. Daily digest email: needs the cron secret and working email
-    const alertMailbox = process.env.SECURITY_ALERT_EMAIL || process.env.EMAIL_USER;
+    const alertMailbox = process.env.SECURITY_ALERT_EMAIL || mailReplyTo();
     results["Security Alerts"] = !process.env.CRON_SECRET
       ? { status: "warn", message: "CRON_SECRET missing: the daily digest cannot run" }
-      : !(alertMailbox && process.env.EMAIL_USER && process.env.EMAIL_PASS)
+      : !(alertMailbox && mailConfigured())
         ? { status: "warn", message: "Email not configured: alerts cannot be sent" }
-        : { status: "pass", message: `Daily digest alerts go to ${process.env.SECURITY_ALERT_EMAIL ? "SECURITY_ALERT_EMAIL" : "the festival mailbox"}` };
+        : { status: "pass", message: `Daily digest alerts go to ${process.env.SECURITY_ALERT_EMAIL ? "SECURITY_ALERT_EMAIL" : "MAIL_REPLY_TO"}` };
 
     const allPassed = Object.values(results).every(r => r.status === "pass" || r.status === "warn");
     return NextResponse.json({ success: allPassed, results }, { status: 200 });
