@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody, requestTime, requireRoom } from "@/lib/room-server";
 import { PASS_TYPES, commissionFor } from "@/lib/passes";
-import { STAY_NIGHTS, promoterRate, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
+import { STAY_NIGHTS, promoterRate, occupantFor, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
 import { passPriceAt, ticketEditsOpen } from "@/lib/ticket-edit";
 
 // A promoter changes the pass type or the accommodation of a pass they registered,
@@ -24,13 +24,13 @@ function changePass(tx, ref, ticket, passType, now, room) {
   return update;
 }
 
-function moveGuest(tx, ref, ticket, source, target) {
+function moveGuest(tx, ref, ticket, source, target, actor) {
   const clock = Date.now(); // Room holds always expire on the real clock.
   let room = null;
   const days = ticket.days > 0 ? ticket.days : STAY_NIGHTS;
   if (target) {
     room = requireRoom(target);
-    if (room.isBlocked) throw new ApiError("roomBlocked", 409);
+    if (!roomOpenTo(room, actor.uid)) throw new ApiError("roomBlocked", 409);
     const state = roomState(room, clock);
     if (state.occupants.length + state.locks.length >= room.capacity) throw new ApiError("roomFull", 409);
     state.occupants.push(occupantFor(ref.id, ticket, days));
@@ -79,7 +79,7 @@ export async function POST(req) {
       }
       if (targetId === sourceId) return {};
       const [source, target] = await Promise.all([sourceId, targetId].map(id => id ? tx.get(roomRef(id)) : null));
-      return moveGuest(tx, ref, ticket, source, target);
+      return moveGuest(tx, ref, ticket, source, target, actor);
     });
 
     return NextResponse.json({ success: true, ticket });

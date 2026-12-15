@@ -100,6 +100,14 @@ describe("POST /api/tickets/edit", () => {
     expect((await read("tickets", "ticket-a")).roomId).toBe("room-d");
   });
 
+  it("moves a pass into a locked room only when the room is reserved for its promoter", async () => {
+    await seed("rooms", "room-k", room("Kabakum", "7", { isBlocked: true, allowedPromoterIds: ["amb-b"] }));
+    expect((await edit(req({ ticketId: "ticket-a", action: "room", roomId: "room-k" }))).status).toBe(409);
+    await seed("rooms", "room-k", room("Kabakum", "7", { isBlocked: true, allowedPromoterIds: ["amb-a"] }));
+    expect((await edit(req({ ticketId: "ticket-a", action: "room", roomId: "room-k" }))).status).toBe(200);
+    expect(await read("tickets", "ticket-a")).toMatchObject({ roomId: "room-k", accommodation: "Kabakum" });
+  });
+
   it("closes at the end of 18 July and honours the dev time machine only in development", async () => {
     at("2027-07-19T00:00:00+03:00");
     const closed = await edit(req({ ticketId: "ticket-a", action: "passType", passType: "Performers Pass" }));

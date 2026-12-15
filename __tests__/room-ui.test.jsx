@@ -162,6 +162,17 @@ describe("compact draft table and room modal", () => {
     expect(modal.getByText("With OTHER GUEST")).toBeTruthy();
     expect(modal.queryByText("Room 102")).toBeNull();
   });
+  it("shows a locked room only to the promoters it is reserved for", () => {
+    state.rooms.push({ ...room, id: "mine", roomNumber: "104", isBlocked: true, allowedPromoterIds: ["amb-a"] }, { ...room, id: "theirs", roomNumber: "105", isBlocked: true, allowedPromoterIds: ["amb-b"] });
+    render(wrap(<Roster />));
+    openRoomPicker();
+    const modal = within(screen.getByRole("dialog"));
+    const mine = modal.getByText("Room 104").closest("li");
+    expect(within(mine).getByText("Reserved for you")).toBeTruthy();
+    expect(within(mine).getByText("2 / 2 beds available")).toBeTruthy();
+    expect(modal.queryByText("Room 105")).toBeNull();
+    expect(within(modal.getByText("Room 101").closest("li")).queryByText("Reserved for you")).toBeNull();
+  });
   it("renders the Bulgarian table and modal", () => {
     render(wrap(<Roster />, bulgarian, "bg"));
     expect(screen.getByRole("columnheader", { name: "Имейл на участника" })).toBeTruthy();
@@ -234,9 +245,9 @@ describe("hotel rooms admin", () => {
     openHotel("Detelina");
     fireEvent.click(panel().getByRole("button", { name: "Edit room 101" }));
     let modal = within(screen.getByRole("dialog", { name: "Edit room · Detelina" }));
-    fireEvent.click(modal.getByRole("checkbox", { name: /Block new allocations/ }));
+    fireEvent.click(modal.getByRole("checkbox", { name: /Lock room for promoters/ }));
     fireEvent.click(modal.getByRole("button", { name: "Save room" }));
-    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", expect.objectContaining({ action: "update", roomId: "room-a", isBlocked: true })));
+    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", expect.objectContaining({ action: "update", roomId: "room-a", isBlocked: true, allowedPromoterIds: [] })));
 
     fireEvent.click(panel().getByRole("button", { name: "Edit room 101" }));
     modal = within(screen.getByRole("dialog"));
@@ -287,6 +298,74 @@ describe("hotel rooms admin", () => {
     fireEvent.change(modal.getByLabelText("Attendee"), { target: { value: "ticket-b" } });
     fireEvent.click(modal.getByRole("button", { name: "Save allocation" }));
     await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", { action: "assign", ticketId: "ticket-b", roomId: "room-a", days: 3 }));
+  });
+  it("lets admins fill a locked room and lists the promoters it is reserved for", async () => {
+    const free = { id: "ticket-b", ticketID: "FREE01", userName: "BORIS PETROV", status: "active", roomId: null };
+    state.rooms[0] = { ...room, isBlocked: true, allowedPromoterIds: ["amb-a"] };
+    render(wrap(<RoomsTab tickets={[free]} users={users} />));
+    openHotel("Detelina");
+    expect(panel().getByText("Reserved for Maria")).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Assign guest" }));
+    const modal = within(screen.getByRole("dialog", { name: "Assign a guest · Room 101" }));
+    expect(modal.getByRole("option", { name: /Room 101/ }).disabled).toBe(false);
+    fireEvent.change(modal.getByLabelText("Attendee"), { target: { value: "ticket-b" } });
+    fireEvent.click(modal.getByRole("button", { name: "Save allocation" }));
+    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", { action: "assign", ticketId: "ticket-b", roomId: "room-a", days: 3 }));
+  });
+  it("reserves a locked room for chosen promoters", async () => {
+    const promoters = [{ id: "amb-a", role: "promoter", promoterDisplayName: "Maria" }, { id: "amb-b", role: "promoter", displayName: "Petar" }, { id: "fan", role: "user", displayName: "Fan" }];
+    render(wrap(<RoomsTab users={promoters} />));
+    openHotel("Detelina");
+    fireEvent.click(panel().getByRole("button", { name: "Edit room 101" }));
+    const modal = within(screen.getByRole("dialog", { name: "Edit room · Detelina" }));
+    expect(modal.queryByLabelText("Search promoters")).toBeNull();
+    fireEvent.click(modal.getByRole("checkbox", { name: /Lock room for promoters/ }));
+    expect(modal.queryByText("Fan")).toBeNull();
+    fireEvent.change(modal.getByLabelText("Search promoters"), { target: { value: "pet" } });
+    expect(modal.queryByRole("checkbox", { name: /Maria/ })).toBeNull();
+    fireEvent.click(modal.getByRole("checkbox", { name: /Petar/ }));
+    expect(modal.getByRole("button", { name: "Remove Petar" })).toBeTruthy();
+    fireEvent.click(modal.getByRole("button", { name: "Save room" }));
+    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", expect.objectContaining({ action: "update", isBlocked: true, allowedPromoterIds: ["amb-b"] })));
+  });
+  it("adds a guest without a pass by name, then moves and releases them", async () => {
+    render(wrap(<RoomsTab />));
+    openHotel("Detelina");
+    fireEvent.click(panel().getByRole("button", { name: "Assign guest" }));
+    let modal = within(screen.getByRole("dialog", { name: "Assign a guest · Room 101" }));
+    fireEvent.click(modal.getByRole("radio", { name: "No pass" }));
+    expect(modal.queryByLabelText("Attendee")).toBeNull();
+    const save = modal.getByRole("button", { name: "Save allocation" });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(modal.getByLabelText("Guest name"), { target: { value: "Elena Georgieva" } });
+    fireEvent.change(modal.getByLabelText("Nights"), { target: { value: "2" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", { action: "addGuest", roomId: "room-a", name: "Elena Georgieva", days: 2 }));
+    cleanup();
+
+    state.rooms[0].occupants = [{ id: "guest_1", guestId: "guest_1", roomOnly: true, name: "ELENA GEORGIEVA", days: 2 }];
+    state.rooms.push({ ...room, id: "room-b", roomNumber: "102", isBlocked: true });
+    render(wrap(<RoomsTab />));
+    openHotel("Detelina");
+    const table = within(panel().getByRole("table"));
+    expect(table.getByText(/· No pass/)).toBeTruthy();
+    expect(table.queryByText(/No matching ticket/)).toBeNull();
+    const manage = () => { fireEvent.click(panel().getByRole("button", { name: "Manage stay for ELENA GEORGIEVA" })); return within(screen.getByRole("dialog", { name: "Manage stay" })); };
+    modal = manage();
+    expect(modal.queryByText(/Legacy allocation/)).toBeNull();
+    fireEvent.change(modal.getByLabelText("Room"), { target: { value: "room-b" } });
+    fireEvent.click(modal.getByRole("button", { name: "Save allocation" }));
+    await waitFor(() => expect(state.request).toHaveBeenLastCalledWith("/api/rooms/manage", { action: "moveGuest", guestId: "guest_1", sourceRoomId: "room-a", roomId: "room-b", days: 2 }));
+
+    modal = manage();
+    fireEvent.change(modal.getByLabelText("Nights"), { target: { value: "3" } });
+    fireEvent.click(modal.getByRole("button", { name: "Save allocation" }));
+    await waitFor(() => expect(state.request).toHaveBeenLastCalledWith("/api/rooms/manage", { action: "guestDays", guestId: "guest_1", sourceRoomId: "room-a", days: 3 }));
+
+    modal = manage();
+    fireEvent.click(modal.getByRole("button", { name: "Release bed" }));
+    fireEvent.click(within(modal.getByRole("group", { name: /Release this bed/ })).getByRole("button", { name: "Release bed" }));
+    await waitFor(() => expect(state.request).toHaveBeenLastCalledWith("/api/rooms/manage", { action: "evictGuest", guestId: "guest_1", sourceRoomId: "room-a" }));
   });
   it("persists signed adjustments and deposits from the hotel rates dialog", async () => {
     render(wrap(<RoomsTab />));

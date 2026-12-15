@@ -407,7 +407,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
          {pickerTicket && (
             <RoomPicker
                hotelId={picker.hotelId} attendee={{ id: pickerTicket.id, name: pickerTicket.userName }}
-               rooms={rooms.filter(room => room.id !== pickerTicket.roomId)} now={roomsNow}
+               rooms={rooms.filter(room => room.id !== pickerTicket.roomId)} now={roomsNow} uid={pickerTicket.userId}
                nights={pickerTicket.days > 0 ? pickerTicket.days : STAY_NIGHTS} hint={t("moveHint")}
                loading={roomsLoading} roomsError={roomsError} error={pickerError} busy={!!savingId}
                onRetry={retryRooms} onAssign={room => save(pickerTicket, { action: "room", roomId: room.id })}

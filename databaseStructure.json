@@ -154,10 +154,11 @@
       "schemaVersion": 2,
       "hotelId": "Detelina",
       "roomNumber": "201",
-      "roomType": "double",
-      "capacity": 2,
+      "roomType": "triple",
+      "capacity": 3,
       "pricePerPersonPerNight": 60,
       "isBlocked": false,
+      "allowedPromoterIds": [],
       "status": "full",
       "occupants": [
         {
@@ -169,6 +170,17 @@
           "passType": "Full Pass",
           "promoterId": "promoter_001",
           "promoterName": "Festival Promoter",
+          "days": 3
+        },
+        {
+          "id": "guest_6f1c2a9e-0000-4000-8000-000000000001",
+          "guestId": "guest_6f1c2a9e-0000-4000-8000-000000000001",
+          "roomOnly": true,
+          "name": "GUEST WITHOUT PASS",
+          "gender": "unspecified",
+          "passType": "",
+          "promoterId": null,
+          "promoterName": "",
           "days": 3
         }
       ],

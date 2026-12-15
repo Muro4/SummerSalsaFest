@@ -204,7 +204,7 @@ export default function RoomsTab({ tickets = [], users = [] }) {
 
       {dialog?.kind === "room" && (
         <RoomEditor
-          hotelId={hotelId} hotelName={name} room={dialog.room} defaultRate={hotel.defaultRate} busy={busy} error={error}
+          hotelId={hotelId} hotelName={name} room={dialog.room} defaultRate={hotel.defaultRate} users={users} busy={busy} error={error}
           onClose={close} onSave={body => mutate(body)}
           onDelete={room => mutate({ action: "delete", roomId: room.id }, t("roomDeleted"))}
         />

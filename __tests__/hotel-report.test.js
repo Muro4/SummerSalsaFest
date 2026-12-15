@@ -47,6 +47,27 @@ describe("hotel report model", () => {
   });
 });
 
+describe("locked rooms and guests without a pass", () => {
+  const locked = { id: "r1", hotelId: "Detelina", roomNumber: "1", capacity: 2, pricePerPersonPerNight: 60, isBlocked: true, allowedPromoterIds: ["amb", "gone"],
+    occupants: [{ id: "guest_1", guestId: "guest_1", roomOnly: true, name: "ELENA", days: 2 }], locks: [] };
+  const model = hotelReport({ hotelId: "Detelina", rooms: [locked], now, tickets, users });
+  const [room] = model.rooms;
+
+  it("names the promoters a locked room is reserved for", () => {
+    expect(room.allowedPromoters).toEqual(["Maria & Co", "gone"]);
+    expect(hotelReport({ hotelId: "Detelina", rooms: [{ ...locked, isBlocked: false }], now }).rooms[0].allowedPromoters).toEqual([]);
+  });
+  it("counts a guest without a pass in the hotel cost and the export", () => {
+    expect(room.guests[0]).toMatchObject({ kind: "occupied", name: "ELENA", roomOnly: true, nights: 2, key: "guest_1" });
+    expect(room.guests[0].ticket).toBeUndefined();
+    expect(room.total).toBe(120);
+    expect(model.summary.guests).toBe(1);
+    const sheet = hotelSheet(model, t, "5 Dec 2026");
+    const body = sheet.rows.slice(sheet.headerRow).map(row => row.map(cell => cell?.value));
+    expect(body[0].slice(4, 10)).toEqual(["ELENA", "Confirmed", "", "No pass", "", 2]);
+  });
+});
+
 describe("hotel files", () => {
   it("lays out one row per bed with the room cells merged", () => {
     const sheet = hotelSheet(report, t, "5 Dec 2026");

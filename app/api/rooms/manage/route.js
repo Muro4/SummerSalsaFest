@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requireRoom, requestBody } from "@/lib/room-server";
-import { CONFIRMED_TICKET_STATUSES, HOTELS, MAX_PRICE, ROOM_TYPES, STAY_NIGHTS, promoterRate, isPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
+import { CONFIRMED_TICKET_STATUSES, HOTELS, MAX_PRICE, ROOM_TYPES, STAY_NIGHTS, promoterRate, isPrice, isRoomOnlyGuest, occupantFor, roomOnlyOccupant, roomState, roomUpdate } from "@/lib/rooms";
+import { isAttendeeName } from "@/lib/validation";
 import { BOARD_OPTIONS } from "@/lib/constants";
 
 // Superadmin room management. Each action has its own handler; every write that touches
@@ -18,6 +19,24 @@ function roomFields(body) {
       !isPrice(pricePerPersonPerNight) || !ROOM_TYPES.includes(roomType) || !BOARD_OPTIONS.includes(board)) throw invalid();
   if (body.isBlocked !== undefined && typeof body.isBlocked !== "boolean") throw invalid();
   return { hotelId, roomNumber: roomNumber.trim(), capacity, pricePerPersonPerNight, roomType, board };
+}
+
+// The promoters a locked room is reserved for. Every id must belong to a promoter account.
+// Read inside the transaction; an unlocked room never keeps a list.
+const MAX_RESERVED_PROMOTERS = 50;
+async function reservedPromoters(tx, ids = [], isBlocked) {
+  if (!Array.isArray(ids) || ids.length > MAX_RESERVED_PROMOTERS) throw invalid();
+  const unique = [...new Set(ids.map(documentId))];
+  if (unique.length !== ids.length) throw invalid();
+  if (!isBlocked || !unique.length) return [];
+  const users = await tx.getAll(...unique.map(id => adminDb.collection("users").doc(id)));
+  if (users.some(user => user.data()?.role !== "promoter")) throw new ApiError("invalidPromoter");
+  return unique;
+}
+
+function validDays(days) {
+  if (!Number.isInteger(days) || days < 1 || days > 14) throw invalid();
+  return days;
 }
 
 // Validates a per-hotel settings list: known hotels, no duplicates, valid values.
@@ -81,9 +100,11 @@ async function createRoom(body) {
   const ref = adminDb.collection("rooms").doc();
   await adminDb.runTransaction(async tx => {
     const financials = await tx.get(settingsDoc("hotel_financials"));
+    const isBlocked = body.isBlocked === true;
+    const allowedPromoterIds = await reservedPromoters(tx, body.allowedPromoterIds, isBlocked);
     tx.create(ref, {
       ...fields, ...roomUpdate(fields, { occupants: [], locks: [] }),
-      isBlocked: body.isBlocked === true, promoterRate: savedPromoterRate(financials.data(), fields.hotelId),
+      isBlocked, allowedPromoterIds, promoterRate: savedPromoterRate(financials.data(), fields.hotelId),
     });
   });
   return { roomId: ref.id };
@@ -100,16 +121,20 @@ async function changeRoom(body) {
       tx.delete(ref);
     } else if (body.action === "block") {
       if (typeof body.isBlocked !== "boolean") throw invalid();
-      tx.update(ref, { ...roomUpdate(room, state), isBlocked: body.isBlocked });
+      // Without a list, the promoters already reserved stay reserved.
+      const allowedPromoterIds = await reservedPromoters(tx, body.allowedPromoterIds ?? room.allowedPromoterIds, body.isBlocked);
+      tx.update(ref, { ...roomUpdate(room, state), isBlocked: body.isBlocked, allowedPromoterIds });
     } else {
       const fields = roomFields(body);
       if (fields.capacity < state.used) throw new ApiError("capacityInUse", 409);
       // Guests cannot be moved to another hotel by editing their room.
       if (state.used && fields.hotelId !== room.hotelId) throw new ApiError("roomInUse", 409);
+      const isBlocked = typeof body.isBlocked === "boolean" ? body.isBlocked : !!room.isBlocked;
+      const allowedPromoterIds = await reservedPromoters(tx, body.allowedPromoterIds ?? room.allowedPromoterIds, isBlocked);
       tx.update(ref, {
         ...fields, ...roomUpdate(fields, state),
         promoterRate: savedPromoterRate(financials.data(), fields.hotelId),
-        ...(typeof body.isBlocked === "boolean" ? { isBlocked: body.isBlocked } : {}),
+        isBlocked, allowedPromoterIds,
       });
     }
   });
@@ -135,14 +160,13 @@ async function allocate(body) {
     const source = entries.get(sourceId);
     if (sourceId && !source?.state.occupants.some(isTicket)) throw new ApiError("assignmentMismatch", 409);
     if (body.action === "days" && !source) throw new ApiError("assignmentMismatch", 409);
-    const days = body.days ?? (ticket.days || STAY_NIGHTS);
-    if (!Number.isInteger(days) || days < 1 || days > 14) throw invalid();
+    const days = validDays(body.days ?? (ticket.days || STAY_NIGHTS));
     if (source) source.state.occupants = source.state.occupants.filter(occ => !isTicket(occ));
 
     const target = entries.get(targetId);
     if (target) {
       if (!CONFIRMED_TICKET_STATUSES.includes(ticket.status)) throw new ApiError("ticketInactive", 409);
-      if (target.room.isBlocked && sourceId !== targetId) throw new ApiError("roomBlocked", 409);
+      // Locking keeps promoters out; admins may still fill a locked room.
       if (target.state.occupants.length + target.state.locks.length >= target.room.capacity) throw new ApiError("roomFull", 409);
       target.state.occupants.push(occupantFor(ticketSnap.id, ticket, days));
     }
@@ -156,6 +180,38 @@ async function allocate(body) {
   });
 }
 
+// Guests without a pass live only on the room: addGuest, moveGuest, guestDays, evictGuest.
+async function roomOnlyGuest(body) {
+  const adding = body.action === "addGuest";
+  if (adding && !isAttendeeName(body.name)) throw invalid();
+  const guestId = adding ? null : documentId(body.guestId);
+  const sourceId = adding ? null : documentId(body.sourceRoomId);
+  const targetId = adding || body.action === "moveGuest" ? documentId(body.roomId) : body.action === "guestDays" ? sourceId : null;
+  const ids = [...new Set([sourceId, targetId].filter(Boolean))];
+  await adminDb.runTransaction(async tx => {
+    const snaps = await tx.getAll(...ids.map(id => adminDb.collection("rooms").doc(id)));
+    const now = Date.now();
+    const entries = new Map(snaps.map(snap => {
+      const room = requireRoom(snap);
+      return [snap.id, { ref: snap.ref, room, state: roomState(room, now) }];
+    }));
+    let guest = null;
+    if (sourceId) {
+      const source = entries.get(sourceId);
+      guest = source.state.occupants.find(occupant => isRoomOnlyGuest(occupant, guestId));
+      if (!guest) throw new ApiError("assignmentMismatch", 409);
+      source.state.occupants = source.state.occupants.filter(occupant => occupant !== guest);
+    }
+    const target = entries.get(targetId);
+    if (target) {
+      const days = validDays(body.days ?? (guest?.days || STAY_NIGHTS));
+      if (target.state.occupants.length + target.state.locks.length >= target.room.capacity) throw new ApiError("roomFull", 409);
+      target.state.occupants.push(guest ? { ...guest, days } : roomOnlyOccupant(body.name, days));
+    }
+    for (const { ref, room, state } of entries.values()) tx.update(ref, roomUpdate(room, state));
+  });
+}
+
 // Removes a legacy bed entry, only once no ticket with that ID exists.
 async function evictOrphan(body) {
   const ref = roomDoc(body.roomId);
@@ -164,7 +220,7 @@ async function evictOrphan(body) {
     const room = requireRoom(await tx.get(ref));
     const state = roomState(room, Date.now());
     const occupant = state.occupants.find(occ => String(occ.id) === id);
-    if (!occupant) throw new ApiError("assignmentMismatch", 409);
+    if (!occupant || occupant.roomOnly) throw new ApiError("assignmentMismatch", 409);
     const ticket = await tx.get(adminDb.collection("tickets").doc(documentId(occupant.ticketId || id)));
     const byCode = await tx.get(adminDb.collection("tickets").where("ticketID", "==", occupant.ticketID || id).limit(1));
     if (ticket.exists || !byCode.empty) throw new ApiError("assignmentMismatch", 409);
@@ -183,6 +239,10 @@ const HANDLERS = {
   assign: allocate,
   evict: allocate,
   days: allocate,
+  addGuest: roomOnlyGuest,
+  moveGuest: roomOnlyGuest,
+  guestDays: roomOnlyGuest,
+  evictGuest: roomOnlyGuest,
   evictOrphan,
 };
 

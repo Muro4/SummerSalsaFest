@@ -3,7 +3,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import { calculateFinalPrice, isSalesOpen } from "@/lib/pricing";
 import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
-import { GENDERS, STAY_NIGHTS, promoterStayPrice, occupantFor, roomState, roomUpdate } from "@/lib/rooms";
+import { GENDERS, STAY_NIGHTS, promoterStayPrice, occupantFor, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
 import { deleteAt } from "@/lib/retention";
 import { verifyAppCheck } from "@/lib/app-check-server";
@@ -100,7 +100,7 @@ export async function POST(req) {
         const draft = drafts[index]?.data();
         const entry = item.roomId ? states.get(item.roomId) : null;
         if (entry) {
-          if (entry.room.isBlocked) throw new ApiError("roomBlocked", 409);
+          if (!roomOpenTo(entry.room, actor.uid)) throw new ApiError("roomBlocked", 409);
           const lock = entry.state.locks.find(l => l.ownerId === actor.uid && l.draftId === item.draftId);
           if (!lock || draft?.state !== "held" || draft.roomId !== item.roomId || draft.expiresAt <= now) throw new ApiError("lockExpired", 409);
           if (entry.state.occupants.length + entry.state.locks.length > entry.room.capacity) throw new ApiError("roomFull", 409);

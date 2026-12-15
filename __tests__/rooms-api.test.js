@@ -435,3 +435,98 @@ describe("data retention for bed holds and registrations", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe("locked rooms: reserved promoters and full admin control", () => {
+  const lockFor = (ids, user = "admin") => manage(req({ action: "block", roomId: "room-a", isBlocked: true, allowedPromoterIds: ids }, user));
+
+  it("lets a reserved promoter hold and register a bed in a locked room, and nobody else", async () => {
+    expect((await lockFor(["amb-a"])).status).toBe(200);
+    expect(await read("rooms", "room-a")).toMatchObject({ isBlocked: true, allowedPromoterIds: ["amb-a"] });
+    expect((await reserve("amb-b", "draft-b")).status).toBe(409);
+    expect((await reserve()).status).toBe(200);
+    expect((await finalize()).status).toBe(200);
+    expect((await read("rooms", "room-a")).occupants).toHaveLength(1);
+    const room = await read("rooms", "room-a");
+    expect(roomState(room, Date.now(), "amb-a").available).toBe(0);
+    expect(roomState({ ...room, capacity: 2 }, Date.now(), "amb-a").available).toBe(1);
+    expect(roomState({ ...room, capacity: 2 }, Date.now(), "amb-b").available).toBe(0);
+  });
+  it("refuses a registration if the promoter is taken off the list while holding a bed", async () => {
+    await lockFor(["amb-a"]);
+    await reserve();
+    await lockFor([]);
+    const response = await finalize();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "roomBlocked" });
+  });
+  it("clears the list on unlock, keeps it when relocked without one, and rejects non-promoters", async () => {
+    await lockFor(["amb-a", "amb-b"]);
+    expect((await manage(req({ action: "block", roomId: "room-a", isBlocked: true }, "admin"))).status).toBe(200);
+    expect((await read("rooms", "room-a")).allowedPromoterIds).toEqual(["amb-a", "amb-b"]);
+    expect((await manage(req({ action: "block", roomId: "room-a", isBlocked: false, allowedPromoterIds: ["amb-a"] }, "admin"))).status).toBe(200);
+    expect(await read("rooms", "room-a")).toMatchObject({ isBlocked: false, allowedPromoterIds: [] });
+    const refused = await lockFor(["attendee"]);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: "invalidPromoter" });
+    for (const ids of ["amb-a", ["amb-a", "amb-a"], ["a/b"], Array.from({ length: 51 }, (_, i) => `p${i}`)]) expect((await lockFor(ids)).status).toBe(400);
+    expect((await lockFor(["amb-a"], "amb-a")).status).toBe(403);
+  });
+  it("saves the list on create and update", async () => {
+    const created = await manage(req({ action: "create", hotelId: "Detelina", roomNumber: "600", capacity: 2, roomType: "double", pricePerPersonPerNight: 55, isBlocked: true, allowedPromoterIds: ["amb-b"] }, "admin"));
+    const { roomId } = await created.json();
+    expect(await read("rooms", roomId)).toMatchObject({ isBlocked: true, allowedPromoterIds: ["amb-b"] });
+    const update = { action: "update", roomId, hotelId: "Detelina", roomNumber: "600", roomType: "double", capacity: 2, pricePerPersonPerNight: 55 };
+    expect((await manage(req({ ...update, allowedPromoterIds: ["amb-a"] }, "admin"))).status).toBe(200);
+    expect(await read("rooms", roomId)).toMatchObject({ isBlocked: true, allowedPromoterIds: ["amb-a"] });
+    expect((await manage(req({ ...update, isBlocked: false }, "admin"))).status).toBe(200);
+    expect(await read("rooms", roomId)).toMatchObject({ isBlocked: false, allowedPromoterIds: [] });
+  });
+  it("lets admins assign a pass holder to a locked room", async () => {
+    await seed("tickets", "ticket-x", { userName: "LOCKED GUEST", ticketID: "ABC123", status: "active", passType: "Full Pass" });
+    await lockFor([]);
+    expect((await manage(req({ action: "assign", ticketId: "ticket-x", roomId: "room-a", days: 3 }, "admin"))).status).toBe(200);
+    expect((await read("rooms", "room-a")).occupants[0]).toMatchObject({ ticketId: "ticket-x", name: "LOCKED GUEST" });
+    expect(await read("tickets", "ticket-x")).toMatchObject({ roomId: "room-a", accommodation: "Detelina" });
+  });
+});
+
+describe("room-only guests (no pass)", () => {
+  beforeEach(() => seed("rooms", "room-b", { hotelId: "Kabakum", roomNumber: "202", capacity: 2, pricePerPersonPerNight: 50, occupants: [], locks: [], isBlocked: true }));
+  const guestIn = async roomId => (await read("rooms", roomId)).occupants.find(occupant => occupant.roomOnly);
+
+  it("adds a guest by name only, including to a locked room, and respects capacity", async () => {
+    expect((await manage(req({ action: "addGuest", roomId: "room-b", name: " Maria Ivanova ", days: 2 }, "admin"))).status).toBe(200);
+    const guest = await guestIn("room-b");
+    expect(guest).toMatchObject({ roomOnly: true, name: "MARIA IVANOVA", days: 2, promoterId: null, passType: "" });
+    expect(guest.guestId).toMatch(/^guest_/);
+    expect(guest.id).toBe(guest.guestId);
+    expect(guest.ticketId).toBeUndefined();
+    expect((await mocked.db.collection("tickets").get()).docs).toHaveLength(0);
+    expect((await manage(req({ action: "addGuest", roomId: "room-b", name: "Second Guest" }, "admin"))).status).toBe(200);
+    expect((await read("rooms", "room-b")).occupants[1].days).toBe(3);
+    expect((await manage(req({ action: "addGuest", roomId: "room-b", name: "Third Guest" }, "admin"))).status).toBe(409);
+  });
+  it("moves a guest, changes their nights and releases the bed", async () => {
+    await manage(req({ action: "addGuest", roomId: "room-a", name: "Room Only" }, "admin"));
+    const { guestId } = await guestIn("room-a");
+    expect((await manage(req({ action: "moveGuest", guestId, sourceRoomId: "room-a", roomId: "room-b", days: 4 }, "admin"))).status).toBe(200);
+    expect((await read("rooms", "room-a")).occupants).toEqual([]);
+    expect(await guestIn("room-b")).toMatchObject({ guestId, days: 4, name: "ROOM ONLY" });
+    expect((await manage(req({ action: "guestDays", guestId, sourceRoomId: "room-b", days: 5 }, "admin"))).status).toBe(200);
+    expect((await guestIn("room-b")).days).toBe(5);
+    expect((await manage(req({ action: "evictGuest", guestId, sourceRoomId: "room-b" }, "admin"))).status).toBe(200);
+    expect((await read("rooms", "room-b")).occupants).toEqual([]);
+  });
+  it("rejects bad input, unknown guests, ticket occupants and non-admins", async () => {
+    for (const name of ["", "A", "Name123", 42]) expect((await manage(req({ action: "addGuest", roomId: "room-a", name }, "admin"))).status).toBe(400);
+    expect((await manage(req({ action: "addGuest", roomId: "room-a", name: "Some Body", days: 0 }, "admin"))).status).toBe(400);
+    expect((await manage(req({ action: "addGuest", roomId: "room-a", name: "Some Body" }, "amb-a"))).status).toBe(403);
+    expect((await manage(req({ action: "evictGuest", guestId: "guest_missing", sourceRoomId: "room-a" }, "admin"))).status).toBe(409);
+    await reserve(); await finalize();
+    const occupant = (await read("rooms", "room-a")).occupants[0];
+    expect((await manage(req({ action: "evictGuest", guestId: occupant.id, sourceRoomId: "room-a" }, "admin"))).status).toBe(409);
+    await manage(req({ action: "addGuest", roomId: "room-b", name: "Room Only" }, "admin"));
+    const { guestId } = await guestIn("room-b");
+    expect((await manage(req({ action: "evictOrphan", roomId: "room-b", occupantId: guestId }, "admin"))).status).toBe(409);
+  });
+});

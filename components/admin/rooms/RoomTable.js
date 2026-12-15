@@ -24,7 +24,8 @@ function GuestLine({ guest, now, busy, onManage }) {
         </span>
         <span className={`block truncate text-xs tabular-nums ${held ? "font-bold text-amber-700" : "text-slate-500"}`}>
           {details.filter(Boolean).join(" · ")}
-          {!held && !guest.ticket && <span className="font-bold text-amber-700"> · {t("noTicket")}</span>}
+          {!held && guest.roomOnly && <span className="font-bold text-slate-700"> · {t("roomOnly")}</span>}
+          {!held && !guest.ticket && !guest.roomOnly && <span className="font-bold text-amber-700"> · {t("noTicket")}</span>}
         </span>
       </span>
       {!held && (
@@ -62,6 +63,11 @@ export default function RoomTable({ rooms, allRooms, hotelName, now, busy, loadi
                 </span>
                 <span className="block text-xs text-slate-500">{t(`types.${room.type}`)} · {t("bedCount", { count: room.capacity })}</span>
                 <span className="block text-xs text-slate-500">{t(`board.${room.board}`)}</span>
+                {room.isBlocked && (
+                  <span className="block text-xs font-bold text-rose-600">
+                    {room.allowedPromoters.length ? t("reservedFor", { names: room.allowedPromoters.join(", ") }) : t("lockedForAll")}
+                  </span>
+                )}
               </th>
               <td className="px-4 py-2">
                 <ul className="flex flex-col">
@@ -69,12 +75,11 @@ export default function RoomTable({ rooms, allRooms, hotelName, now, busy, loadi
                   {room.vacant > 0 && (
                     <li className="flex min-h-10 items-center gap-3">
                       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full ring-1 ring-inset ring-slate-300" />
-                      <span className="flex-1 text-xs font-bold text-slate-400">{t(room.isBlocked ? "blockedBeds" : "freeBedsCount", { count: room.vacant })}</span>
-                      {!room.isBlocked && (
-                        <Button size="sm" variant="ghost" icon={Plus} disabled={busy} title={t("assignGuestTo", { number: room.roomNumber })} className="hover:bg-pink-50 hover:text-salsa-pink" onClick={() => onAssign(room)}>
-                          {t("assignGuest")}
-                        </Button>
-                      )}
+                      <span className="flex-1 text-xs font-bold text-slate-400">{t("freeBedsCount", { count: room.vacant })}</span>
+                      {/* Locking only keeps promoters out; admins can always fill a free bed. */}
+                      <Button size="sm" variant="ghost" icon={Plus} disabled={busy} title={t("assignGuestTo", { number: room.roomNumber })} className="hover:bg-pink-50 hover:text-salsa-pink" onClick={() => onAssign(room)}>
+                        {t("assignGuest")}
+                      </Button>
                     </li>
                   )}
                 </ul>

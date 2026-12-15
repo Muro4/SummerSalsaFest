@@ -7,7 +7,7 @@ import CustomDropdown from "@/components/CustomDropdown";
 import { usePopup } from "@/components/PopupProvider";
 import { auth } from "@/lib/firebase";
 import { getPriceAtDate } from "@/lib/pricing";
-import { HOTELS, promoterStayPrice, remainingTime, roomState } from "@/lib/rooms";
+import { HOTELS, promoterStayPrice, remainingTime, roomOpenTo, roomState } from "@/lib/rooms";
 import { isAttendeeName as validName, isEmail } from "@/lib/validation";
 import { roomError, roomRequest } from "@/lib/room-client";
 import useRooms from "@/lib/useRooms";
@@ -133,7 +133,7 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
     return isEmail(row.email) ? "" : t("invalidEmail");
   };
 
-  const invalidHold = groupRows.some(row => row.roomId && (!lockFor(row) || rooms.find(room => room.id === row.roomId)?.isBlocked));
+  const invalidHold = groupRows.some(row => row.roomId && (!lockFor(row) || !roomOpenTo(rooms.find(room => room.id === row.roomId), uid)));
   const missingDetails = groupRows.some(row => !validName(row.name) || !isEmail(row.email));
   const invalidRoster = !groupRows.length || missingDetails || invalidHold;
 

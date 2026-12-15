@@ -1,10 +1,10 @@
 "use client";
-import { Bed, Clock, UserRound } from "lucide-react";
+import { Bed, Clock, Lock, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/Button";
 import RoomModal from "@/components/rooms/RoomModal";
 import { BOARD_OPTIONS } from "@/lib/constants";
-import { STAY_NIGHTS, promoterStayPrice, byRoomNumber, remainingTime, roomState, roomType } from "@/lib/rooms";
+import { STAY_NIGHTS, promoterStayPrice, byRoomNumber, remainingTime, roomOpenTo, roomState, roomType } from "@/lib/rooms";
 import { isAttendeeName } from "@/lib/validation";
 import { euro } from "@/lib/passes";
 
@@ -28,9 +28,10 @@ export default function RoomPicker({ hotelId, attendee, rooms, now, uid, nights 
   const named = isAttendeeName(attendee?.name);
   const ownHold = state => state.locks.find(lock => lock.ownerId === uid && lock.draftId === draftId);
 
+  // Locked rooms appear only to the promoters an admin reserved them for.
   const options = rooms
-    .map(room => ({ room, state: roomState(room, now) }))
-    .filter(({ room, state }) => room.hotelId === hotelId && !room.isBlocked && (state.available > 0 || ownHold(state)))
+    .map(room => ({ room, state: roomState(room, now, uid) }))
+    .filter(({ room, state }) => room.hotelId === hotelId && roomOpenTo(room, uid) && (state.available > 0 || ownHold(state)))
     .sort((a, b) => byRoomNumber(a.room, b.room));
 
   let body;
@@ -62,6 +63,11 @@ export default function RoomPicker({ hotelId, attendee, rooms, now, uid, nights 
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h3 className="font-bebas text-3xl leading-8 tracking-wide text-slate-900">{r("roomName", { number: room.roomNumber })}</h3>
+                  {room.isBlocked && (
+                    <span className="mt-1 inline-flex h-6 items-center gap-1 rounded-full bg-pink-50 px-2 text-xs font-bold text-salsa-pink">
+                      <Lock size={12} aria-hidden="true" /> {r("reservedForYou")}
+                    </span>
+                  )}
                   <p className="text-xs text-slate-500">{r(`types.${roomType(room)}`)} · {r(`board.${board}`)}</p>
                 </div>
                 <div className="shrink-0 text-right">

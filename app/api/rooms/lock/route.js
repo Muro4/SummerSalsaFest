@@ -2,7 +2,7 @@
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { deleteAt } from "@/lib/retention";
-import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, roomState, roomUpdate } from "@/lib/rooms";
+import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
 
 export async function POST(req) {
   try {
@@ -36,7 +36,7 @@ export async function POST(req) {
       if (body.action === "details" && (!currentLock || drafts[0].data()?.state !== "held" || drafts[0].data().roomId !== targetId)) throw new ApiError("lockExpired", 409);
       if (targetId) {
         requireRoom(snapshots.find(s => s.id === targetId));
-        if (target.room.isBlocked) throw new ApiError("roomBlocked", 409);
+        if (!roomOpenTo(target.room, actor.uid)) throw new ApiError("roomBlocked", 409);
       }
       // The per-owner draft document serializes moves, unlocks and finalization.
       for (const { state } of states.values()) {
