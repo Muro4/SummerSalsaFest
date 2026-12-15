@@ -46,11 +46,13 @@ function Stat({ label, value, caption, tone = "default", className = "" }) {
    );
 }
 
-export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSaved, onTicketUpdated }) {
+// canBook: whether an admin enabled accommodation for this promoter. Without it the tab shows
+// nothing about accommodation; only an admin can change stays on their passes.
+export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSaved, onTicketUpdated, canBook = true }) {
    const t = useTranslations("HistoryTab");
    const r = useTranslations("RoomSystem");
    const { showPopup } = usePopup();
-   const { rooms, loading: roomsLoading, error: roomsError, now: roomsNow, retry: retryRooms } = useRooms();
+   const { rooms, loading: roomsLoading, error: roomsError, now: roomsNow, retry: retryRooms } = useRooms(canBook);
    const [searchQuery, setSearchQuery] = useState("");
    const [passFilter, setPassFilter] = useState("All");
    const [renaming, setRenaming] = useState(null);
@@ -287,7 +289,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
                      </span>
                      <span className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-bold ${POLICY_TONES[editsOpen ? "free" : "closed"]}`}>
                         <PencilLine size={16} aria-hidden="true" />
-                        {t(editsOpen ? "editPolicyOpen" : "editPolicyClosed")}
+                        {t(`${editsOpen ? "editPolicyOpen" : "editPolicyClosed"}${canBook ? "" : "NoStay"}`)}
                      </span>
                   </div>
                   <div className="flex items-baseline gap-2">
@@ -298,12 +300,12 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
             </header>
 
             {/* 2. MONEY: Passes + Accommodation + Name changes − Commission = Amount owed */}
-            <dl aria-label={t("summaryLabel")} className="grid grid-cols-2 gap-px border-b border-gray-100 bg-gray-100 lg:grid-cols-5">
+            <dl aria-label={t("summaryLabel")} className={`grid grid-cols-2 gap-px border-b border-gray-100 bg-gray-100 ${canBook ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
                <Stat label={t("sumPasses")} value={euro(totals.pass)} />
-               <Stat label={t("sumAccommodation")} value={euro(totals.stay)} caption={t("stayCount", { count: totals.stays })} />
+               {canBook && <Stat label={t("sumAccommodation")} value={euro(totals.stay)} caption={t("stayCount", { count: totals.stays })} />}
                <Stat label={t("sumNameChanges")} value={euro(totals.fees)} caption={t("nameChangeCount", { count: totals.changes })} />
                <Stat label={t("commission")} value={`−${euro(totals.commission)}`} tone="commission" />
-               <Stat label={t("amountOwed")} value={euro(totals.owed)} caption={t("owedFormula")} tone="owed" className="col-span-2 lg:col-span-1" />
+               <Stat label={t("amountOwed")} value={euro(totals.owed)} caption={t(canBook ? "owedFormula" : "owedFormulaNoStay")} tone="owed" className="col-span-2 lg:col-span-1" />
             </dl>
 
             {/* 3. RECORDS — DESKTOP TABLE */}
@@ -315,7 +317,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
                         <th className="border-b border-gray-100 px-3 py-3 font-bold">{t("thName")}</th>
                         <th className="w-44 border-b border-gray-100 px-3 py-3 font-bold">{t("thEmail")}</th>
                         <th className="w-48 border-b border-gray-100 px-3 py-3 text-center font-bold">{t("thPassType")}</th>
-                        <th className="w-52 border-b border-gray-100 px-3 py-3 font-bold">{t("thAccomm")}</th>
+                        {canBook && <th className="w-52 border-b border-gray-100 px-3 py-3 font-bold">{t("thAccomm")}</th>}
                         <th className="w-36 border-b border-gray-100 px-3 py-3 text-right font-bold">{t("thFinal")}</th>
                         <th className="w-28 border-b border-gray-100 py-3 pl-1 pr-4 text-right font-bold"><span className="sr-only">{t("thActions")}</span></th>
                      </tr>
@@ -346,7 +348,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
                               {passControl(ticket)}
                            </td>
 
-                           <td className="border-b border-gray-100 px-3 py-3 align-middle">{accommodationCell(ticket)}</td>
+                           {canBook && <td className="border-b border-gray-100 px-3 py-3 align-middle">{accommodationCell(ticket)}</td>}
 
                            <td className="border-b border-gray-100 px-3 py-3 align-middle">{amountCell(ticket)}</td>
 
@@ -355,7 +357,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
                            </td>
                         </tr>
                      ))}
-                     {filteredHistory.length === 0 && <tr><td colSpan="7" className="border-b border-gray-100 p-12 text-center text-xs font-bold uppercase tracking-widest text-slate-400">{t("noPaidFound")}</td></tr>}
+                     {filteredHistory.length === 0 && <tr><td colSpan={canBook ? 7 : 6} className="border-b border-gray-100 p-12 text-center text-xs font-bold uppercase tracking-widest text-slate-400">{t("noPaidFound")}</td></tr>}
                   </tbody>
                </table>
             </div>
@@ -378,7 +380,7 @@ export default function HistoryTab({ paidTickets, setFullScreenTicket, onEmailSa
 
                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         {passControl(ticket)}
-                        <div className="min-w-0 flex-1 basis-48">{accommodationCell(ticket)}</div>
+                        {canBook && <div className="min-w-0 flex-1 basis-48">{accommodationCell(ticket)}</div>}
                      </div>
 
                      <div className="min-w-0">

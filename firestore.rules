@@ -10,7 +10,10 @@ service cloud.firestore {
     function isAdmin() { return getRole() == 'admin' || getRole() == 'superadmin'; }
     function isSuperAdmin() { return getRole() == 'superadmin'; }
     function isScanner() { return getRole() == 'scanner'; }
-    function isRoomStaff() { return getRole() in ['promoter', 'superadmin']; }
+    // Promoters see rooms only once an admin enabled accommodation for them (canBookRooms in lib/rooms.js).
+    function isRoomStaff() {
+      return isSuperAdmin() || (getRole() == 'promoter' && getUserData().get('accommodationAccess', false) == true);
+    }
 
     // A field that is either absent or a string of at most `max` characters.
     function optionalText(data, key, max) { return !(key in data) || (data[key] is string && data[key].size() <= max); }
@@ -32,10 +35,10 @@ service cloud.firestore {
         && optionalText(request.resource.data, 'displayName', 150)
         && optionalText(request.resource.data, 'createdAt', 40);
 
-      // Roles and application decisions change only through the audited admin API
+      // Roles, accommodation access and application decisions change only through the audited admin API
       // (/api/admin/changes, /api/admin/applications). Users can only update safe profile fields;
       // promoters (and superadmins on that dashboard) may also set their public name.
-      allow update: if (isSuperAdmin() && !changed().hasAny(['role', 'applicationStatus']))
+      allow update: if (isSuperAdmin() && !changed().hasAny(['role', 'applicationStatus', 'accommodationAccess']))
         || (isOwner(userId)
           && changed().hasOnly(['displayName', 'applicationNotified', 'phone', 'country', 'promoterDisplayName'])
           && (!changed().hasAny(['promoterDisplayName']) || resource.data.role in ['promoter', 'superadmin'])

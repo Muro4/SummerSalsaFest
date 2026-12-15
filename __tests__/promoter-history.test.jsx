@@ -224,11 +224,21 @@ describe("editing pass type and accommodation", () => {
   const room = { id: "room-1", hotelId: "Detelina", roomNumber: "101", capacity: 2, pricePerPersonPerNight: 60, promoterRate: 70, occupants: [{ id: "ticket-a", ticketId: "ticket-a" }], locks: [] };
   const other = { id: "room-2", hotelId: "Kabakum", roomNumber: "7", capacity: 2, pricePerPersonPerNight: 40, promoterRate: 50, occupants: [], locks: [] };
   const stayed = { ...ticket, price: 140, commission: 10, accommodation: "Detelina", roomId: "room-1", days: 3, accommodationPrice: 210 };
-  const history = (tickets, updated = vi.fn()) => wrap(<HistoryTab paidTickets={tickets} selectedYear="2027" setSelectedYear={vi.fn()} setFullScreenTicket={vi.fn()} onTicketUpdated={updated} />);
+  const history = (tickets, updated = vi.fn(), canBook = true) => wrap(<HistoryTab paidTickets={tickets} selectedYear="2027" setSelectedYear={vi.fn()} setFullScreenTicket={vi.fn()} onTicketUpdated={updated} canBook={canBook} />);
   const table = () => within(screen.getByRole("table"));
   const confirmPopup = () => mocks.popup.mock.calls.at(-1)[0].onConfirm();
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-07-10T10:00:00+03:00")); mocks.rooms = [room, other]; });
   afterEach(() => { vi.useRealTimers(); });
+
+  it("shows nothing about accommodation to a promoter without access, but still lets them change the pass", () => {
+    history([stayed, { ...ticket, id: "ticket-b" }], vi.fn(), false);
+    expect(screen.queryByText(/accommodation/i)).toBeNull();
+    expect(screen.queryByLabelText(/accommodation/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Change room for/ })).toBeNull();
+    expect(screen.queryByText("Detelina")).toBeNull();
+    expect(screen.getByText("Passes + fees − commission")).toBeTruthy();
+    expect(table().getAllByLabelText("Change pass type for TEST DANCER").length).toBeGreaterThan(0);
+  });
 
   it("shows the room number next to the hotel", () => {
     history([stayed]);

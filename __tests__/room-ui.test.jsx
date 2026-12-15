@@ -21,9 +21,9 @@ import RoomsTab from "@/components/admin/RoomsTab";
 
 const row = { id: "draft-a", name: "ANNA IVANOVA", email: "", type: "Full Pass", accommodation: "None" };
 const room = { id: "room-a", roomNumber: "101", hotelId: "Detelina", roomType: "double", board: "breakfast", capacity: 2, pricePerPersonPerNight: 60, occupants: [], locks: [] };
-function Roster({ initial = [row], submit = vi.fn() }) {
+function Roster({ initial = [row], submit = vi.fn(), canBook }) {
   const [rows, save] = useState(initial);
-  return <DraftTab groupRows={rows} saveRoster={save} submitGroupToCart={submit} />;
+  return <DraftTab groupRows={rows} saveRoster={save} submitGroupToCart={submit} canBook={canBook} />;
 }
 const wrap = (children, messages = english, locale = "en") => <NextIntlClientProvider locale={locale} messages={messages}>{children}</NextIntlClientProvider>;
 const openRoomPicker = () => fireEvent.change(within(screen.getByRole("table")).getByLabelText("Accommodation"), { target: { value: "Detelina" } });
@@ -180,6 +180,15 @@ describe("compact draft table and room modal", () => {
     fireEvent.change(table().getByLabelText(bulgarian.DraftTab.thAccomm), { target: { value: "Detelina" } });
     expect(screen.getByRole("dialog", { name: "Стаи · Detelina" })).toBeTruthy();
   });
+  it("has no accommodation for a promoter without access, and releases beds held before access was removed", async () => {
+    const held = { ...row, id: "draft-b", roomId: "room-a", accommodation: "Detelina" };
+    render(wrap(<Roster initial={[row, held]} canBook={false} />));
+    expect(screen.queryByRole("columnheader", { name: "Accommodation" })).toBeNull();
+    expect(screen.queryByLabelText("Accommodation")).toBeNull();
+    expect(screen.queryByText(english.DraftTab.sumAccommodation)).toBeNull();
+    expect(screen.queryByText(/accommodation|stay cost/i)).toBeNull();
+    await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/lock", { action: "unlock", draftIds: ["draft-b"] }));
+  });
 });
 
 describe("hotel rooms admin", () => {
@@ -313,7 +322,7 @@ describe("hotel rooms admin", () => {
     await waitFor(() => expect(state.request).toHaveBeenCalledWith("/api/rooms/manage", { action: "assign", ticketId: "ticket-b", roomId: "room-a", days: 3 }));
   });
   it("reserves a locked room for chosen promoters", async () => {
-    const promoters = [{ id: "amb-a", role: "promoter", promoterDisplayName: "Maria" }, { id: "amb-b", role: "promoter", displayName: "Petar" }, { id: "fan", role: "user", displayName: "Fan" }];
+    const promoters = [{ id: "amb-a", role: "promoter", promoterDisplayName: "Maria", accommodationAccess: true }, { id: "amb-b", role: "promoter", displayName: "Petar", accommodationAccess: true }, { id: "amb-bg", role: "promoter", displayName: "Ivan" }, { id: "fan", role: "user", displayName: "Fan" }];
     render(wrap(<RoomsTab users={promoters} />));
     openHotel("Detelina");
     fireEvent.click(panel().getByRole("button", { name: "Edit room 101" }));
@@ -321,6 +330,8 @@ describe("hotel rooms admin", () => {
     expect(modal.queryByLabelText("Search promoters")).toBeNull();
     fireEvent.click(modal.getByRole("checkbox", { name: /Lock room for promoters/ }));
     expect(modal.queryByText("Fan")).toBeNull();
+    // Promoters without accommodation access cannot be given a locked room.
+    expect(modal.queryByText("Ivan")).toBeNull();
     fireEvent.change(modal.getByLabelText("Search promoters"), { target: { value: "pet" } });
     expect(modal.queryByRole("checkbox", { name: /Maria/ })).toBeNull();
     fireEvent.click(modal.getByRole("checkbox", { name: /Petar/ }));

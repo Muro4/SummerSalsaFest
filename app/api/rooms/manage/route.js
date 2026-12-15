@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requireRoom, requestBody } from "@/lib/room-server";
-import { CONFIRMED_TICKET_STATUSES, HOTELS, MAX_PRICE, ROOM_TYPES, STAY_NIGHTS, promoterRate, isPrice, isRoomOnlyGuest, occupantFor, roomOnlyOccupant, roomState, roomUpdate } from "@/lib/rooms";
+import { CONFIRMED_TICKET_STATUSES, HOTELS, MAX_PRICE, ROOM_TYPES, STAY_NIGHTS, canBookRooms, promoterRate, isPrice, isRoomOnlyGuest, occupantFor, roomOnlyOccupant, roomState, roomUpdate } from "@/lib/rooms";
 import { isAttendeeName } from "@/lib/validation";
 import { BOARD_OPTIONS } from "@/lib/constants";
 
@@ -21,7 +21,8 @@ function roomFields(body) {
   return { hotelId, roomNumber: roomNumber.trim(), capacity, pricePerPersonPerNight, roomType, board };
 }
 
-// The promoters a locked room is reserved for. Every id must belong to a promoter account.
+// The promoters a locked room is reserved for. Every id must belong to a promoter account
+// with accommodation access.
 // Read inside the transaction; an unlocked room never keeps a list.
 const MAX_RESERVED_PROMOTERS = 50;
 async function reservedPromoters(tx, ids = [], isBlocked) {
@@ -30,7 +31,7 @@ async function reservedPromoters(tx, ids = [], isBlocked) {
   if (unique.length !== ids.length) throw invalid();
   if (!isBlocked || !unique.length) return [];
   const users = await tx.getAll(...unique.map(id => adminDb.collection("users").doc(id)));
-  if (users.some(user => user.data()?.role !== "promoter")) throw new ApiError("invalidPromoter");
+  if (users.some(user => user.data()?.role !== "promoter" || !canBookRooms(user.data()))) throw new ApiError("invalidPromoter");
   return unique;
 }
 

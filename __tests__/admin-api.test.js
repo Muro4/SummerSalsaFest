@@ -92,6 +92,30 @@ describe("POST /api/admin/changes", () => {
     expect((await changes(request({ changes: [{ collection: "users", id: "nobody", role: "user" }] }, "root"))).status).toBe(404);
   });
 
+  it("lets a superadmin switch a promoter's accommodation access on and off, logged like a role change", async () => {
+    const toggle = (accommodationAccess, user = "root") => changes(request({ changes: [{ collection: "users", id: "amb", accommodationAccess }] }, user));
+    expect(await read("users", "amb")).not.toHaveProperty("accommodationAccess");
+    expect((await toggle(true)).status).toBe(200);
+    expect((await read("users", "amb")).accommodationAccess).toBe(true);
+    expect((await toggle(false)).status).toBe(200);
+    expect((await read("users", "amb")).accommodationAccess).toBe(false);
+    expect(await auditLog()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: "user.accommodation", target: { collection: "users", id: "amb" }, before: { accommodationAccess: false }, after: { accommodationAccess: true } }),
+      expect.objectContaining({ action: "user.accommodation", before: { accommodationAccess: true }, after: { accommodationAccess: false } }),
+    ]));
+    // Role and access can be saved together; unchanged values write nothing.
+    const both = await changes(request({ changes: [{ collection: "users", id: "owner", role: "promoter", accommodationAccess: true }] }, "root"));
+    expect(await both.json()).toEqual({ success: true, applied: 1 });
+    expect(await read("users", "owner")).toMatchObject({ role: "promoter", accommodationAccess: true });
+    expect(await (await toggle(false)).json()).toEqual({ success: true, applied: 0 });
+    // Only superadmins, only booleans, never on tickets, never an empty user change.
+    expect((await toggle(true, "admin")).status).toBe(403);
+    for (const value of ["yes", 1, null]) expect((await toggle(value)).status).toBe(400);
+    expect((await changes(request({ changes: [{ collection: "users", id: "amb" }] }, "root"))).status).toBe(400);
+    expect((await changes(request({ changes: [{ collection: "tickets", id: "paid", status: "used", accommodationAccess: true }] }, "root"))).status).toBe(400);
+    expect((await read("users", "amb")).accommodationAccess).toBe(false);
+  });
+
   it("prices a pass-type change on the server and ignores prices sent by the browser", async () => {
     await seed("tickets", "guest", ticket({ promoterId: "amb", ticketID: "AMB001", commission: commissionFor("Full Pass") }));
     const response = await changes(request({ changes: [

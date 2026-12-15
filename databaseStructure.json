@@ -25,6 +25,16 @@
       "cart": []
     },
     {
+      "id": "promoter_001",
+      "displayName": "Elena Petrova",
+      "email": "elena@example.com",
+      "role": "promoter",
+      "promoterDisplayName": "Elena Dance",
+      "accommodationAccess": true,
+      "createdAt": "2024-03-12T11:00:00.000Z",
+      "cart": []
+    },
+    {
       "id": "user_bg_003",
       "displayName": "Elena Petrova Marinova",
       "email": "elena@example.com",

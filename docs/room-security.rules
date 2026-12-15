@@ -2,10 +2,15 @@
 // This is a fragment, NOT a replacement ruleset for the rest of the application.
 // Remove any overlapping catch-all grants: an allow elsewhere overrides a deny here.
 
+// Promoters read rooms only once an admin enabled accommodation for them (accommodationAccess).
+function roomStaffProfile(user) {
+  return user.role == 'superadmin'
+    || (user.role == 'promoter' && user.get('accommodationAccess', false) == true);
+}
+
 function roomStaff() {
   return request.auth != null
-    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
-       in ['promoter', 'superadmin'];
+    && roomStaffProfile(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
 }
 
 match /rooms/{roomId} {

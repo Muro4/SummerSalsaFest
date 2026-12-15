@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import Button from "@/components/Button";
 import RoomModal from "@/components/rooms/RoomModal";
 import { BOARD_OPTIONS } from "@/lib/constants";
-import { roomType } from "@/lib/rooms";
+import { canBookRooms, roomType } from "@/lib/rooms";
 import { Alert, ConfirmAction, DialogActions, Field, inputClass } from "./ui";
 
 export const promoterLabel = user => user.promoterDisplayName || user.displayName || user.email || user.id;
@@ -65,7 +65,7 @@ function PromoterPicker({ promoters, selected, disabled, onChange }) {
 // Create or edit a room. Blocking and deleting live here too, so each table row needs one button.
 export default function RoomEditor({ hotelId, hotelName, room, defaultRate, users = [], busy, error, onSave, onDelete, onClose }) {
   const t = useTranslations("RoomSystem");
-  const promoters = users.filter(user => user.role === "promoter").sort((a, b) => promoterLabel(a).localeCompare(promoterLabel(b)));
+  const promoters = users.filter(user => user.role === "promoter" && canBookRooms(user)).sort((a, b) => promoterLabel(a).localeCompare(promoterLabel(b)));
   const [form, setForm] = useState({
     roomNumber: room?.roomNumber || "",
     capacity: room?.capacity || 2,

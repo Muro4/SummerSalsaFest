@@ -18,11 +18,13 @@ import { getPassStyle, euro, commissionFor } from "@/lib/passes";
 const newRow = () => ({ id: crypto.randomUUID(), name: "", email: "", type: "Full Pass", accommodation: "None", roomId: null });
 const price = type => type === "Free Full Pass" ? 0 : getPriceAtDate(type);
 
-export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, submitting = false }) {
+// canBook: whether an admin enabled accommodation for this promoter (canBookRooms in lib/rooms).
+// Without it the roster has no accommodation at all: passes only.
+export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, submitting = false, canBook = true }) {
   const t = useTranslations("DraftTab");
   const r = useTranslations("RoomSystem");
   const { showPopup } = usePopup();
-  const { rooms, loading, error: roomsError, now, retry } = useRooms();
+  const { rooms, loading, error: roomsError, now, retry } = useRooms(canBook);
   const [search, setSearch] = useState("");
   const [passFilter, setPassFilter] = useState("all");
   const [bulkCount, setBulkCount] = useState(1);
@@ -108,6 +110,14 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
     updateRows(rowsRef.current.map(row => row.id === active.id ? { ...row, roomId: room.id, accommodation: result.accommodation, lockExpiresAt: result.expiresAt } : row));
     setPicker(null);
   });
+
+  // A roster saved before access was removed may still hold beds: let them go (unlock is always allowed).
+  const staleHolds = !canBook && groupRows.some(row => row.roomId);
+  useEffect(() => {
+    if (!staleHolds) return;
+    run(() => releaseRows(rowsRef.current.filter(row => row.roomId).map(row => row.id)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staleHolds]);
 
   const remove = ids => showPopup({
     type: "info", title: t("deleteTitle"), message: t("deleteMsgMass", { count: ids.length }),
@@ -264,8 +274,8 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
                 <th className="p-3 font-bold border-b border-gray-100 text-left">{t("thName")}</th>
                 <th className="p-3 font-bold border-b border-gray-100 text-left">{t("email")}</th>
                 <th className="w-52 p-3 font-bold border-b border-gray-100 text-center">{t("thPass")}</th>
-                <th className="w-64 p-3 font-bold border-b border-gray-100 text-left">{t("thAccomm")}</th>
-                <th className="w-28 p-3 font-bold text-right border-b border-gray-100">{t("thStay")}</th>
+                {canBook && <th className="w-64 p-3 font-bold border-b border-gray-100 text-left">{t("thAccomm")}</th>}
+                {canBook && <th className="w-28 p-3 font-bold text-right border-b border-gray-100">{t("thStay")}</th>}
                 <th className="w-28 p-3 font-bold text-right border-b border-gray-100">{t("commission")}</th>
                 <th className="w-28 p-3 font-bold text-right border-b border-gray-100">{t("thFinal")}</th>
                 <th className="w-16 py-3 pl-2 pr-6 text-right font-bold border-b border-gray-100">
@@ -312,13 +322,17 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
                       />
                     </td>
 
-                    <td className="p-3 py-4 align-middle border-b border-gray-50 overflow-visible relative">
-                      {accommodationControl(row)}
-                    </td>
+                    {canBook && (
+                      <td className="p-3 py-4 align-middle border-b border-gray-50 overflow-visible relative">
+                        {accommodationControl(row)}
+                      </td>
+                    )}
 
-                    <td className="p-3 py-4 text-right font-bold text-base text-slate-700 align-middle border-b border-gray-50 tabular-nums">
-                      {stay ? euro(stay) : <span className="text-slate-300">—</span>}
-                    </td>
+                    {canBook && (
+                      <td className="p-3 py-4 text-right font-bold text-base text-slate-700 align-middle border-b border-gray-50 tabular-nums">
+                        {stay ? euro(stay) : <span className="text-slate-300">—</span>}
+                      </td>
+                    )}
 
                     <td className="p-3 py-4 text-right font-bold text-base text-slate-500 align-middle border-b border-gray-50 tabular-nums">
                       {euro(rowCommission)}
@@ -338,7 +352,7 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
                   </tr>
                 );
               })}
-              {!visibleRows.length && <tr><td colSpan="9" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border-b border-gray-50">{t("noDrafts")}</td></tr>}
+              {!visibleRows.length && <tr><td colSpan={canBook ? 9 : 7} className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border-b border-gray-50">{t("noDrafts")}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -383,16 +397,20 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
                     />
                   </div>
 
-                  <div className="relative z-10">
-                    {accommodationControl(row)}
-                  </div>
+                  {canBook && (
+                    <div className="relative z-10">
+                      {accommodationControl(row)}
+                    </div>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 w-full pl-8 mt-2 pt-3 border-t border-gray-50">
-                  <div className="text-left">
-                    <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{t('thStay')}</span>
-                    <span className="block text-xl font-bold text-slate-700 leading-none tabular-nums">{stay ? euro(stay) : "—"}</span>
-                  </div>
+                <div className={`grid ${canBook ? "grid-cols-3" : "grid-cols-2"} gap-2 w-full pl-8 mt-2 pt-3 border-t border-gray-50`}>
+                  {canBook && (
+                    <div className="text-left">
+                      <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{t('thStay')}</span>
+                      <span className="block text-xl font-bold text-slate-700 leading-none tabular-nums">{stay ? euro(stay) : "—"}</span>
+                    </div>
+                  )}
                   <div className="text-left">
                     <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{t('commission')}</span>
                     <span className="block text-xl font-bold text-slate-500 leading-none tabular-nums">{euro(rowCommission)}</span>
@@ -427,11 +445,15 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
                 <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{t("sumPasses")}</dt>
                 <dd className="text-xl font-bold text-slate-700 tabular-nums">{euro(passSales)}</dd>
               </div>
-              <span aria-hidden="true" className="text-2xl font-bold text-slate-300 mb-0.5">+</span>
-              <div className="flex flex-col items-center">
-                <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{t("sumAccommodation")}</dt>
-                <dd className="text-xl font-bold text-slate-700 tabular-nums">{euro(accommodationSales)}</dd>
-              </div>
+              {canBook && (
+                <>
+                  <span aria-hidden="true" className="text-2xl font-bold text-slate-300 mb-0.5">+</span>
+                  <div className="flex flex-col items-center">
+                    <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{t("sumAccommodation")}</dt>
+                    <dd className="text-xl font-bold text-slate-700 tabular-nums">{euro(accommodationSales)}</dd>
+                  </div>
+                </>
+              )}
               <span aria-hidden="true" className="text-2xl font-bold text-slate-300 mb-0.5">−</span>
               <div className="flex flex-col items-center">
                 <dt className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mb-1">{t("commission")}</dt>
@@ -456,7 +478,7 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
       </div>
 
       {groupRows.length > 0 && missingDetails && <p className="text-xs font-bold text-rose-600 uppercase tracking-widest text-center mt-6">{t("missingDetails")}</p>}
-      {invalidHold && !loading && <p className="text-xs font-bold text-rose-600 uppercase tracking-widest text-center mt-6">{r("renewBeforeSubmit")}</p>}
+      {invalidHold && !loading && canBook && <p className="text-xs font-bold text-rose-600 uppercase tracking-widest text-center mt-6">{r("renewBeforeSubmit")}</p>}
 
       {/* Room Selection Modal */}
       {picker && (

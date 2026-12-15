@@ -197,8 +197,11 @@ export default function AdminDashboard() {
       try {
          // The server checks every edit, applies them together (or none) and records each in the audit log.
          // Only the choices travel: the server recomputes prices and commissions itself.
-         const changes = Object.values(history[historyIndex]).map(({ _meta, _deleted, role, status, passType }) => {
-            if (_meta.collection === "users") return role === undefined ? null : { collection: "users", id: _meta.id, role };
+         const changes = Object.values(history[historyIndex]).map(({ _meta, _deleted, role, accommodationAccess, status, passType }) => {
+            if (_meta.collection === "users") {
+               const change = { collection: "users", id: _meta.id, ...(role !== undefined && { role }), ...(accommodationAccess !== undefined && { accommodationAccess }) };
+               return Object.keys(change).length > 2 ? change : null;
+            }
             if (_deleted) return { collection: "tickets", id: _meta.id, deleted: true };
             const change = { collection: "tickets", id: _meta.id, ...(status !== undefined && { status }), ...(passType !== undefined && { passType }) };
             return Object.keys(change).length > 2 ? change : null;

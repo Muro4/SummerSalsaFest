@@ -26,7 +26,9 @@ beforeEach(async () => {
     if (token === "invalid") throw new Error("Invalid token");
     return { uid: token, email: token + "@example.com" };
   });
-  await Promise.all(["amb-a", "amb-b", "admin", "attendee"].map(uid => seed("users", uid, { role: uid === "admin" ? "superadmin" : uid === "attendee" ? "user" : "promoter", displayName: uid })));
+  await Promise.all(["amb-a", "amb-b", "admin", "attendee"].map(uid => seed("users", uid, { role: uid === "admin" ? "superadmin" : uid === "attendee" ? "user" : "promoter", displayName: uid, ...(uid.startsWith("amb") && { accommodationAccess: true }) })));
+  // A promoter an admin has not enabled accommodation for (the default).
+  await seed("users", "amb-bg", { role: "promoter", displayName: "amb-bg" });
   await seed("rooms", "room-a", { hotelId: "Detelina", roomNumber: "101", capacity: 1, pricePerPersonPerNight: 60, occupants: [], locks: [], isBlocked: false });
 });
 
@@ -433,6 +435,39 @@ describe("data retention for bed holds and registrations", () => {
       const [guard] = (await mocked.db.collection("ticket_purchase_guards").get()).docs.map(d => d.data());
       expect(days(guard.deleteAt)).toBe(400);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("accommodation access per promoter", () => {
+  it("refuses holds and stays to a promoter without access, but still lets them release a hold", async () => {
+    for (const action of ["lock", "details"]) {
+      const response = await lock(req({ action, roomId: "room-a", draftId: "draft-bg", name: "Test Dancer" }, "amb-bg"));
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "noAccommodationAccess" });
+    }
+    expect((await read("rooms", "room-a")).locks).toEqual([]);
+    expect((await lock(req({ action: "unlock", draftIds: ["draft-bg"] }, "amb-bg"))).status).toBe(200);
+  });
+  it("lets a promoter without access register passes, but never with a room", async () => {
+    const withRoom = await finalize([ticket("draft-bg")], "amb-bg");
+    expect(withRoom.status).toBe(403);
+    expect(await withRoom.json()).toEqual({ error: "noAccommodationAccess" });
+    expect((await finalize([{ ...ticket("draft-bg2", null), accommodation: "Detelina" }], "amb-bg")).status).toBe(403);
+    expect((await finalize([ticket("draft-bg3", null)], "amb-bg")).status).toBe(200);
+    expect((await read("rooms", "room-a")).occupants).toEqual([]);
+  });
+  it("takes effect as soon as an admin removes access, and only for that promoter", async () => {
+    expect((await reserve()).status).toBe(200);
+    await seed("users", "amb-a", { role: "promoter", displayName: "amb-a", accommodationAccess: false });
+    expect((await finalize()).status).toBe(403);
+    expect((await reserve("amb-a", "draft-a2")).status).toBe(403);
+    expect((await lock(req({ action: "unlock", draftIds: ["draft-a"] }))).status).toBe(200);
+    expect((await reserve("amb-b", "draft-b")).status).toBe(200);
+  });
+  it("does not reserve a locked room for a promoter without access", async () => {
+    const refused = await manage(req({ action: "block", roomId: "room-a", isBlocked: true, allowedPromoterIds: ["amb-bg"] }, "admin"));
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: "invalidPromoter" });
   });
 });
 

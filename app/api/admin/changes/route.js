@@ -5,7 +5,7 @@ import { PASS_TYPES } from "@/lib/passes";
 import { passTypeChange } from "@/lib/ticket-edit";
 import { audit, pick } from "@/lib/audit";
 
-// Saves the admin dashboard's staged edits: user roles, ticket status, pass-type corrections
+// Saves the admin dashboard's staged edits: user roles and accommodation access, ticket status, pass-type corrections
 // and ticket deletions. Everything is validated against current data, applied in one
 // transaction and recorded in audit_log. Admins may only switch tickets between active and used.
 const ROLES = ["user", "promoter", "scanner", "admin", "superadmin"];
@@ -21,10 +21,14 @@ function parseChange(raw) {
   const { collection } = raw;
   const change = { collection, id: documentId(raw.id) };
   if (collection === "users") {
-    if (!ROLES.includes(raw.role) || raw.deleted !== undefined || raw.status !== undefined || raw.passType !== undefined) throw invalid();
-    change.role = raw.role;
+    if (raw.deleted !== undefined || raw.status !== undefined || raw.passType !== undefined) throw invalid();
+    if (raw.role === undefined && raw.accommodationAccess === undefined) throw invalid();
+    if (raw.role !== undefined && !ROLES.includes(raw.role)) throw invalid();
+    if (raw.accommodationAccess !== undefined && typeof raw.accommodationAccess !== "boolean") throw invalid();
+    if (raw.role !== undefined) change.role = raw.role;
+    if (raw.accommodationAccess !== undefined) change.accommodationAccess = raw.accommodationAccess;
   } else if (collection === "tickets") {
-    if (raw.role !== undefined) throw invalid();
+    if (raw.role !== undefined || raw.accommodationAccess !== undefined) throw invalid();
     if (raw.deleted === true) {
       if (raw.status !== undefined || raw.passType !== undefined) throw invalid();
       change.deleted = true;
@@ -66,11 +70,20 @@ export async function POST(req) {
         const ref = refs[index];
 
         if (change.collection === "users") {
-          // A superadmin cannot change their own role, so the last one cannot lock everyone out.
-          if (change.id === actor.uid) throw new ApiError("ownRole", 403);
-          if ((current.role || "user") === change.role) return;
-          tx.update(ref, { role: change.role });
-          audit(tx, actor, { action: "user.role", collection: "users", id: change.id, before: { role: current.role || "user" }, after: { role: change.role } });
+          const update = {};
+          if (change.role !== undefined && (current.role || "user") !== change.role) {
+            // A superadmin cannot change their own role, so the last one cannot lock everyone out.
+            if (change.id === actor.uid) throw new ApiError("ownRole", 403);
+            update.role = change.role;
+            audit(tx, actor, { action: "user.role", collection: "users", id: change.id, before: { role: current.role || "user" }, after: { role: change.role } });
+          }
+          // Accommodation is off unless an admin switched it on (see canBookRooms in lib/rooms).
+          if (change.accommodationAccess !== undefined && (current.accommodationAccess === true) !== change.accommodationAccess) {
+            update.accommodationAccess = change.accommodationAccess;
+            audit(tx, actor, { action: "user.accommodation", collection: "users", id: change.id, before: { accommodationAccess: current.accommodationAccess === true }, after: { accommodationAccess: change.accommodationAccess } });
+          }
+          if (!Object.keys(update).length) return;
+          tx.update(ref, update);
           count++;
           return;
         }

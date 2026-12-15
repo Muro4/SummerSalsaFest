@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo } from "react";
-import { Search, ShieldAlert, Users } from "lucide-react";
+import { BedDouble, Search, ShieldAlert, Users } from "lucide-react";
 import CustomDropdown from "@/components/CustomDropdown";
 import { useTranslations } from 'next-intl';
 
@@ -12,6 +12,26 @@ const getRoleStyle = (role) => {
    if (r === 'user') return 'bg-sky-200 text-sky-900 border-transparent';
    return 'bg-gray-200 text-slate-700 border-transparent'; 
 };
+
+// Accommodation is off for promoters until an admin switches it on (e.g. foreign promoters only).
+// Superadmins always have it; other roles never book rooms.
+function AccommodationAccess({ user, role, onStageChange, t }) {
+   if (role === 'superadmin') return <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{t('accessAlways')}</span>;
+   if (role !== 'promoter') return <span className="text-[11px] font-black text-slate-300 uppercase tracking-widest">-</span>;
+   const on = user.accommodationAccess === true;
+   return (
+      <button
+         type="button" role="switch" aria-checked={on}
+         aria-label={t('accessToggleFor', { name: user.displayName || user.email || '' })}
+         title={t('tooltipAccess')}
+         onClick={() => onStageChange('users', user.id, { accommodationAccess: !on })}
+         className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${on ? 'border-transparent bg-teal-300 text-teal-950 hover:bg-teal-400' : 'border-gray-200 bg-gray-100 text-slate-500 hover:bg-gray-200'}`}
+      >
+         <BedDouble size={14} aria-hidden="true" />
+         {on ? t('accessOn') : t('accessOff')}
+      </button>
+   );
+}
 
 export default function UsersTab({ users, currentUserId, onStageChange, historyStagedData }) {
    const t = useTranslations('UsersTab');
@@ -73,7 +93,8 @@ export default function UsersTab({ users, currentUserId, onStageChange, historyS
                         <th className="p-6 pl-10 font-bold w-1/4 rounded-tl-[3rem] border-b border-gray-100">{t('thName')}</th>
                         <th className="p-6 font-bold w-48 border-b border-gray-100">{t('thTag')}</th>
                         <th className="p-6 font-bold w-1/4 border-b border-gray-100">{t('thEmail')}</th>
-                        <th className="p-6 pl-16 text-left font-bold w-56 rounded-tr-[3rem] border-b border-gray-100">{t('thRole')}</th>
+                        <th className="p-6 pl-16 text-left font-bold w-56 border-b border-gray-100">{t('thRole')}</th>
+                        <th className="p-6 pr-10 text-left font-bold w-48 rounded-tr-[3rem] border-b border-gray-100">{t('thAccommodation')}</th>
                      </tr>
                   </thead>
                   <tbody className="uppercase text-xs">
@@ -113,12 +134,15 @@ export default function UsersTab({ users, currentUserId, onStageChange, historyS
                                     />
                                  </div>
                               </td>
+                              <td className="p-6 pr-10 align-middle border-b border-gray-50">
+                                 <AccommodationAccess user={u} role={displayRole} onStageChange={onStageChange} t={t} />
+                              </td>
                            </tr>
                         )
                      })}
                      {filteredUsers.length === 0 && (
                         <tr>
-                           <td colSpan="4" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border-b border-gray-50">
+                           <td colSpan="5" className="p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest border-b border-gray-50">
                               {t('emptyMsg')}
                            </td>
                         </tr>
@@ -163,6 +187,12 @@ export default function UsersTab({ users, currentUserId, onStageChange, historyS
                            />
                         </div>
                      </div>
+                     {['promoter', 'superadmin'].includes(displayRole) && (
+                        <div className="flex items-center justify-between w-full">
+                           <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t('thAccommodation')}</span>
+                           <AccommodationAccess user={u} role={displayRole} onStageChange={onStageChange} t={t} />
+                        </div>
+                     )}
                   </div>
                );
             })}

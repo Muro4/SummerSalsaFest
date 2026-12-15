@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody, requestTime, requireRoom } from "@/lib/room-server";
 import { PASS_TYPES, commissionFor } from "@/lib/passes";
-import { STAY_NIGHTS, promoterRate, occupantFor, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
+import { STAY_NIGHTS, canBookRooms, promoterRate, occupantFor, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
 import { passPriceAt, ticketEditsOpen } from "@/lib/ticket-edit";
 
 // A promoter changes the pass type or the accommodation of a pass they registered,
@@ -59,6 +59,8 @@ export async function POST(req) {
     const body = await requestBody(req);
     const ref = adminDb.collection("tickets").doc(documentId(body.ticketId));
     if (body.action === "passType" ? !PASS_TYPES.includes(body.passType) : body.action !== "room") throw new ApiError("invalidInput");
+    // Without accommodation access a promoter's existing stays are frozen: only an admin changes them.
+    if (body.action === "room" && !canBookRooms(actor)) throw new ApiError("noAccommodationAccess", 403);
     const targetId = body.action === "room" && body.roomId !== null ? documentId(body.roomId) : null;
     const now = requestTime(body);
 

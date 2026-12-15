@@ -16,8 +16,8 @@ suite("Firestore authorization (real emulator)", () => {
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async context => {
       const store = context.firestore();
-      for (const [uid, role] of [["owner", "user"], ["other", "user"], ["amb", "promoter"], ["scanner", "scanner"], ["admin", "admin"], ["root", "superadmin"]]) {
-        await setDoc(doc(store, "users", uid), { uid, role, displayName: "Test User", email: `${uid}@example.com` });
+      for (const [uid, role] of [["owner", "user"], ["other", "user"], ["amb", "promoter"], ["amb-bg", "promoter"], ["scanner", "scanner"], ["admin", "admin"], ["root", "superadmin"]]) {
+        await setDoc(doc(store, "users", uid), { uid, role, displayName: "Test User", email: `${uid}@example.com`, ...(uid === "amb" && { accommodationAccess: true }) });
       }
       await setDoc(doc(store, "tickets", "paid"), ticket);
       await setDoc(doc(store, "tickets", "pending"), { ...ticket, status: "pending" });
@@ -99,6 +99,10 @@ suite("Firestore authorization (real emulator)", () => {
   it("protects room capacity, internal guards, hotel financials and system settings", async () => {
     await assertSucceeds(getDoc(doc(db("amb"), "rooms", "room-a")));
     await assertFails(getDoc(doc(db("owner"), "rooms", "room-a")));
+    // Promoters read rooms only once an admin enabled accommodation for them, and cannot enable it themselves.
+    await assertFails(getDoc(doc(db("amb-bg"), "rooms", "room-a")));
+    await assertFails(updateDoc(doc(db("amb-bg"), "users", "amb-bg"), { accommodationAccess: true }));
+    await assertFails(updateDoc(doc(db("root"), "users", "amb-bg"), { accommodationAccess: true }));
     await assertFails(updateDoc(doc(db("root"), "rooms", "room-a"), { capacity: 100 }));
     for (const name of ["room_drafts", "checkout_sessions", "ticket_codes", "login_guards", "ticket_email_guards", "ticket_email_quotas", "contact_guards", "ticket_purchase_guards", "security_stats", "security_digests"]) {
       await assertFails(setDoc(doc(db("root"), name, "attack"), { status: "completed" }));

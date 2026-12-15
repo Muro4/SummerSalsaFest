@@ -2,13 +2,15 @@
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
 import { deleteAt } from "@/lib/retention";
-import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
+import { GENDERS, MAX_ACTIVE_HOLDS, ROOM_LOCK_TTL, STAY_NIGHTS, canBookRooms, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
 
 export async function POST(req) {
   try {
     const actor = await authenticate(req, ["promoter", "superadmin"]);
     const body = await requestBody(req);
     if (!["lock", "unlock", "details"].includes(body.action)) throw new ApiError("invalidInput");
+    // Releasing a hold is always allowed, so a promoter whose access was removed can still let beds go.
+    if (body.action !== "unlock" && !canBookRooms(actor)) throw new ApiError("noAccommodationAccess", 403);
     const ids = body.action === "unlock" ? (body.draftIds || [body.draftId]) : [body.draftId];
     if (!Array.isArray(ids) || !ids.length || ids.length > 100) throw new ApiError("invalidInput");
     const draftIds = [...new Set(ids.map(documentId))];

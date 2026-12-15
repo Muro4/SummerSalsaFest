@@ -53,7 +53,7 @@ describe("POST /api/tickets/edit", () => {
     at("2027-07-10T10:00:00+03:00");
     mocked.db = new MemoryFirestore();
     mocked.verify.mockImplementation(async token => ({ uid: token, email: token + "@example.com" }));
-    for (const [uid, role] of [["amb-a", "promoter"], ["amb-b", "promoter"], ["admin", "superadmin"]]) await seed("users", uid, { role, displayName: uid });
+    for (const [uid, role] of [["amb-a", "promoter"], ["amb-b", "promoter"], ["admin", "superadmin"]]) await seed("users", uid, { role, displayName: uid, ...(role === "promoter" && { accommodationAccess: true }) });
     await seed("tickets", "ticket-a", pass);
     await seed("rooms", "room-d", room("Detelina", "101", { promoterRate: 70, occupants: [guest] }));
     await seed("rooms", "room-k", room("Kabakum", "7", { promoterRate: 55 }));
@@ -128,5 +128,16 @@ describe("POST /api/tickets/edit", () => {
     for (const body of [{ ticketId: "ticket-a", action: "passType", passType: "VIP" }, { ticketId: "ticket-a", action: "price" }, { ticketId: "ticket-a", action: "room", roomId: "a/b" }]) {
       expect((await edit(req(body))).status).toBe(400);
     }
+  });
+  it("freezes the stays of a promoter without accommodation access, but still lets them change the pass", async () => {
+    await seed("users", "amb-a", { role: "promoter", displayName: "amb-a" });
+    for (const roomId of ["room-k", null]) {
+      const response = await edit(req({ ticketId: "ticket-a", action: "room", roomId }));
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "noAccommodationAccess" });
+    }
+    expect(await read("tickets", "ticket-a")).toMatchObject({ roomId: "room-d", accommodation: "Detelina", accommodationPrice: 210 });
+    expect((await read("rooms", "room-d")).occupants).toHaveLength(1);
+    expect((await edit(req({ ticketId: "ticket-a", action: "passType", passType: "Performers Pass" }))).status).toBe(200);
   });
 });

@@ -3,7 +3,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import { calculateFinalPrice, isSalesOpen } from "@/lib/pricing";
 import { getActiveFestivalYear, generateTicketID } from "@/lib/utils";
 import { ApiError, apiError, authenticate, documentId, draftKey, requireRoom, requestBody } from "@/lib/room-server";
-import { GENDERS, STAY_NIGHTS, promoterStayPrice, occupantFor, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
+import { GENDERS, STAY_NIGHTS, canBookRooms, promoterStayPrice, occupantFor, roomOpenTo, roomState, roomUpdate } from "@/lib/rooms";
 import { isEmail, isOptionalEmail } from "@/lib/validation";
 import { deleteAt } from "@/lib/retention";
 import { verifyAppCheck } from "@/lib/app-check-server";
@@ -29,6 +29,7 @@ export async function POST(req) {
           !GENDERS.includes(ticket.gender || "unspecified") || !isOptionalEmail(ticket.attendeeEmail) ||
           (registration && !isEmail(ticket.attendeeEmail))) throw new ApiError("invalidInput");
       if ((ticket.roomId || (ticket.accommodation && ticket.accommodation !== "None")) && !registration) throw new ApiError("forbidden", 403);
+      if ((ticket.roomId || (ticket.accommodation && ticket.accommodation !== "None")) && !canBookRooms(actor)) throw new ApiError("noAccommodationAccess", 403);
       if (ticket.accommodation && ticket.accommodation !== "None" && !ticket.roomId) throw new ApiError("assignmentMismatch", 409);
       const draftId = registration ? documentId(ticket.draftId) : null;
       if (draftId && seenDrafts.has(draftId)) throw new ApiError("invalidInput");

@@ -14,6 +14,7 @@ import HistoryTab from "@/components/promoter/HistoryTab";
 import QuickInfo from "@/components/promoter/QuickInfo";
 import { roomError } from "@/lib/room-client";
 import { commissionFor } from "@/lib/passes";
+import { canBookRooms } from "@/lib/rooms";
 
 export default function PromoterDashboard() {
    const t = useTranslations('PromoterDashboard');
@@ -31,6 +32,8 @@ export default function PromoterDashboard() {
    const [fullScreenTicket, setFullScreenTicket] = useState(null);
 
    const router = useRouter();
+   // Accommodation is off until an admin enables it for this promoter; the server enforces the same rule.
+   const canBook = canBookRooms(userData);
    const { showPopup } = usePopup();
 
    const dashboardTabs = [
@@ -144,8 +147,8 @@ export default function PromoterDashboard() {
                   <p className="text-sm text-slate-500 font-medium mb-6">{t('infoDesc')}</p>
                   <div className="space-y-4 mb-8">
                      <div className="flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-salsa-mint/10 text-salsa-mint flex items-center justify-center font-black shrink-0">1</div><div><span className="font-bold text-slate-900 block text-sm font-montserrat">{t('infoStep1')}</span><span className="text-xs text-slate-500 font-montserrat">{t('infoDesc1')}</span></div></div>
-                     <div className="flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-salsa-mint/10 text-salsa-mint flex items-center justify-center font-black shrink-0">2</div><div><span className="font-bold text-slate-900 block text-sm font-montserrat">{t('infoStep2')}</span><span className="text-xs text-slate-500 font-montserrat">{t('infoDesc2')}</span></div></div>
-                     <div className="flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-salsa-mint/10 text-salsa-mint flex items-center justify-center font-black shrink-0">3</div><div><span className="font-bold text-slate-900 block text-sm font-montserrat">{t('infoStep3')}</span><span className="text-xs text-slate-500 font-montserrat">{t('infoDesc3')}</span></div></div>
+                     <div className="flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-salsa-mint/10 text-salsa-mint flex items-center justify-center font-black shrink-0">2</div><div><span className="font-bold text-slate-900 block text-sm font-montserrat">{t('infoStep2')}</span><span className="text-xs text-slate-500 font-montserrat">{t(canBook ? 'infoDesc2' : 'infoDesc2NoStay')}</span></div></div>
+                     <div className="flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-salsa-mint/10 text-salsa-mint flex items-center justify-center font-black shrink-0">3</div><div><span className="font-bold text-slate-900 block text-sm font-montserrat">{t(canBook ? 'infoStep3' : 'infoStep3NoStay')}</span><span className="text-xs text-slate-500 font-montserrat">{t(canBook ? 'infoDesc3' : 'infoDesc3NoStay')}</span></div></div>
                      <div className="flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-salsa-mint/10 text-salsa-mint flex items-center justify-center font-black shrink-0">4</div><div><span className="font-bold text-slate-900 block text-sm font-montserrat">{t('infoStep4')}</span><span className="text-xs text-slate-500 font-montserrat">{t('infoDesc4')}</span></div></div>
                   </div>
                   <button onClick={() => setShowInfoModal(false)} className="w-full cursor-pointer bg-salsa-pink text-white font-black py-4 rounded-xl hover:bg-[#d03a78] transition-colors text-xs uppercase tracking-widest font-montserrat">{t('infoGotIt')}</button>
@@ -188,8 +191,8 @@ export default function PromoterDashboard() {
             </div>
 
             {/* TAB RENDERING */}
-            {activeTab === "draft" && <DraftTab groupRows={groupRows} saveRoster={saveRoster} submitGroupToCart={activateDrafts} submitting={submitting} />}
-            {activeTab === "history" && <HistoryTab onTicketUpdated={(id, patch) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, ...patch } : ticket))} onEmailSaved={(id, email) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, guestEmail: email } : ticket))} paidTickets={paidTickets} setFullScreenTicket={setFullScreenTicket} />}
+            {activeTab === "draft" && <DraftTab groupRows={groupRows} saveRoster={saveRoster} submitGroupToCart={activateDrafts} submitting={submitting} canBook={canBook} />}
+            {activeTab === "history" && <HistoryTab onTicketUpdated={(id, patch) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, ...patch } : ticket))} onEmailSaved={(id, email) => setPaidTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, guestEmail: email } : ticket))} paidTickets={paidTickets} setFullScreenTicket={setFullScreenTicket} canBook={canBook} />}
             
          </div>
       </main>
