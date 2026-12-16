@@ -167,32 +167,207 @@
 .delay-700 { animation-delay: 700ms; }
 .delay-900 { animation-delay: 900ms; }
 
-/* The Slow Ambient Glow Loop */
-@keyframes ambientWave {
-  0%, 40%, 100% {
-    text-shadow: 
-      0px 0px 10px rgba(232, 75, 138, 0.15),
-      0px 0px 20px rgba(125, 211, 192, 0.05);
-    color: white;
-  }
-  15%, 20% {
-    text-shadow: 
-      0px 0px 20px rgba(255, 57, 136, 0.8),
-      0px 0px 50px rgba(255, 254, 252, 0.4),
-      0px 0px 90px rgba(255, 59, 137, 0.7);
-    color: #fff5f7;
-  }
-}
-
-.ambient-wave-word {
+/* Hero title: ambient glow that travels left to right through each word.
+   Nothing moves. Each word stays one string of text (normal letter spacing).
+   Its glow lives on two copies placed behind ALL the title's letters (z-index -1
+   inside the h1, which is `isolate`), so no glow ever paints over a letter:
+   - ::after  the faint pink/mint ambience that is always there
+   - ::before the bloom (tight white-pink inside a soft mint haze), revealed
+              by a soft-edged mask band that slides left to right.
+   The copies are padded out by --glow-pad so the halo isn't clipped by the box.
+   Each word's pass starts --glow-step × its letter offset (--at), so the
+   light runs on from one word into the next. */
+.hero-glow {
+  --haze: 70px;
+  --glow-pad: 0.8em;
+  --glow-loop: 6.5s;
+  --glow-step: 0.11s;
+  position: relative;
   display: inline-block;
-  animation: ambientWave 8s infinite ease-in-out;
+  color: #fff;
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.6);
+}
+.hero-glow::before,
+.hero-glow::after {
+  content: attr(data-text);
+  content: attr(data-text) / ""; /* decorative copy: keep it out of screen readers */
+  position: absolute;
+  inset: calc(var(--glow-pad) * -1);
+  padding: var(--glow-pad);
+  z-index: -1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hero-glow::after {
+  color: #fff;
+  text-shadow:
+    0 0 12px rgba(232, 75, 138, 0.2),
+    0 0 28px rgba(125, 211, 192, 0.1);
+}
+.hero-glow::before {
+  color: #ffe8f1;
+  text-shadow:
+    0 0 4px rgba(255, 235, 244, 0.9),
+    0 0 14px rgba(255, 61, 139, 0.8),
+    0 0 34px rgba(255, 61, 139, 0.5),
+    0 0 var(--haze) rgba(125, 211, 192, 0.3);
+  /* A soft band of light, 3x the box wide; it rests fully off one side or the other. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 22%, #000 44%, #000 56%, transparent 78%);
+  mask-image: linear-gradient(90deg, transparent 22%, #000 44%, #000 56%, transparent 78%);
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
+  animation: glowTravel var(--glow-loop) linear calc(var(--at, 0) * var(--glow-step)) infinite both;
 }
 
-/* Delays for the continuous loop */
-.wave-1 { animation-delay: 0s; }
-.wave-2 { animation-delay: 0.8s; }
-.wave-3 { animation-delay: 1.6s; }
+/* The band crosses the word in the first ~30% of the loop, then rests off to the right. */
+@keyframes glowTravel {
+  0% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  30%, 100% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+  }
+}
+
+/* Title glow that wakes up around the cursor (components/ui/HeroSpotlight.js sets
+   --cx/--cy, the cursor's position inside this layer). A brighter bloom copy of
+   the word, behind the letters like the others, shown only inside a soft circle
+   around the cursor, so the letters nearest the light glow the most. */
+.hero-glow-cursor {
+  --cursor-reach: 260px;
+  position: absolute;
+  inset: calc(var(--glow-pad) * -1);
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out-soft);
+  -webkit-mask-image: radial-gradient(circle var(--cursor-reach) at var(--cx, -999px) var(--cy, -999px), #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 100%);
+  mask-image: radial-gradient(circle var(--cursor-reach) at var(--cx, -999px) var(--cy, -999px), #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.hero-glow-cursor[data-on="true"] { opacity: 1; }
+.hero-glow-cursor::before {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  display: block;
+  padding: var(--glow-pad);
+  white-space: nowrap;
+  color: #fff0f6;
+  text-shadow:
+    0 0 4px #fff,
+    0 0 16px rgba(255, 61, 139, 0.95),
+    0 0 40px rgba(255, 61, 139, 0.6),
+    0 0 80px rgba(125, 211, 192, 0.35);
+}
+
+/* Hero video: the cursor's lingering light trail (canvas, drawn by HeroSpotlight). */
+.hero-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* Hero video: a soft light that follows the mouse (components/ui/HeroSpotlight.js).
+   Screen-blended, so it only ever lightens; desktop mouse only. */
+.hero-spotlight {
+  --spot: 640px;
+  position: absolute;
+  left: calc(var(--spot) / -2);
+  top: calc(var(--spot) / -2);
+  width: var(--spot);
+  height: var(--spot);
+  z-index: 10;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 200, 222, 0.2) 0%,
+    rgba(255, 120, 170, 0.08) 38%,
+    transparent 68%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.9s var(--ease-out-soft);
+  will-change: transform;
+}
+.hero-spotlight[data-on="true"] { opacity: 1; }
+@media (hover: none), (pointer: coarse) {
+  .hero-spotlight, .hero-trail, .hero-glow-cursor { display: none; }
+}
+
+/* Hero buttons: hover glow that matches the cursor light.
+   Buy pass: a pink bloom with a mint haze around it, plus a soft highlight inside
+   that follows the cursor (--mx/--my set by HeroSpotlight). Nothing moves at rest. */
+.hero-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.hero-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle 90px at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.3), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out-soft);
+}
+.hero-link {
+  transition: color 0.3s, text-shadow 0.4s var(--ease-out-soft);
+}
+@media (hover: hover) {
+  .hero-cta:hover {
+    box-shadow:
+      0 0 18px rgba(255, 61, 139, 0.65),
+      0 0 42px rgba(255, 61, 139, 0.35),
+      0 0 80px rgba(94, 242, 208, 0.25);
+  }
+  .hero-cta:hover::after { opacity: 1; }
+  .hero-link:hover {
+    text-shadow:
+      0 0 12px rgba(255, 61, 139, 0.75),
+      0 0 28px rgba(125, 211, 192, 0.35);
+  }
+}
+.hero-cta:focus-visible {
+  /* Keeps the keyboard focus ring (offset + pink ring) alongside the glow. */
+  box-shadow:
+    0 0 0 2px #0f172a,
+    0 0 0 4px var(--color-salsa-pink),
+    0 0 18px rgba(255, 61, 139, 0.65),
+    0 0 42px rgba(255, 61, 139, 0.35);
+}
+
+/* Hero video: pink/teal colour grade, soft-light blended so it tints without flattening. */
+.hero-grade {
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+  opacity: 0.9;
+  background-image: linear-gradient(
+    120deg,
+    rgba(255, 61, 139, 0.6) 0%,
+    rgba(255, 61, 139, 0.15) 45%,
+    rgba(46, 196, 182, 0.5) 100%
+  );
+}
+
+/* Phones: drop the wide mint haze. */
+@media (max-width: 47.999rem) {
+  .hero-glow { --haze: 0px; }
+}
 
 /* Scroll reveal (components/ui/Reveal.js) */
 .reveal {
@@ -204,7 +379,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ambient-wave-word { animation: none; }
+  .hero-glow::before { animation: none; -webkit-mask-image: none; mask-image: none; opacity: 0.35; }
+  .hero-spotlight, .hero-trail, .hero-glow-cursor { display: none; }
   .animate-fade-in { animation: none; opacity: 1; }
   .reveal, .reveal[data-visible="false"] { transition: none; opacity: 1; transform: none; }
   .motion-zoom { transition: none !important; transform: none !important; }

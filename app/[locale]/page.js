@@ -10,6 +10,8 @@ import { Link } from "@/routing";
 import LandingLoader from "@/components/LandingLoader";
 import Media from "@/components/ui/Media";
 import Reveal from "@/components/ui/Reveal";
+import HeroSpotlight from "@/components/ui/HeroSpotlight";
+import useHeroParallax from "@/lib/useHeroParallax";
 import { getActiveFestivalYear } from "@/lib/utils";
 
 const FEATURE_PHOTOS = ["/images/16.jpg", "/images/12.jpg", "/images/6.jpg"];
@@ -18,6 +20,14 @@ const FEATURE_PHOTOS = ["/images/16.jpg", "/images/12.jpg", "/images/6.jpg"];
 const CARD_W = 288;
 const CARD_H = 340;
 const CURSOR_GAP = 28;
+
+// Hero title. `at` is where each word starts, counted in letters (plus one per word gap),
+// so the glow's travel continues from one word into the next.
+const TITLE_WORDS = [
+  { word: "SUMMER", at: 0 },
+  { word: "SALSA", at: 7 },
+  { word: "FEST", at: 13 },
+];
 
 export default function Home() {
   const t = useTranslations('Index');
@@ -28,6 +38,10 @@ export default function Home() {
   const [activeFeature, setActiveFeature] = useState(null);
 
   const videoRef = useRef(null);
+  const heroRef = useRef(null);
+  const heroBgRef = useRef(null);
+  const heroContentRef = useRef(null);
+  useHeroParallax(heroRef, heroBgRef, heroContentRef);
 
   // Floating photo card: position lives in refs and is eased in rAF, so mouse moves don't re-render.
   const cardRef = useRef(null);
@@ -124,8 +138,8 @@ export default function Home() {
       <Navbar />
 
       {/* 1. HERO */}
-      <section className="relative flex flex-col items-center overflow-hidden justify-center min-h-[100svh] md:min-h-[calc(100vh+120px)]">
-        <div className="absolute inset-0 z-0 bg-slate-900 overflow-hidden">
+      <section ref={heroRef} className="relative flex flex-col items-center overflow-hidden justify-center min-h-[100svh] md:min-h-[calc(100vh+120px)]">
+        <div ref={heroBgRef} className="absolute inset-0 z-0 bg-slate-900 overflow-hidden will-change-transform">
           <video
             ref={videoRef}
             autoPlay
@@ -139,18 +153,30 @@ export default function Home() {
           >
             <source src="/videos/HeroVideo.mp4" type="video/mp4" />
           </video>
+          {/* Pink/teal colour grade, blended into the video */}
+          <div aria-hidden="true" className="hero-grade absolute inset-0 z-10" />
           <div
             className="absolute inset-0 z-10"
             style={{ backgroundImage: "linear-gradient(to bottom, rgba(0, 14, 36, 0.8) 0%, rgba(0, 11, 36, 0.4) 50%, rgba(0, 11, 36, 0.6) 100%)" }}
           />
+          {/* Soft pool of shade behind the title, so the glow reads over bright video frames */}
+          <div
+            className="absolute inset-0 z-10"
+            style={{ backgroundImage: "radial-gradient(ellipse 70% 45% at 50% 45%, rgba(0, 11, 36, 0.45) 0%, transparent 65%)" }}
+          />
+          <HeroSpotlight />
         </div>
 
-        <div className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 md:px-0 pt-28 md:pt-20 pb-28 md:pb-44">
-          <div className="text-salsa-white max-w-6xl flex flex-col items-center w-full text-center">
-            <h1 lang="en" className="animate-fade-in delay-100 font-modak text-[4.5rem] sm:text-7xl md:text-[7rem] leading-[0.9] mb-8 md:mb-10 uppercase flex flex-col sm:flex-row items-center justify-center gap-0 sm:gap-4">
-              <span className="ambient-wave-word wave-1">SUMMER</span>
-              <span className="ambient-wave-word wave-2">SALSA</span>
-              <span className="ambient-wave-word wave-3">FEST</span>
+        <div className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 md:px-0 pt-28 md:pt-20 pb-16 md:pb-44">
+          <div ref={heroContentRef} className="text-salsa-white max-w-6xl flex flex-col items-center w-full text-center will-change-transform">
+            <h1 lang="en" className="isolate animate-fade-in delay-100 font-modak text-[length:clamp(4.5rem,min(22vw,11svh),6rem)] sm:text-7xl md:text-[7rem] leading-[0.9] mb-8 md:mb-10 uppercase flex flex-col sm:flex-row items-center justify-center gap-0 sm:gap-4">
+              {TITLE_WORDS.map(({ word, at }) => (
+                <span key={word} data-text={word} className="hero-glow" style={{ "--at": at }}>
+                  {/* Brighter glow that wakes up around the cursor (driven by HeroSpotlight) */}
+                  <span aria-hidden="true" data-text={word} className="hero-glow-cursor" />
+                  {word}
+                </span>
+              ))}
             </h1>
 
             <div className="animate-fade-in delay-300 flex flex-col items-center gap-3 mb-12 md:mb-14">
@@ -167,12 +193,12 @@ export default function Home() {
             </div>
 
             <div className="animate-fade-in delay-500 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-8 w-full sm:w-auto">
-              <Button href="/tickets" variant="primary" size="lg" className="w-full max-w-[280px] sm:w-64">
+              <Button href="/tickets" variant="primary" size="lg" className="hero-cta w-full max-w-[280px] sm:w-64">
                 {t('hero.buyBtn')}
               </Button>
               <Link
                 href="/info"
-                className="group inline-flex items-center gap-2 py-4 px-2 text-sm font-black uppercase tracking-widest text-white/85 hover:text-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 rounded-lg"
+                className="hero-link group inline-flex items-center gap-2 py-4 px-2 text-sm font-black uppercase tracking-widest text-white/85 hover:text-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-salsa-pink focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 rounded-lg"
               >
                 {t('hero.learnBtn')}
                 <ArrowRight size={18} className="text-salsa-pink transition-transform duration-300 group-hover:translate-x-1" />
