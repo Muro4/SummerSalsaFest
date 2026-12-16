@@ -182,6 +182,8 @@
   --glow-pad: 0.8em;
   --glow-loop: 6.5s;
   --glow-step: 0.11s;
+  /* The calm loop starts once the one-off ignite sweep (below) has passed. */
+  --glow-after: calc(var(--ignite-delay, 0.45s) + 1.8s);
   position: relative;
   display: inline-block;
   color: #fff;
@@ -211,28 +213,91 @@
     0 0 14px rgba(255, 61, 139, 0.8),
     0 0 34px rgba(255, 61, 139, 0.5),
     0 0 var(--haze) rgba(125, 211, 192, 0.3);
-  /* A soft band of light, 3x the box wide; it rests fully off one side or the other. */
+  /* A soft band of light, 3x the box wide. Its soft edges reach far, so it only clears
+     the word at mask positions past 117% (off to the left) or below -17% (off to the
+     right): it starts at 120% and rests at -20%. At 100% / 0% the edge would still
+     light the first / last letters. */
   -webkit-mask-image: linear-gradient(90deg, transparent 22%, #000 44%, #000 56%, transparent 78%);
   mask-image: linear-gradient(90deg, transparent 22%, #000 44%, #000 56%, transparent 78%);
   -webkit-mask-size: 300% 100%;
   mask-size: 300% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  -webkit-mask-position: 100% 0;
-  mask-position: 100% 0;
-  animation: glowTravel var(--glow-loop) linear calc(var(--at, 0) * var(--glow-step)) infinite both;
+  -webkit-mask-position: 120% 0;
+  mask-position: 120% 0;
+  animation: glowTravel var(--glow-loop) linear calc(var(--glow-after) + var(--at, 0) * var(--glow-step)) infinite both;
 }
 
-/* The band crosses the word in the first ~30% of the loop, then rests off to the right. */
+/* The band crosses the word in the first ~42% of the loop, then rests off to the right. */
 @keyframes glowTravel {
   0% {
-    -webkit-mask-position: 100% 0;
-    mask-position: 100% 0;
+    -webkit-mask-position: 120% 0;
+    mask-position: 120% 0;
   }
-  30%, 100% {
-    -webkit-mask-position: 0% 0;
-    mask-position: 0% 0;
+  42%, 100% {
+    -webkit-mask-position: -20% 0;
+    mask-position: -20% 0;
   }
+}
+
+/* Title "ignite": as the hero arrives, one bright sweep of light runs through the
+   whole title once, then rests off to the side for good. --ignite-delay is set on the h1
+   (it depends on whether the intro played).
+   It is ONE band for the whole title, not one per word. Every word moves its band the
+   same distance, with the same delay and linear timing, in title coordinates:
+   --x (set per word in page.js) is where the word starts along the title, in em, and
+   --title-len is the title's full length (SUMMER 3.8em + SALSA 3em + FEST 2.3em, plus
+   gaps). So the light never pauses or re-starts between words.
+   The band has a short bright leading edge (--ign-lead) and a long soft tail
+   (--ign-tail), so each letter keeps glowing a moment after the light has passed. */
+.hero-glow-ignite {
+  --ign-tail: 3em;
+  --ign-lead: 0.7em;
+  --title-len: 9.4em;
+  position: absolute;
+  inset: calc(var(--glow-pad) * -1);
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.08) 22%, rgba(0, 0, 0, 0.32) 46%, rgba(0, 0, 0, 0.72) 68%, #000 81%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.08) 22%, rgba(0, 0, 0, 0.32) 46%, rgba(0, 0, 0, 0.72) 68%, #000 81%, transparent 100%);
+  -webkit-mask-size: calc(var(--ign-tail) + var(--ign-lead)) 100%;
+  mask-size: calc(var(--ign-tail) + var(--ign-lead)) 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: glowIgnite 1.8s linear var(--ignite-delay, 0.45s) 1 both;
+}
+.hero-glow-ignite::before {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  display: block;
+  padding: var(--glow-pad);
+  white-space: nowrap;
+  color: #fff4f8;
+  text-shadow:
+    0 0 6px #fff,
+    0 0 20px rgba(255, 61, 139, 1),
+    0 0 48px rgba(255, 61, 139, 0.7),
+    0 0 96px rgba(125, 211, 192, 0.45);
+}
+/* Starts with the whole band left of the title's first glyph halo and ends with its tail
+   past the last one. Both ends are written for this word's own box, which starts
+   --glow-pad before the word. */
+@keyframes glowIgnite {
+  from {
+    -webkit-mask-position: calc(-1 * (var(--ign-tail) + var(--ign-lead)) - var(--x, 0em)) 0;
+    mask-position: calc(-1 * (var(--ign-tail) + var(--ign-lead)) - var(--x, 0em)) 0;
+  }
+  to {
+    -webkit-mask-position: calc(2 * var(--glow-pad) + var(--title-len) - var(--x, 0em)) 0;
+    mask-position: calc(2 * var(--glow-pad) + var(--title-len) - var(--x, 0em)) 0;
+  }
+}
+
+/* While the landing intro covers the hero, its entrance waits (page.js sets data-intro). */
+[data-intro="waiting"] .animate-fade-in,
+[data-intro="waiting"] .hero-glow::before,
+[data-intro="waiting"] .hero-glow-ignite {
+  animation-play-state: paused;
 }
 
 /* Title glow that wakes up around the cursor (components/ui/HeroSpotlight.js sets
@@ -369,6 +434,13 @@
   .hero-glow { --haze: 0px; }
 }
 
+/* Landing intro (components/LandingLoader.js): each letter drops into place. */
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-drop-in { animation: drop-in 250ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
 /* Scroll reveal (components/ui/Reveal.js) */
 .reveal {
   transition: opacity 0.9s var(--ease-out-soft), transform 0.9s var(--ease-out-soft);
@@ -380,7 +452,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hero-glow::before { animation: none; -webkit-mask-image: none; mask-image: none; opacity: 0.35; }
-  .hero-spotlight, .hero-trail, .hero-glow-cursor { display: none; }
+  .hero-spotlight, .hero-trail, .hero-glow-cursor, .hero-glow-ignite { display: none; }
   .animate-fade-in { animation: none; opacity: 1; }
   .reveal, .reveal[data-visible="false"] { transition: none; opacity: 1; transform: none; }
   .motion-zoom { transition: none !important; transform: none !important; }

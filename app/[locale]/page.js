@@ -7,7 +7,7 @@ import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import { Link } from "@/routing";
-import LandingLoader from "@/components/LandingLoader";
+import LandingLoader, { HERO_TITLE_CLASS } from "@/components/LandingLoader";
 import Media from "@/components/ui/Media";
 import Reveal from "@/components/ui/Reveal";
 import HeroSpotlight from "@/components/ui/HeroSpotlight";
@@ -22,22 +22,32 @@ const CARD_H = 340;
 const CURSOR_GAP = 28;
 
 // Hero title. `at` is where each word starts, counted in letters (plus one per word gap),
-// so the glow's travel continues from one word into the next.
+// so the calm glow's travel continues from one word into the next. `x` is the same
+// thing measured in the Modak font (em), so the one-off ignite sweep crosses the whole
+// title as one light at one speed (globals.css, .hero-glow-ignite).
 const TITLE_WORDS = [
-  { word: "SUMMER", at: 0 },
-  { word: "SALSA", at: 7 },
-  { word: "FEST", at: 13 },
+  { word: "SUMMER", at: 0, x: "0em" },
+  { word: "SALSA", at: 7, x: "3.95em" },
+  { word: "FEST", at: 13, x: "7.1em" },
 ];
+
+// When the title's one-off bright "ignite" sweep starts, counted from the moment the
+// hero starts its entrance. After the intro it waits for the gliding title to land.
+const IGNITE_DELAY = { intro: "0.6s", none: "0.45s" };
 
 export default function Home() {
   const t = useTranslations('Index');
 
   const [showLoader, setShowLoader] = useState(false);
+  const [introPlayed, setIntroPlayed] = useState(false);
+  // The hero's entrance (fade-ins, title glow) waits while the intro covers it.
+  const [heroWaiting, setHeroWaiting] = useState(true);
   const [festivalYear, setFestivalYear] = useState(2026);
   const [editionNumber, setEditionNumber] = useState(15);
   const [activeFeature, setActiveFeature] = useState(null);
 
   const videoRef = useRef(null);
+  const titleRef = useRef(null);
   const heroRef = useRef(null);
   const heroBgRef = useRef(null);
   const heroContentRef = useRef(null);
@@ -61,22 +71,31 @@ export default function Home() {
     setFestivalYear(calculatedYear);
     setEditionNumber(calculatedYear - 2011);
 
-    const hasSeenLoader = sessionStorage.getItem("hasSeenSalsaLoader");
-    if (!hasSeenLoader) {
-      setShowLoader(true);
-    }
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) videoRef.current?.pause();
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      videoRef.current?.pause();
+    const hasSeenLoader = sessionStorage.getItem("hasSeenSalsaLoader");
+    if (!reducedMotion && !hasSeenLoader) {
+      setIntroPlayed(true);
+      setShowLoader(true);
+    } else {
+      setHeroWaiting(false);
     }
 
     return () => cancelAnimationFrame(frame.current);
   }, []);
 
+  const handleLoaderReveal = useCallback(() => setHeroWaiting(false), []);
+
   const handleLoaderComplete = useCallback(() => {
     setShowLoader(false);
+    setHeroWaiting(false);
     sessionStorage.setItem("hasSeenSalsaLoader", "true");
   }, []);
+
+  // The intro glides its own copy of the title into place: the real one stays hidden
+  // until then and appears without its own fade.
+  const titleEntrance = introPlayed ? (showLoader ? "opacity-0" : "") : "animate-fade-in delay-100";
 
   const paintCard = () => {
     if (cardRef.current) cardRef.current.style.transform = `translate3d(${pos.current.x}px, ${pos.current.y}px, 0)`;
@@ -133,12 +152,18 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-white font-montserrat overflow-x-hidden">
-      {showLoader && <LandingLoader onComplete={handleLoaderComplete} />}
+      {showLoader && (
+        <LandingLoader
+          titleRef={titleRef}
+          onReveal={handleLoaderReveal}
+          onComplete={handleLoaderComplete}
+        />
+      )}
 
       <Navbar />
 
       {/* 1. HERO */}
-      <section ref={heroRef} className="relative flex flex-col items-center overflow-hidden justify-center min-h-[100svh] md:min-h-[calc(100vh+120px)]">
+      <section ref={heroRef} data-intro={heroWaiting ? "waiting" : "go"} className="relative flex flex-col items-center overflow-hidden justify-center min-h-[100svh] md:min-h-[calc(100vh+120px)]">
         <div ref={heroBgRef} className="absolute inset-0 z-0 bg-slate-900 overflow-hidden will-change-transform">
           <video
             ref={videoRef}
@@ -169,9 +194,16 @@ export default function Home() {
 
         <div className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 md:px-0 pt-28 md:pt-20 pb-16 md:pb-44">
           <div ref={heroContentRef} className="text-salsa-white max-w-6xl flex flex-col items-center w-full text-center will-change-transform">
-            <h1 lang="en" className="isolate animate-fade-in delay-100 font-modak text-[length:clamp(4.5rem,min(22vw,11svh),6rem)] sm:text-7xl md:text-[7rem] leading-[0.9] mb-8 md:mb-10 uppercase flex flex-col sm:flex-row items-center justify-center gap-0 sm:gap-4">
-              {TITLE_WORDS.map(({ word, at }) => (
-                <span key={word} data-text={word} className="hero-glow" style={{ "--at": at }}>
+            <h1
+              ref={titleRef}
+              lang="en"
+              className={`${HERO_TITLE_CLASS} isolate mb-8 md:mb-10 ${titleEntrance}`}
+              style={{ "--ignite-delay": IGNITE_DELAY[introPlayed ? "intro" : "none"] }}
+            >
+              {TITLE_WORDS.map(({ word, at, x }) => (
+                <span key={word} data-text={word} className="hero-glow" style={{ "--at": at, "--x": x }}>
+                  {/* One bright sweep as the hero arrives, before the calm glow takes over */}
+                  <span aria-hidden="true" data-text={word} className="hero-glow-ignite" />
                   {/* Brighter glow that wakes up around the cursor (driven by HeroSpotlight) */}
                   <span aria-hidden="true" data-text={word} className="hero-glow-cursor" />
                   {word}
