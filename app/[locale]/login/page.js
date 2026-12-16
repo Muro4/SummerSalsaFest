@@ -6,6 +6,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/routing";
 import Button from "@/components/Button";
+import { legalLinks } from "@/components/legal/legalLinks";
 import { Eye, EyeOff, Lock, Mail, User as UserIcon, CheckCircle2, Circle, ArrowLeft, Loader2, Key } from "lucide-react";
 import { useTranslations } from 'next-intl';
 
@@ -498,6 +499,11 @@ function LoginContent() {
           <Button type="submit" variant="primary" className="w-full mt-2 !py-4" disabled={loading || !isPasswordValid || !!emailError || !!nameError} isLoading={loading}>
             {loading ? t('btnCreating') : t('btnSignUp')}
           </Button>
+
+          {/* Covers the Google button below too: it creates an account the same way. */}
+          <p className="text-center text-xs leading-relaxed text-slate-500 px-2">
+            {t.rich('signUpLegal', legalLinks)}
+          </p>
 
           {/* THE MAGIC DISAPPEARING GOOGLE BUTTON */}
           <div className={`grid transition-all duration-500 ease-in-out ${hideSocials ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`}>

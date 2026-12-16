@@ -3,6 +3,7 @@ import { Check, Clock, Download, Loader2 } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import Button from "@/components/Button";
 import PassTicket from "@/components/PassTicket";
+import { legalLinks } from "@/components/legal/legalLinks";
 
 // After Stripe: confirming, still preparing (no passes yet), or the paid passes with PDF downloads.
 export default function SuccessView({ loading, tickets, downloadingId, onDownload }) {
@@ -65,6 +66,10 @@ export default function SuccessView({ loading, tickets, downloadingId, onDownloa
         <Button href="/account" variant="primary" size="lg" className="w-full max-w-xs sm:w-auto">{t('btnAccount')}</Button>
         <Button href="/" variant="outline" size="lg" className="w-full max-w-xs sm:w-auto bg-white">{t('btnHome')}</Button>
       </div>
+
+      <p className="mx-auto mt-8 max-w-xl text-center text-sm leading-relaxed text-slate-500 text-pretty">
+        {t.rich('legalNotice', legalLinks)}
+      </p>
     </div>
   );
 }

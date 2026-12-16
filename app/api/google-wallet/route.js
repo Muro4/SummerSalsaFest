@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { adminDb } from "@/lib/firebase-admin";
 import { ApiError, apiError, authenticate, documentId, requestBody } from "@/lib/room-server";
+import { legalUrls } from "@/lib/legal-links";
 
 export async function POST(req) {
   console.log("💳 POST request received at /api/google-wallet");
@@ -49,6 +50,8 @@ export async function POST(req) {
     // THE FIX: Append Date.now() so Google NEVER caches a failed attempt
     const objectId = `${ISSUER_ID}.${cleanTicketID}-${Date.now()}`;
     
+    const legal = legalUrls("en");
+
     // Use REAL DATABASE DATA (ticketData) for the pass, NOT the client's payload
     const passObject = {
       id: objectId,
@@ -64,6 +67,13 @@ export async function POST(req) {
       ticketHolderName: ticketData.userName,
       ticketType: {
         defaultValue: { language: "en", value: ticketData.passType }
+      },
+      // Shown on the back of the pass, so whoever holds it can reach the terms.
+      linksModuleData: {
+        uris: [
+          { uri: legal.terms, description: "Terms & Conditions", id: "terms" },
+          { uri: legal.privacy, description: "Privacy Policy", id: "privacy" }
+        ]
       }
     };
 

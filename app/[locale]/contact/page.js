@@ -4,6 +4,7 @@ import Image from "next/image";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Button from "@/components/Button";
+import { legalLinks } from "@/components/legal/legalLinks";
 import { Mail, Phone, Send, CheckCircle, ShieldCheck, Facebook, Instagram, Youtube, ArrowUpRight, AlertCircle } from "lucide-react";
 import { useTranslations } from 'next-intl';
 import { appCheckHeaders } from "@/lib/firebase";
@@ -381,6 +382,9 @@ export default function ContactPage() {
                   >
                     {cooldown > 0 ? t('waitBtn', { cooldown }) : t('sendBtn')}
                   </Button>
+                  <p className="text-center text-xs leading-relaxed text-slate-500">
+                    {t.rich('privacyNotice', legalLinks)}
+                  </p>
                 </form>
               )}
             </div>

@@ -12,6 +12,7 @@ import { isAttendeeName as validName, isEmail } from "@/lib/validation";
 import { roomError, roomRequest } from "@/lib/room-client";
 import useRooms from "@/lib/useRooms";
 import RoomPicker from "@/components/promoter/RoomPicker";
+import { legalLinks } from "@/components/legal/legalLinks";
 import { getPassStyle, euro, commissionFor } from "@/lib/passes";
 
 // --- Core Logic & Helpers ---
@@ -477,7 +478,12 @@ export default function DraftTab({ groupRows, saveRoster, submitGroupToCart, sub
         </div>
       </div>
 
-      {groupRows.length > 0 && missingDetails && <p className="text-xs font-bold text-rose-600 uppercase tracking-widest text-center mt-6">{t("missingDetails")}</p>}
+      {groupRows.length > 0 && (
+        <p className="mx-auto mt-6 max-w-2xl text-center text-xs leading-relaxed text-slate-500">
+          {t.rich("legalNotice", legalLinks)}
+        </p>
+      )}
+      {groupRows.length > 0 && missingDetails &&<p className="text-xs font-bold text-rose-600 uppercase tracking-widest text-center mt-6">{t("missingDetails")}</p>}
       {invalidHold && !loading && canBook && <p className="text-xs font-bold text-rose-600 uppercase tracking-widest text-center mt-6">{r("renewBeforeSubmit")}</p>}
 
       {/* Room Selection Modal */}

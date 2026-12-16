@@ -2,9 +2,10 @@
 // Audit 4.5: the pass PDF is built on the server from database fields only.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderTicketPdf, ticketPdfFilename, ticketPdfLocale } from "@/lib/ticket-pdf";
 import { ticketEmail } from "@/lib/ticket-email-template";
+import { PUBLIC_SITE, legalUrls, publicSiteUrl } from "@/lib/legal-links";
 
 const ticket = (extra = {}) => ({
   userName: "Maria Ivanova", ticketID: "K7M2QX", passType: "Full Pass", price: 150, festivalYear: 2027,
@@ -67,5 +68,30 @@ describe("ticket email", () => {
     expect(bulgarian.subject).toContain("Вашият пас за Summer Salsa Fest 2027");
     expect(bulgarian.html).toContain('lang="bg"');
     expect(ticketEmail(ticket(), "xx").subject).toContain("Your Summer Salsa Fest");
+  });
+
+  // Passes forwarded by a promoter or a friend reach people who never saw the checkout.
+  it("links the Terms & Conditions and Privacy Policy in the reader's language", () => {
+    const english = ticketEmail(ticket(), "en");
+    expect(english.html).toContain(`href="${legalUrls("en").terms}"`);
+    expect(english.html).toContain(`href="${legalUrls("en").privacy}"`);
+    expect(english.text).toContain(`${legalUrls("en").terms}`);
+    expect(english.text).toContain(`${legalUrls("en").privacy}`);
+    const bulgarian = ticketEmail(ticket(), "bg");
+    expect(bulgarian.html).toContain(`href="${legalUrls("bg").terms}"`);
+    expect(bulgarian.html).toContain(`href="${legalUrls("bg").privacy}"`);
+    expect(bulgarian.html).toContain("Общите условия");
+  });
+});
+
+describe("legal links", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses an https base URL and falls back to the live site otherwise", () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://preview.example.com/");
+    expect(legalUrls("bg")).toEqual({ terms: "https://preview.example.com/bg/terms", privacy: "https://preview.example.com/bg/privacy" });
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "http://localhost:3000");
+    expect(publicSiteUrl()).toBe(PUBLIC_SITE);
+    expect(legalUrls("de").terms).toBe(`${PUBLIC_SITE}/en/terms`);
   });
 });
